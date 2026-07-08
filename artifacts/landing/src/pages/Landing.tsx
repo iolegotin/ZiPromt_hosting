@@ -161,7 +161,7 @@ export default function Landing() {
               </div>
               <div className="p-6">
                 <p className="font-mono text-sm text-foreground/80 leading-relaxed">
-                  «Напиши подробный план контент-стратегии для нового SaaS-продукта. Целевая аудитория — малый бизнес. Включи идеи для соцсетей, блога и email-рассылки на 3 месяца.»
+                  «Объясни мне, пожалуйста, простыми словами, что такое квантовые вычисления, чем они принципиально отличаются от обычных компьютеров и для каких практических задач они могут реально пригодиться в ближайшие несколько лет.»
                 </p>
               </div>
             </motion.div>
@@ -195,7 +195,7 @@ export default function Landing() {
               </div>
               <div className="p-6">
                 <p className="font-mono text-sm text-accent leading-relaxed opacity-90">
-                  "Create a detailed content strategy plan for a new SaaS product targeting small businesses. Include ideas for social media, blog, and email newsletters covering a 3-month roadmap — with suggested topics, posting frequency, and goals for each channel."
+                  "Explain quantum computing in simple terms: how it differs from classical computers and what practical use cases it will have in the next few years."
                 </p>
               </div>
             </motion.div>
