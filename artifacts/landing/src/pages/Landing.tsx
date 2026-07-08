@@ -11,7 +11,11 @@ import {
   Coins,
   Copy,
   ArrowLeftRight,
+  LogIn,
+  LogOut,
+  User,
 } from "lucide-react";
+import { useAuth } from "@workspace/replit-auth-web";
 
 const FADE_UP = {
   hidden: { opacity: 0, y: 30 },
@@ -32,6 +36,8 @@ const PLATFORMS = [
 ];
 
 export default function Landing() {
+  const { user, isLoading, isAuthenticated, login, logout } = useAuth();
+
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden selection:bg-primary/30 selection:text-primary">
 
@@ -49,14 +55,34 @@ export default function Landing() {
             <a href="#features" className="hover:text-foreground transition-colors">Возможности</a>
             <a href="#pricing" className="hover:text-foreground transition-colors">Цены</a>
           </div>
-          <div>
-            <button
-              data-testid="button-nav-cta"
-              className="h-9 px-4 rounded bg-primary text-primary-foreground font-semibold text-sm hover:brightness-110 transition-all flex items-center gap-2"
-            >
-              Попробовать бесплатно
-              <ArrowRight className="w-4 h-4" />
-            </button>
+          <div className="flex items-center gap-3">
+            {isLoading ? (
+              <div className="h-9 w-32 rounded bg-white/5 animate-pulse" />
+            ) : isAuthenticated ? (
+              <>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <User className="w-4 h-4" />
+                  <span className="hidden sm:inline">{user?.firstName ?? user?.email ?? "Профиль"}</span>
+                </div>
+                <button
+                  data-testid="button-nav-logout"
+                  onClick={logout}
+                  className="h-9 px-4 rounded bg-white/5 border border-white/10 text-sm font-semibold hover:bg-white/10 transition-all flex items-center gap-2"
+                >
+                  <LogOut className="w-4 h-4" />
+                  Выйти
+                </button>
+              </>
+            ) : (
+              <button
+                data-testid="button-nav-login"
+                onClick={login}
+                className="h-9 px-4 rounded bg-primary text-primary-foreground font-semibold text-sm hover:brightness-110 transition-all flex items-center gap-2"
+              >
+                <LogIn className="w-4 h-4" />
+                Войти
+              </button>
+            )}
           </div>
         </div>
       </nav>
