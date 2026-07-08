@@ -87,7 +87,7 @@ export default function Landing() {
             >
               Пиши по-русски.
               <br />
-              <span className="text-gradient">Получай по-английски.</span>
+              <span className="text-gradient">Экономь токены.</span>
             </motion.h1>
 
             <motion.p
