@@ -1,18 +1,16 @@
-import { useState } from "react";
 import { motion } from "framer-motion";
-import { 
-  ArrowRight, 
-  Sparkles, 
-  Code, 
-  Cpu, 
-  Layers, 
-  Zap, 
-  Check, 
+import {
+  ArrowRight,
+  Sparkles,
+  Zap,
+  Check,
   ChevronRight,
-  Terminal,
-  MessageSquareCode
+  Globe,
+  Clock,
+  Coins,
+  Copy,
+  ArrowLeftRight,
 } from "lucide-react";
-import { SiGoogle, SiMeta } from "react-icons/si";
 
 const FADE_UP = {
   hidden: { opacity: 0, y: 30 },
@@ -23,142 +21,179 @@ const STAGGER = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    transition: {
-      staggerChildren: 0.15
-    }
+    transition: { staggerChildren: 0.12 }
   }
 };
 
-export default function Landing() {
-  const [activeTab, setActiveTab] = useState<"text" | "image" | "code">("text");
+const PLATFORMS = [
+  "ChatGPT", "Claude", "Gemini", "Perplexity", "Mistral",
+  "Grok", "DeepSeek", "Copilot", "Poe", "You.com", "Replit AI"
+];
 
+export default function Landing() {
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden selection:bg-primary/30 selection:text-primary">
-      
+
       {/* Navigation */}
       <nav className="fixed top-0 left-0 right-0 z-50 border-b border-white/5 bg-background/80 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded bg-primary/20 flex items-center justify-center border border-primary/30">
-              <Sparkles className="w-4 h-4 text-primary" />
+              <ArrowLeftRight className="w-4 h-4 text-primary" />
             </div>
-            <span className="font-bold tracking-tight text-lg">PromptCore</span>
+            <span className="font-bold tracking-tight text-lg">PromptTranslate</span>
           </div>
           <div className="hidden md:flex items-center gap-8 text-sm font-medium text-muted-foreground">
-            <a href="#features" className="hover:text-foreground transition-colors">Features</a>
-            <a href="#how-it-works" className="hover:text-foreground transition-colors">How it Works</a>
-            <a href="#pricing" className="hover:text-foreground transition-colors">Pricing</a>
+            <a href="#how-it-works" className="hover:text-foreground transition-colors">Как работает</a>
+            <a href="#features" className="hover:text-foreground transition-colors">Возможности</a>
+            <a href="#pricing" className="hover:text-foreground transition-colors">Цены</a>
           </div>
           <div>
-            <button className="h-9 px-4 rounded bg-primary text-primary-foreground font-semibold text-sm hover:brightness-110 transition-all flex items-center gap-2">
-              Try for Free
+            <button
+              data-testid="button-nav-cta"
+              className="h-9 px-4 rounded bg-primary text-primary-foreground font-semibold text-sm hover:brightness-110 transition-all flex items-center gap-2"
+            >
+              Попробовать бесплатно
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </div>
       </nav>
 
-      {/* Hero Section */}
+      {/* Hero */}
       <section className="relative pt-32 pb-20 md:pt-48 md:pb-32 px-6">
         <div className="absolute inset-0 z-0 opacity-20 pointer-events-none">
-          <img src="/hero-bg.png" alt="" className="w-full h-full object-cover object-center mix-blend-screen" />
-          <div className="absolute inset-0 bg-gradient-to-b from-background/0 via-background/80 to-background" />
+          <img src="/hero-bg.png" alt="" className="w-full h-full object-cover mix-blend-screen" />
+          <div className="absolute inset-0 bg-gradient-to-b from-background/0 via-background/70 to-background" />
         </div>
-        
+
         <div className="max-w-4xl mx-auto relative z-10 text-center">
-          <motion.div 
+          <motion.div
             initial="hidden" animate="visible" variants={STAGGER}
             className="flex flex-col items-center"
           >
-            <motion.div variants={FADE_UP} className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-mono mb-8 uppercase tracking-wider">
+            <motion.div
+              variants={FADE_UP}
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-mono mb-8 uppercase tracking-wider"
+            >
               <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-              Engineered for the AI-Native Era
+              Мгновенный перевод промтов
             </motion.div>
-            
-            <motion.h1 variants={FADE_UP} className="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tighter leading-[1.1] mb-6">
-              Stop guessing. <br />
-              Start <span className="text-gradient">commanding.</span>
+
+            <motion.h1
+              variants={FADE_UP}
+              className="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tighter leading-[1.1] mb-6"
+            >
+              Пиши по-русски.
+              <br />
+              <span className="text-gradient">Получай по-английски.</span>
             </motion.h1>
-            
-            <motion.p variants={FADE_UP} className="text-lg md:text-xl text-muted-foreground max-w-2xl mb-10 leading-relaxed">
-              Instantly translate vague thoughts into precision-engineered prompts for ChatGPT, Claude, and Midjourney. A professional prompt engineer, available 24/7.
+
+            <motion.p
+              variants={FADE_UP}
+              className="text-lg md:text-xl text-muted-foreground max-w-2xl mb-10 leading-relaxed"
+            >
+              Расширение мгновенно переводит ваш промт с русского на английский прямо в интерфейсе ChatGPT, Claude, Gemini и других сервисов. Без копирования, без переключения вкладок — просто нажмите кнопку.
             </motion.p>
-            
-            <motion.div variants={FADE_UP} className="flex flex-col sm:flex-row items-center gap-4 w-full justify-center">
-              <button className="h-14 px-8 rounded-lg bg-primary text-primary-foreground font-bold text-base hover:brightness-110 transition-all flex items-center gap-2 shadow-[0_0_40px_-10px_rgba(0,240,255,0.4)]">
-                Start Optimizing Now
+
+            <motion.div
+              variants={FADE_UP}
+              className="flex flex-col sm:flex-row items-center gap-4 w-full justify-center"
+            >
+              <button
+                data-testid="button-hero-primary"
+                className="h-14 px-8 rounded-lg bg-primary text-primary-foreground font-bold text-base hover:brightness-110 transition-all flex items-center gap-2 shadow-[0_0_40px_-10px_rgba(0,240,255,0.4)]"
+              >
+                7 дней бесплатно
                 <Zap className="w-5 h-5 fill-current" />
               </button>
-              <button className="h-14 px-8 rounded-lg bg-secondary text-secondary-foreground font-bold text-base hover:bg-secondary/80 transition-all border border-white/5">
-                View Documentation
+              <button
+                data-testid="button-hero-secondary"
+                className="h-14 px-8 rounded-lg bg-secondary text-secondary-foreground font-bold text-base hover:bg-secondary/80 transition-all border border-white/5"
+              >
+                Смотреть демо
               </button>
             </motion.div>
+
+            <motion.p variants={FADE_UP} className="mt-4 text-xs text-muted-foreground">
+              Карта не нужна. Просто установите расширение.
+            </motion.p>
           </motion.div>
         </div>
       </section>
 
-      {/* Model Logos */}
+      {/* Supported Platforms */}
       <section className="border-y border-white/5 bg-black/20 py-8 relative z-10">
         <div className="max-w-7xl mx-auto px-6">
-          <p className="text-center text-xs font-mono text-muted-foreground uppercase tracking-widest mb-6">Seamlessly targets top models</p>
-          <div className="flex flex-wrap justify-center gap-8 md:gap-16 opacity-50 grayscale hover:grayscale-0 transition-all duration-500">
-            <div className="flex items-center gap-2 font-bold text-xl"><Cpu className="w-6 h-6" /> GPT-4o</div>
-            <div className="flex items-center gap-2 font-bold text-xl"><MessageSquareCode className="w-6 h-6" /> Claude 3.5</div>
-            <div className="flex items-center gap-2 font-bold text-xl"><SiGoogle className="w-6 h-6" /> Gemini Pro</div>
-            <div className="flex items-center gap-2 font-bold text-xl"><SiMeta className="w-6 h-6" /> Llama 3</div>
-            <div className="flex items-center gap-2 font-bold text-xl"><Layers className="w-6 h-6" /> Midjourney</div>
+          <p className="text-center text-xs font-mono text-muted-foreground uppercase tracking-widest mb-6">
+            Работает в этих сервисах
+          </p>
+          <div className="flex flex-wrap justify-center gap-x-8 gap-y-4">
+            {PLATFORMS.map((name) => (
+              <div
+                key={name}
+                className="flex items-center gap-1.5 font-semibold text-base text-foreground/50 hover:text-foreground transition-colors duration-300"
+              >
+                <Globe className="w-4 h-4" />
+                {name}
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Demo Section */}
+      {/* Demo / How it works */}
       <section id="how-it-works" className="py-24 md:py-32 px-6 relative">
         <div className="absolute inset-0 bg-grid-pattern opacity-[0.02]" />
-        
+
         <div className="max-w-6xl mx-auto relative z-10">
           <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-5xl font-bold mb-4">From raw intent to <span className="text-primary">pure precision</span>.</h2>
-            <p className="text-muted-foreground text-lg max-w-2xl mx-auto">See how PromptCore rewrites your inputs based on the exact specifications of the target model's architecture.</p>
+            <h2 className="text-3xl md:text-5xl font-bold mb-4">
+              Один клик — <span className="text-primary">готовый промт.</span>
+            </h2>
+            <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
+              Вы пишете промт на русском прямо в чате. Нажимаете кнопку расширения. Получаете готовый перевод на английский — и тут же отправляете.
+            </p>
           </div>
 
           <div className="grid md:grid-cols-12 gap-8 items-center">
-            
-            {/* Left: Input */}
-            <motion.div 
+
+            {/* Left: Russian input */}
+            <motion.div
               initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }}
               className="md:col-span-5 bg-card rounded-xl border border-white/5 overflow-hidden shadow-2xl"
             >
               <div className="px-4 py-3 border-b border-white/5 bg-white/[0.02] flex items-center gap-2">
-                <Terminal className="w-4 h-4 text-muted-foreground" />
-                <span className="text-xs font-mono text-muted-foreground">Raw Input</span>
+                <Copy className="w-4 h-4 text-muted-foreground" />
+                <span className="text-xs font-mono text-muted-foreground">Ваш промт на русском</span>
               </div>
               <div className="p-6">
                 <p className="font-mono text-sm text-foreground/80 leading-relaxed">
-                  "Write a blog post about artificial intelligence for my marketing agency. Make it sound professional but easy to read."
+                  «Напиши подробный план контент-стратегии для нового SaaS-продукта. Целевая аудитория — малый бизнес. Включи идеи для соцсетей, блога и email-рассылки на 3 месяца.»
                 </p>
               </div>
             </motion.div>
 
-            {/* Center: Translator */}
+            {/* Center: Arrow */}
             <div className="md:col-span-2 flex justify-center">
-              <motion.div 
+              <motion.div
                 initial={{ scale: 0.8, opacity: 0 }} whileInView={{ scale: 1, opacity: 1 }} viewport={{ once: true }}
                 className="w-16 h-16 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center relative shadow-[0_0_30px_-5px_rgba(0,240,255,0.3)]"
               >
                 <div className="absolute inset-0 rounded-full border border-primary animate-ping opacity-20" />
-                <Sparkles className="w-6 h-6 text-primary" />
+                <ArrowLeftRight className="w-6 h-6 text-primary" />
               </motion.div>
             </div>
 
-            {/* Right: Output */}
-            <motion.div 
+            {/* Right: English output */}
+            <motion.div
               initial={{ opacity: 0, x: 30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }}
               className="md:col-span-5 bg-[#0A0A0F] rounded-xl border border-primary/30 overflow-hidden shadow-[0_0_40px_-15px_rgba(0,240,255,0.2)]"
             >
               <div className="px-4 py-3 border-b border-white/5 bg-primary/5 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Code className="w-4 h-4 text-primary" />
-                  <span className="text-xs font-mono text-primary">Optimized for GPT-4o</span>
+                  <Sparkles className="w-4 h-4 text-primary" />
+                  <span className="text-xs font-mono text-primary">Переведено — готово к отправке</span>
                 </div>
                 <div className="flex gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-red-500/50" />
@@ -168,16 +203,7 @@ export default function Landing() {
               </div>
               <div className="p-6">
                 <p className="font-mono text-sm text-accent leading-relaxed opacity-90">
-                  Act as an expert B2B Content Marketer with a background in communicating complex technical concepts to non-technical business leaders.
-                  <br /><br />
-                  Task: Draft a 1,200-word authoritative blog post on "The Impact of Generative AI on Marketing Strategy."
-                  <br /><br />
-                  Tone: Authoritative, pragmatic, accessible (Flesch-Kincaid grade level 8).
-                  <br /><br />
-                  Formatting constraints:<br />
-                  - Use markdown headers (H2, H3)<br />
-                  - Include 3 specific industry use-cases<br />
-                  - End with an actionable conclusion
+                  "Create a detailed content strategy plan for a new SaaS product targeting small businesses. Include ideas for social media, blog, and email newsletters covering a 3-month roadmap — with suggested topics, posting frequency, and goals for each channel."
                 </p>
               </div>
             </motion.div>
@@ -185,32 +211,37 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Features Grid */}
+      {/* Features */}
       <section id="features" className="py-24 bg-card/50 border-y border-white/5">
         <div className="max-w-7xl mx-auto px-6">
           <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-5xl font-bold mb-4">Built for <span className="text-gradient">every workflow.</span></h2>
+            <h2 className="text-3xl md:text-5xl font-bold mb-4">
+              Зачем это нужно?
+            </h2>
+            <p className="text-muted-foreground text-lg max-w-xl mx-auto">
+              Английские промты дают значительно лучшие результаты во всех AI-сервисах. Мы убираем всё лишнее между вашей мыслью и хорошим ответом.
+            </p>
           </div>
 
           <div className="grid md:grid-cols-3 gap-6">
             {[
               {
-                icon: <MessageSquareCode className="w-6 h-6 text-primary" />,
-                title: "Context Injection",
-                desc: "Automatically weaves your brand guidelines, tone preferences, and background info into every prompt."
+                icon: <Clock className="w-6 h-6 text-primary" />,
+                title: "Экономит время",
+                desc: "Не нужно переключаться в Google Translate или DeepL, копировать текст туда-обратно. Перевод — прямо в окне чата."
               },
               {
-                icon: <Cpu className="w-6 h-6 text-accent" />,
-                title: "Model Specificity",
-                desc: "A prompt for Claude isn't a prompt for ChatGPT. We optimize syntax for the exact target architecture."
+                icon: <Coins className="w-6 h-6 text-accent" />,
+                title: "Экономит токены",
+                desc: "Английский текст в среднем на 20-30% короче русского при той же смысловой нагрузке. Меньше токенов — ниже стоимость запроса."
               },
               {
-                icon: <Layers className="w-6 h-6 text-primary" />,
-                title: "Chain of Thought",
-                desc: "Forces models to show their reasoning before outputting, drastically reducing hallucinations."
+                icon: <Zap className="w-6 h-6 text-primary" />,
+                title: "Лучшие ответы",
+                desc: "AI-модели обучены преимущественно на английских данных. Промт на английском = точнее понимание задачи = качественнее результат."
               }
             ].map((f, i) => (
-              <motion.div 
+              <motion.div
                 key={i}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -229,14 +260,22 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Decorative Image Section */}
-      <section className="relative h-[400px] border-b border-white/5 overflow-hidden flex items-center justify-center">
-        <img src="/models-bg.png" alt="AI Network" className="absolute inset-0 w-full h-full object-cover opacity-30" />
+      {/* Mid-page CTA */}
+      <section className="relative h-[360px] border-b border-white/5 overflow-hidden flex items-center justify-center">
+        <img src="/models-bg.png" alt="" className="absolute inset-0 w-full h-full object-cover opacity-20" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background" />
         <div className="relative z-10 text-center max-w-2xl px-6">
-          <h2 className="text-4xl font-bold mb-6 tracking-tight">Stop wasting tokens on bad inputs.</h2>
-          <button className="h-12 px-6 rounded bg-white text-black font-bold text-sm hover:bg-gray-200 transition-all flex items-center gap-2 mx-auto">
-            Try the Sandbox
+          <h2 className="text-3xl md:text-4xl font-bold mb-4 tracking-tight">
+            Больше никаких лишних вкладок.
+          </h2>
+          <p className="text-muted-foreground mb-8">
+            Установите расширение один раз — и забудьте о переводчиках навсегда.
+          </p>
+          <button
+            data-testid="button-mid-cta"
+            className="h-12 px-8 rounded-lg bg-white text-black font-bold text-sm hover:bg-gray-200 transition-all flex items-center gap-2 mx-auto"
+          >
+            Установить расширение
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
@@ -246,28 +285,48 @@ export default function Landing() {
       <section className="py-24 bg-background border-y border-white/5">
         <div className="max-w-7xl mx-auto px-6">
           <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-5xl font-bold mb-4">Trusted by <span className="text-primary">power users.</span></h2>
+            <h2 className="text-3xl md:text-5xl font-bold mb-4">
+              Что говорят <span className="text-primary">пользователи.</span>
+            </h2>
           </div>
           <div className="grid md:grid-cols-3 gap-6">
             {[
-              { text: "It's like having a prompt engineer reviewing my work before I hit enter. My Midjourney outputs improved overnight.", author: "Sarah J.", role: "Art Director" },
-              { text: "I used to spend 15 minutes iterating on coding prompts to get Claude to output exactly what I wanted. Now it takes 10 seconds.", author: "Mark T.", role: "Senior Developer" },
-              { text: "PromptCore translates my vague marketing ideas into structured, high-converting copy prompts. It's magic.", author: "Elena R.", role: "Growth Marketer" }
+              {
+                text: "Я использую ChatGPT каждый день для работы. Постоянно копировать в переводчик — реально раздражало. Теперь нажимаю одну кнопку прямо в чате.",
+                author: "Андрей К.",
+                role: "Маркетолог"
+              },
+              {
+                text: "Заметил разницу в качестве ответов сразу. Claude на английском промте выдаёт структурированный результат, на русском — обтекаемые формулировки.",
+                author: "Дмитрий Р.",
+                role: "Разработчик"
+              },
+              {
+                text: "Пользуюсь Perplexity для исследований. Перевод экономит кучу времени, особенно когда пишешь длинные сложные запросы.",
+                author: "Екатерина М.",
+                role: "Аналитик"
+              }
             ].map((t, i) => (
-              <motion.div 
-                key={i} 
+              <motion.div
+                key={i}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1 }}
                 className="p-8 rounded-2xl bg-card border border-white/5"
               >
-                <div className="flex text-primary mb-4">
-                  {[...Array(5)].map((_, j) => <Sparkles key={j} className="w-4 h-4" />)}
+                <div className="flex text-primary mb-4 gap-1">
+                  {[...Array(5)].map((_, j) => (
+                    <svg key={j} className="w-4 h-4 fill-primary" viewBox="0 0 20 20">
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                    </svg>
+                  ))}
                 </div>
-                <p className="text-muted-foreground mb-6 leading-relaxed">"{t.text}"</p>
+                <p className="text-muted-foreground mb-6 leading-relaxed">«{t.text}»</p>
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center font-bold text-primary">{t.author[0]}</div>
+                  <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center font-bold text-primary">
+                    {t.author[0]}
+                  </div>
                   <div>
                     <div className="font-bold text-sm">{t.author}</div>
                     <div className="text-xs text-muted-foreground">{t.role}</div>
@@ -281,62 +340,56 @@ export default function Landing() {
 
       {/* Pricing */}
       <section id="pricing" className="py-24 md:py-32 px-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-5xl font-bold mb-4">Simple, transparent pricing.</h2>
-            <p className="text-muted-foreground">Start free. Upgrade when you need more power.</p>
+        <div className="max-w-2xl mx-auto">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl md:text-5xl font-bold mb-4">Простая цена.</h2>
+            <p className="text-muted-foreground">Первые 7 дней — полностью бесплатно.</p>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-            {/* Free */}
-            <div className="p-8 rounded-2xl bg-card border border-white/5 relative">
-              <h3 className="text-2xl font-bold mb-2">Hobbyist</h3>
-              <div className="mb-6">
-                <span className="text-4xl font-bold">$0</span>
-                <span className="text-muted-foreground">/mo</span>
-              </div>
-              <p className="text-sm text-muted-foreground mb-8">Perfect for casual AI users wanting better results.</p>
-              
-              <ul className="space-y-4 mb-8">
-                {['50 translations per month', 'Basic text models (GPT-3.5, Claude Haiku)', 'Standard templates'].map((item, i) => (
-                  <li key={i} className="flex items-center gap-3 text-sm">
-                    <Check className="w-4 h-4 text-primary" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-              
-              <button className="w-full h-12 rounded-lg bg-secondary text-secondary-foreground font-semibold hover:bg-secondary/80 transition-colors">
-                Start Free
-              </button>
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="p-8 md:p-12 rounded-2xl bg-[#0A0A0F] border border-primary/50 relative shadow-[0_0_60px_-20px_rgba(0,240,255,0.2)]"
+          >
+            <div className="absolute top-0 right-8 -translate-y-1/2 px-3 py-1 bg-primary text-primary-foreground text-xs font-bold rounded-full uppercase tracking-wider">
+              7 дней бесплатно
             </div>
 
-            {/* Pro */}
-            <div className="p-8 rounded-2xl bg-[#0A0A0F] border border-primary/50 relative shadow-[0_0_40px_-15px_rgba(0,240,255,0.15)]">
-              <div className="absolute top-0 right-8 -translate-y-1/2 px-3 py-1 bg-primary text-primary-foreground text-xs font-bold rounded-full uppercase tracking-wider">
-                Most Popular
-              </div>
-              <h3 className="text-2xl font-bold mb-2 text-primary">Professional</h3>
-              <div className="mb-6">
-                <span className="text-4xl font-bold">$19</span>
-                <span className="text-muted-foreground">/mo</span>
-              </div>
-              <p className="text-sm text-muted-foreground mb-8">For creators and developers who live in AI.</p>
-              
-              <ul className="space-y-4 mb-8">
-                {['Unlimited translations', 'Advanced models (GPT-4o, Claude 3.5 Sonnet, Midjourney)', 'Custom brand context injection', 'API access'].map((item, i) => (
-                  <li key={i} className="flex items-center gap-3 text-sm">
-                    <Check className="w-4 h-4 text-primary" />
-                    <span className="text-foreground">{item}</span>
-                  </li>
-                ))}
-              </ul>
-              
-              <button className="w-full h-12 rounded-lg bg-primary text-primary-foreground font-bold hover:brightness-110 transition-all shadow-[0_0_20px_-5px_rgba(0,240,255,0.4)]">
-                Upgrade to Pro
-              </button>
+            <div className="flex items-end gap-2 mb-2">
+              <span className="text-6xl font-bold">299</span>
+              <span className="text-2xl font-bold text-muted-foreground mb-2">₽</span>
+              <span className="text-muted-foreground mb-2">/месяц</span>
             </div>
-          </div>
+            <p className="text-sm text-muted-foreground mb-10">
+              После триала. Отмена в любой момент.
+            </p>
+
+            <ul className="space-y-4 mb-10">
+              {[
+                "Неограниченное количество переводов",
+                "Работает в ChatGPT, Claude, Gemini, Perplexity и ещё 7 сервисах",
+                "Мгновенный перевод прямо в интерфейсе",
+                "Поддержка всех браузеров на базе Chromium",
+                "Обновления и новые платформы включены",
+              ].map((item, i) => (
+                <li key={i} className="flex items-start gap-3 text-sm">
+                  <Check className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                  <span className="text-foreground">{item}</span>
+                </li>
+              ))}
+            </ul>
+
+            <button
+              data-testid="button-pricing-cta"
+              className="w-full h-14 rounded-lg bg-primary text-primary-foreground font-bold text-base hover:brightness-110 transition-all shadow-[0_0_20px_-5px_rgba(0,240,255,0.4)]"
+            >
+              Начать 7 дней бесплатно
+            </button>
+            <p className="text-center text-xs text-muted-foreground mt-4">
+              Карта не требуется для начала пробного периода
+            </p>
+          </motion.div>
         </div>
       </section>
 
@@ -345,18 +398,18 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded bg-primary/20 flex items-center justify-center border border-primary/30">
-              <Sparkles className="w-3 h-3 text-primary" />
+              <ArrowLeftRight className="w-3 h-3 text-primary" />
             </div>
-            <span className="font-bold tracking-tight text-muted-foreground">PromptCore</span>
+            <span className="font-bold tracking-tight text-muted-foreground">PromptTranslate</span>
           </div>
           <div className="flex gap-6 text-sm text-muted-foreground">
-            <a href="#" className="hover:text-foreground">Twitter</a>
-            <a href="#" className="hover:text-foreground">GitHub</a>
-            <a href="#" className="hover:text-foreground">Terms</a>
-            <a href="#" className="hover:text-foreground">Privacy</a>
+            <a href="#" className="hover:text-foreground transition-colors">Telegram</a>
+            <a href="#" className="hover:text-foreground transition-colors">Условия</a>
+            <a href="#" className="hover:text-foreground transition-colors">Конфиденциальность</a>
           </div>
         </div>
       </footer>
+
     </div>
   );
 }
