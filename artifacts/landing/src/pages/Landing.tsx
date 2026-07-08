@@ -97,22 +97,13 @@ export default function Landing() {
               Расширение мгновенно переводит ваш промт с русского на английский прямо в интерфейсе ChatGPT, Claude, Gemini и других сервисов. Без копирования, без переключения вкладок — просто нажмите кнопку.
             </motion.p>
 
-            <motion.div
-              variants={FADE_UP}
-              className="flex flex-col sm:flex-row items-center gap-4 w-full justify-center"
-            >
+            <motion.div variants={FADE_UP}>
               <button
                 data-testid="button-hero-primary"
                 className="h-14 px-8 rounded-lg bg-primary text-primary-foreground font-bold text-base hover:brightness-110 transition-all flex items-center gap-2 shadow-[0_0_40px_-10px_rgba(0,240,255,0.4)]"
               >
-                7 дней бесплатно
+                Попробовать бесплатно
                 <Zap className="w-5 h-5 fill-current" />
-              </button>
-              <button
-                data-testid="button-hero-secondary"
-                className="h-14 px-8 rounded-lg bg-secondary text-secondary-foreground font-bold text-base hover:bg-secondary/80 transition-all border border-white/5"
-              >
-                Смотреть демо
               </button>
             </motion.div>
 
