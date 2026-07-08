@@ -404,7 +404,7 @@ export default function Landing() {
             <span className="font-bold tracking-tight text-muted-foreground">PromptTranslate</span>
           </div>
           <div className="flex gap-6 text-sm text-muted-foreground">
-            <a href="#" className="hover:text-foreground transition-colors" data-testid="link-telegram">Telegram</a>
+            <a href="https://t.me/promttranslate" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-telegram">Telegram</a>
             <Link href="/requisites" className="hover:text-foreground transition-colors" data-testid="link-requisites">Реквизиты</Link>
             <Link href="/privacy" className="hover:text-foreground transition-colors" data-testid="link-privacy">Конфиденциальность</Link>
           </div>
