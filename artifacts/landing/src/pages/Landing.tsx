@@ -335,7 +335,7 @@ export default function Landing() {
         <div className="max-w-2xl mx-auto">
           <div className="text-center mb-12">
             <h2 className="text-3xl md:text-5xl font-bold mb-4">Простая цена.</h2>
-            <p className="text-muted-foreground">Первые 7 дней — полностью бесплатно.</p>
+            <p className="text-muted-foreground">Первые 150 переводов — полностью бесплатно.</p>
           </div>
 
           <motion.div
@@ -345,7 +345,7 @@ export default function Landing() {
             className="p-8 md:p-12 rounded-2xl bg-[#0A0A0F] border border-primary/50 relative shadow-[0_0_60px_-20px_rgba(0,240,255,0.2)]"
           >
             <div className="absolute top-0 right-8 -translate-y-1/2 px-3 py-1 bg-primary text-primary-foreground text-xs font-bold rounded-full uppercase tracking-wider">
-              7 дней бесплатно
+              150 переводов бесплатно
             </div>
 
             <div className="flex items-end gap-2 mb-2">
@@ -376,7 +376,7 @@ export default function Landing() {
               data-testid="button-pricing-cta"
               className="w-full h-14 rounded-lg bg-primary text-primary-foreground font-bold text-base hover:brightness-110 transition-all shadow-[0_0_20px_-5px_rgba(0,240,255,0.4)]"
             >
-              Начать 7 дней бесплатно
+              Попробовать бесплатно
             </button>
             <p className="text-center text-xs text-muted-foreground mt-4">
               Карта не требуется для начала пробного периода
