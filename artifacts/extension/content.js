@@ -205,6 +205,44 @@
     return translateGoogle(text);
   }
 
+  // ── Limit-reached toast ───────────────────────────────────────────────────
+
+  const LIMIT_MSG = 'Упс! Бесплатные переводы закончились. Если вам нравится расширение, оформите подписку в личном кабинете и получите безлимитный доступ к переводам ваших промтов! Переходите: https://promt-translate.ru/dashboard';
+
+  function showLimitToast() {
+    const existing = document.getElementById('ai-pt-limit-toast');
+    if (existing) return;
+    const div = document.createElement('div');
+    div.id = 'ai-pt-limit-toast';
+    div.style.cssText =
+      'position:fixed;bottom:24px;right:24px;z-index:2147483647;width:300px;' +
+      'background:#130822;border:1px solid #6d28d9;border-radius:14px;padding:18px 18px 14px;' +
+      'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;' +
+      'box-shadow:0 8px 32px rgba(0,0,0,0.5);animation:pt-fadein 0.25s ease';
+    div.innerHTML =
+      '<style>@keyframes pt-fadein{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}</style>' +
+      '<div style="font-size:13px;font-weight:700;color:#c084fc;margin-bottom:6px">Переводы закончились</div>' +
+      '<div style="font-size:12px;color:#c0b8d8;line-height:1.55;margin-bottom:14px">' +
+        'Бесплатный лимит исчерпан. Оформите подписку и получите безлимитный доступ к переводам ваших промтов.' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;align-items:center">' +
+        '<a id="ai-pt-limit-link" href="https://promt-translate.ru/dashboard" target="_blank" ' +
+          'style="flex:1;display:block;text-align:center;padding:8px;' +
+          'background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;' +
+          'border-radius:8px;font-size:12px;font-weight:700;text-decoration:none">Личный кабинет →</a>' +
+        '<button id="ai-pt-limit-close" ' +
+          'style="padding:8px 10px;background:#1e1035;border:1px solid #3a2060;border-radius:8px;' +
+          'color:#8080b0;font-size:11px;cursor:pointer;white-space:nowrap">Закрыть</button>' +
+      '</div>';
+    document.body.appendChild(div);
+    div.querySelector('#ai-pt-limit-close').addEventListener('click', () => div.remove());
+    setTimeout(() => {
+      div.style.transition = 'opacity 0.4s';
+      div.style.opacity = '0';
+      setTimeout(() => div.remove(), 400);
+    }, 12000);
+  }
+
   // ── UI helpers ────────────────────────────────────────────────────────────
 
   function showIndicator(state) {
@@ -344,7 +382,11 @@
     }
 
     if (result.error === 'limit_reached') {
-      setTextInElement(el, 'Упс! Бесплатные переводы закончились. Если вам нравится расширение, оформите подписку в личном кабинете и получите безлимитный доступ к переводам ваших промтов! Переходите: https://promt-translate.ru/dashboard');
+      // Re-find the active element — React apps may have replaced the node during the async gap
+      const targetEl = getActiveInputElement() || el;
+      setTextInElement(targetEl, LIMIT_MSG);
+      // Toast is the guaranteed fallback: always visible even if text insertion fails
+      showLimitToast();
       return;
     }
 
