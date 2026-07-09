@@ -37,32 +37,38 @@ export default function Landing() {
 
       {/* Navigation */}
       <nav className="fixed top-0 left-0 right-0 z-50 border-b border-white/5 bg-background/80 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="max-w-7xl mx-auto px-4 md:px-6 h-14 md:h-16 flex items-center justify-between gap-2">
+          {/* Logo */}
+          <div className="flex items-center gap-2 shrink-0">
             <div className="w-8 h-8 rounded bg-primary/20 flex items-center justify-center border border-primary/30">
               <ArrowLeftRight className="w-4 h-4 text-primary" />
             </div>
-            <span className="font-bold tracking-tight text-lg">PromptTranslate</span>
+            <span className="font-bold tracking-tight text-lg hidden sm:inline">PromptTranslate</span>
           </div>
-          <div className="hidden md:flex items-center gap-8 text-sm font-medium text-muted-foreground">
-            <a href="#how-it-works" className="hover:text-foreground transition-colors">Как работает</a>
-            <a href="#features" className="hover:text-foreground transition-colors">Возможности</a>
-            <a href="#pricing" className="hover:text-foreground transition-colors">Цены</a>
+
+          {/* Desktop nav links — only at lg+ */}
+          <div className="hidden lg:flex items-center gap-8 text-sm font-medium text-muted-foreground">
+            <a href="#how-it-works" className="hover:text-foreground transition-colors whitespace-nowrap">Как работает</a>
+            <a href="#features" className="hover:text-foreground transition-colors whitespace-nowrap">Возможности</a>
+            <a href="#pricing" className="hover:text-foreground transition-colors whitespace-nowrap">Цены</a>
           </div>
-          <div className="flex items-center gap-3">
+
+          {/* CTA buttons */}
+          <div className="flex items-center gap-2 lg:gap-3 shrink-0">
             <a
               href="/login"
-              className="h-9 px-4 rounded text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors flex items-center"
+              className="h-9 px-3 lg:px-4 rounded text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors flex items-center whitespace-nowrap"
             >
               Войти
             </a>
             <a
               href="/register"
               data-testid="button-nav-cta"
-              className="h-9 px-4 rounded bg-primary text-primary-foreground font-semibold text-sm hover:brightness-110 transition-all flex items-center gap-2"
+              className="h-9 px-3 lg:px-5 rounded bg-primary text-primary-foreground font-semibold text-sm hover:brightness-110 transition-all flex items-center gap-1.5 whitespace-nowrap"
             >
-              Попробовать бесплатно
-              <ArrowRight className="w-4 h-4" />
+              <span className="hidden sm:inline">Попробовать бесплатно</span>
+              <span className="sm:hidden">Попробовать</span>
+              <ArrowRight className="w-4 h-4 hidden sm:block" />
             </a>
           </div>
         </div>
