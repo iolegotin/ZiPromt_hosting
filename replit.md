@@ -47,9 +47,8 @@
 
 ## Extension API base URL
 
-- Default: `https://prompttranslate.replit.app` (placeholder, update after publishing)
+- Default: `https://promt-translate.ru` (production domain)
 - Configurable in extension Options → Server → URL бэкенда
-- For dev testing: set to `https://5d752bc7-327b-46d4-aaae-920c60d6d248-00-s19pnph42gpi.pike.replit.dev`
 
 ## User preferences
 

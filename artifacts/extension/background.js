@@ -1,5 +1,5 @@
 // ── Config ────────────────────────────────────────────────────────────────
-const DEFAULT_API_BASE = 'https://prompttranslate.replit.app';
+const DEFAULT_API_BASE = 'https://promt-translate.ru';
 
 function getApiBase() {
   return new Promise((resolve) => {
