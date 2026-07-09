@@ -47,15 +47,31 @@ export async function requireAdmin(req: Request, res: Response, next: NextFuncti
     if (!secret) throw new Error("SESSION_SECRET не задан");
     const payload = jwt.verify(token, secret) as JwtPayload;
     req.jwtUser = payload;
-    const [user] = await db
-      .select({ isAdmin: usersTable.isAdmin })
-      .from(usersTable)
-      .where(eq(usersTable.id, payload.userId))
-      .limit(1);
-    if (!user?.isAdmin) {
+
+    // Env-var override — works before DB schema is published to production
+    const adminEmail = process.env.ADMIN_EMAIL;
+    if (adminEmail && payload.email === adminEmail) {
+      next();
+      return;
+    }
+
+    // DB-based check
+    try {
+      const [user] = await db
+        .select({ isAdmin: usersTable.isAdmin })
+        .from(usersTable)
+        .where(eq(usersTable.id, payload.userId))
+        .limit(1);
+      if (!user?.isAdmin) {
+        res.status(403).json({ error: "Доступ запрещён" });
+        return;
+      }
+    } catch {
+      // Column may not exist yet in production before schema migration
       res.status(403).json({ error: "Доступ запрещён" });
       return;
     }
+
     next();
   } catch {
     res.status(401).json({ error: "Токен недействителен или истёк" });
