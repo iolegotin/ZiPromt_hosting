@@ -1,5 +1,5 @@
 // ── Config ────────────────────────────────────────────────────────────────
-const DEFAULT_API_BASE = 'https://promt-translate.ru';
+const DEFAULT_API_BASE = 'https://5d752bc7-327b-46d4-aaae-920c60d6d248-00-s19pnph42gpi.pike.replit.dev';
 
 function getApiBase() {
   return new Promise((resolve) => {
@@ -36,7 +36,7 @@ async function apiRequest(path, options = {}) {
   const { token } = await getAuthData();
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
-  const res = await fetch(`${apiBase}/api${path}`, { ...options, headers, cache: 'no-store' });
+  const res = await fetch(`${apiBase}/api${path}`, { ...options, headers });
   return res;
 }
 

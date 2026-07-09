@@ -26,6 +26,11 @@ app.use(
   }),
 );
 app.use(cors());
+app.set('etag', false);
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
