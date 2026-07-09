@@ -1,0 +1,150 @@
+import { useEffect } from "react";
+import { useLocation } from "wouter";
+import { useAuth } from "@/hooks/useAuth";
+import { Zap, LogOut, CheckCircle, Clock } from "lucide-react";
+
+export default function Dashboard() {
+  const { user, isLoading, isAuthenticated, logout } = useAuth();
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      setLocation("/login");
+    }
+  }, [isLoading, isAuthenticated, setLocation]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!user) return null;
+
+  const used = user.translationsUsed;
+  const limit = user.translationsLimit;
+  const remaining = limit - used;
+  const percent = Math.min((used / limit) * 100, 100);
+  const isUnlimited = user.subscriptionStatus === "active";
+
+  function handleLogout() {
+    logout();
+    setLocation("/");
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      {/* Nav */}
+      <nav className="border-b border-white/5 px-6 py-4">
+        <div className="max-w-3xl mx-auto flex items-center justify-between">
+          <a href="/" className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center">
+              <Zap className="w-3.5 h-3.5 text-primary" />
+            </div>
+            <span className="font-bold tracking-tight">PromptTranslate</span>
+          </a>
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            Выйти
+          </button>
+        </div>
+      </nav>
+
+      <main className="max-w-3xl mx-auto px-6 py-10 space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold">
+            {user.firstName ? `Привет, ${user.firstName}` : "Личный кабинет"}
+          </h1>
+          <p className="text-muted-foreground text-sm mt-1">{user.email}</p>
+        </div>
+
+        {/* Translation quota */}
+        <div className="bg-card border border-white/5 rounded-2xl p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Переводы</h2>
+            <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${
+              isUnlimited
+                ? "bg-primary/10 text-primary border border-primary/20"
+                : "bg-white/5 text-muted-foreground border border-white/10"
+            }`}>
+              {isUnlimited ? "Подписка активна" : "Бесплатный тариф"}
+            </span>
+          </div>
+
+          {isUnlimited ? (
+            <div className="flex items-center gap-3 text-primary">
+              <CheckCircle className="w-5 h-5" />
+              <span className="font-medium">Неограниченное количество переводов</span>
+            </div>
+          ) : (
+            <>
+              <div>
+                <div className="flex justify-between text-sm mb-2">
+                  <span className="text-muted-foreground">Использовано</span>
+                  <span className="font-medium">{used} / {limit}</span>
+                </div>
+                <div className="h-2 bg-white/5 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      percent >= 90 ? "bg-red-400" : percent >= 70 ? "bg-yellow-400" : "bg-primary"
+                    }`}
+                    style={{ width: `${percent}%` }}
+                  />
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {remaining > 0
+                  ? <>Осталось <span className="text-foreground font-medium">{remaining}</span> бесплатных переводов</>
+                  : <span className="text-red-400">Лимит бесплатных переводов исчерпан</span>
+                }
+              </p>
+            </>
+          )}
+        </div>
+
+        {/* Subscription */}
+        {!isUnlimited && (
+          <div className="bg-[#0A0A0F] border border-primary/30 rounded-2xl p-6 shadow-[0_0_40px_-15px_rgba(0,240,255,0.15)]">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="font-semibold mb-1">Подписка — 299 ₽/мес</h2>
+                <p className="text-sm text-muted-foreground">
+                  Неограниченное количество переводов во всех сервисах
+                </p>
+              </div>
+              <Clock className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+            </div>
+            <button
+              disabled
+              className="mt-5 w-full h-11 rounded-lg bg-primary text-primary-foreground font-semibold text-sm opacity-60 cursor-not-allowed"
+            >
+              Оплата скоро будет доступна
+            </button>
+            <p className="text-center text-xs text-muted-foreground mt-3">
+              Подключаем Т-Банк Эквайринг — скоро откроем оплату
+            </p>
+          </div>
+        )}
+
+        {/* Extension install hint */}
+        <div className="bg-card border border-white/5 rounded-2xl p-6">
+          <h2 className="font-semibold mb-2">Установить расширение</h2>
+          <p className="text-sm text-muted-foreground mb-4">
+            Скачайте расширение для браузера и войдите в аккаунт, чтобы начать переводить промты.
+          </p>
+          <button
+            disabled
+            className="h-10 px-5 rounded-lg bg-white/5 border border-white/10 text-sm font-medium opacity-60 cursor-not-allowed"
+          >
+            Скоро в Chrome Web Store
+          </button>
+        </div>
+      </main>
+    </div>
+  );
+}

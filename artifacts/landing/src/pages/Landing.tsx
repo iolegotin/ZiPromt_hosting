@@ -49,14 +49,21 @@ export default function Landing() {
             <a href="#features" className="hover:text-foreground transition-colors">Возможности</a>
             <a href="#pricing" className="hover:text-foreground transition-colors">Цены</a>
           </div>
-          <div>
-            <button
+          <div className="flex items-center gap-3">
+            <a
+              href="/login"
+              className="h-9 px-4 rounded text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Войти
+            </a>
+            <a
+              href="/register"
               data-testid="button-nav-cta"
               className="h-9 px-4 rounded bg-primary text-primary-foreground font-semibold text-sm hover:brightness-110 transition-all flex items-center gap-2"
             >
               Попробовать бесплатно
               <ArrowRight className="w-4 h-4" />
-            </button>
+            </a>
           </div>
         </div>
       </nav>
@@ -98,13 +105,14 @@ export default function Landing() {
             </motion.p>
 
             <motion.div variants={FADE_UP}>
-              <button
+              <a
+                href="/register"
                 data-testid="button-hero-primary"
                 className="h-14 px-8 rounded-lg bg-primary text-primary-foreground font-bold text-base hover:brightness-110 transition-all flex items-center gap-2 shadow-[0_0_40px_-10px_rgba(0,240,255,0.4)]"
               >
                 Попробовать бесплатно
                 <Zap className="w-5 h-5 fill-current" />
-              </button>
+              </a>
             </motion.div>
 
             <motion.p variants={FADE_UP} className="mt-4 text-xs text-muted-foreground">
@@ -372,12 +380,13 @@ export default function Landing() {
               ))}
             </ul>
 
-            <button
+            <a
+              href="/register"
               data-testid="button-pricing-cta"
-              className="w-full h-14 rounded-lg bg-primary text-primary-foreground font-bold text-base hover:brightness-110 transition-all shadow-[0_0_20px_-5px_rgba(0,240,255,0.4)]"
+              className="block w-full h-14 rounded-lg bg-primary text-primary-foreground font-bold text-base hover:brightness-110 transition-all shadow-[0_0_20px_-5px_rgba(0,240,255,0.4)] flex items-center justify-center"
             >
               Попробовать бесплатно
-            </button>
+            </a>
             <p className="text-center text-xs text-muted-foreground mt-4">
               Карта не требуется для начала пробного периода
             </p>
