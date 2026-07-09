@@ -52,7 +52,7 @@ export default function Landing() {
           <div className="flex items-center gap-3">
             <a
               href="/login"
-              className="h-9 px-4 rounded text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
+              className="h-9 px-4 rounded text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors flex items-center"
             >
               Войти
             </a>
