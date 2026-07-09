@@ -25,7 +25,7 @@ function renderLoggedIn(user, quota) {
 
   if (isPaid) {
     document.getElementById('quotaBig').textContent = '∞';
-    document.getElementById('quotaLabel').textContent = 'подписка активна — без ограничений';
+    document.getElementById('quotaLabel').textContent = 'Безлимитно';
     document.getElementById('quotaUsedLabel').textContent = 'Использовано';
     document.getElementById('quotaCount').textContent = `${used} переводов`;
   } else {

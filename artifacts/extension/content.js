@@ -344,7 +344,7 @@
     }
 
     if (result.error === 'limit_reached') {
-      showPaywall('limit_reached');
+      setTextInElement(el, 'Упс! Бесплатные переводы закончились. Если вам нравится расширение, оформите подписку в личном кабинете и получите безлимитный доступ к переводам ваших промтов! Переходите: https://promt-translate.ru/dashboard');
       return;
     }
 
