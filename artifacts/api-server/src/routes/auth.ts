@@ -98,6 +98,7 @@ router.get("/auth/me", requireAuth, async (req, res) => {
     translationsLimit: usersTable.translationsLimit,
     subscriptionStatus: usersTable.subscriptionStatus,
     subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+    isAdmin: usersTable.isAdmin,
     createdAt: usersTable.createdAt,
   }).from(usersTable).where(eq(usersTable.id, req.jwtUser!.userId)).limit(1);
 
