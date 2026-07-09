@@ -157,6 +157,17 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         chrome.tabs.create({ url: `${apiBase}/dashboard` });
         return { success: true };
       }
+      case 'resendVerification': {
+        const { token } = await getAuthData();
+        if (!token) return { success: false, error: 'not_authenticated' };
+        try {
+          const res = await apiRequest('/auth/resend-verification', { method: 'POST' });
+          const data = await res.json().catch(() => ({}));
+          return res.ok ? { success: true } : { success: false, error: data.error || 'server_error' };
+        } catch (e) {
+          return { success: false, error: 'network_error' };
+        }
+      }
       default:
         return { error: 'unknown_action' };
     }

@@ -15,6 +15,11 @@ function renderLoggedIn(user, quota) {
   document.getElementById('authLoggedOut').classList.add('hidden');
   document.getElementById('authLoggedIn').classList.remove('hidden');
 
+  // Show email verification banner if needed
+  const verifyBanner = document.getElementById('verifyBanner');
+  const emailVerified = user.emailVerified !== false; // treat missing as verified
+  verifyBanner.classList.toggle('hidden', emailVerified);
+
   const isPaid = user.subscriptionStatus === 'active';
   document.getElementById('subBadge').classList.toggle('hidden', !isPaid);
 
@@ -100,6 +105,27 @@ async function init() {
 }
 
 init();
+
+// ── Resend verification ───────────────────────────────────────────────────
+
+document.getElementById('btnResend').addEventListener('click', async () => {
+  const btn = document.getElementById('btnResend');
+  const status = document.getElementById('resendStatus');
+  btn.disabled = true;
+  btn.textContent = 'Отправляем...';
+  status.textContent = '';
+  const result = await chrome.runtime.sendMessage({ action: 'resendVerification' });
+  if (result.success) {
+    btn.textContent = 'Отправлено';
+    status.style.color = '#4ade80';
+    status.textContent = 'Письмо отправлено — проверьте почту';
+  } else {
+    btn.disabled = false;
+    btn.textContent = 'Отправить письмо повторно';
+    status.style.color = '#f87171';
+    status.textContent = result.error === 'network_error' ? 'Нет соединения' : 'Ошибка отправки';
+  }
+});
 
 // ── Login form ────────────────────────────────────────────────────────────
 

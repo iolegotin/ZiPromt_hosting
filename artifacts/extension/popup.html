@@ -200,6 +200,48 @@
     .version { font-size: 11px; color: #3a3a5a; }
 
     .hidden { display: none !important; }
+
+    /* ── Email verify banner ── */
+    .verify-banner {
+      background: #1a1000;
+      border: 1px solid #b45309;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .verify-banner-title {
+      font-size: 12px; font-weight: 700; color: #fbbf24;
+      margin-bottom: 5px; display: flex; align-items: center; gap: 6px;
+    }
+    .verify-banner-icon {
+      width: 16px; height: 16px; border-radius: 50%;
+      background: #b45309; color: white;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 900; flex-shrink: 0;
+    }
+    .verify-banner-text {
+      font-size: 11px; color: #c0a060; line-height: 1.5; margin-bottom: 10px;
+    }
+    .verify-banner-actions {
+      display: flex; gap: 6px;
+    }
+    .btn-resend {
+      flex: 1; padding: 7px 8px;
+      background: linear-gradient(135deg, #b45309, #d97706);
+      color: white; border: none; border-radius: 7px;
+      font-size: 11px; font-weight: 700; cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .btn-resend:hover { opacity: 0.85; }
+    .btn-resend:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-dashboard-small {
+      padding: 7px 10px;
+      background: #1a1a2e; border: 1px solid #2a2a4a;
+      border-radius: 7px; font-size: 11px; color: #6060a0;
+      cursor: pointer; text-decoration: none; display: flex; align-items: center;
+      transition: border-color 0.2s;
+    }
+    .btn-dashboard-small:hover { border-color: #3a3a6a; color: #a0a0c0; }
   </style>
 </head>
 <body>
@@ -224,6 +266,24 @@
 
       <!-- Logged in state -->
       <div id="authLoggedIn" class="hidden">
+
+        <!-- Email not verified banner -->
+        <div id="verifyBanner" class="verify-banner hidden">
+          <div class="verify-banner-title">
+            <div class="verify-banner-icon">!</div>
+            Подтвердите email
+          </div>
+          <div class="verify-banner-text">
+            Переводы заблокированы до подтверждения адреса.<br>
+            Проверьте почту и перейдите по ссылке из письма.
+          </div>
+          <div class="verify-banner-actions">
+            <button class="btn-resend" id="btnResend">Отправить письмо повторно</button>
+            <a class="btn-dashboard-small" href="https://promt-translate.ru/dashboard" target="_blank">Кабинет</a>
+          </div>
+          <div id="resendStatus" style="font-size:11px;text-align:center;margin-top:8px;min-height:14px;color:#a0a0c0"></div>
+        </div>
+
         <div id="subBadge" class="sub-badge hidden" style="margin-bottom:10px">Подписка активна</div>
         <div style="text-align:center;margin-bottom:10px">
           <div style="font-size:28px;font-weight:800;color:#e0e0ff;line-height:1" id="quotaBig">—</div>

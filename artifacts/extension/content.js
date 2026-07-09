@@ -211,36 +211,37 @@
 
   function showEmailNotVerifiedToast() {
     const existing = document.getElementById('ai-pt-verify-toast');
-    if (existing) return;
+    if (existing) { existing.style.opacity = '1'; return; }
     const div = document.createElement('div');
     div.id = 'ai-pt-verify-toast';
     div.style.cssText =
-      'position:fixed;bottom:24px;right:24px;z-index:2147483647;width:300px;' +
-      'background:#130822;border:1px solid #b45309;border-radius:14px;padding:18px 18px 14px;' +
+      'position:fixed;bottom:24px;right:24px;z-index:2147483647;width:320px;' +
+      'background:#1a1000;border:2px solid #b45309;border-radius:14px;padding:18px 18px 14px;' +
       'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;' +
-      'box-shadow:0 8px 32px rgba(0,0,0,0.5);animation:pt-fadein 0.25s ease';
+      'box-shadow:0 8px 40px rgba(180,83,9,0.35);animation:pt-fadein 0.25s ease';
     div.innerHTML =
-      '<style>@keyframes pt-fadein{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}</style>' +
-      '<div style="font-size:13px;font-weight:700;color:#fbbf24;margin-bottom:6px">Подтвердите email</div>' +
-      '<div style="font-size:12px;color:#c0b8d8;line-height:1.55;margin-bottom:14px">' +
-        'Перейдите по ссылке в письме, которое мы отправили при регистрации.' +
+      '<style>@keyframes pt-fadein{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}</style>' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">' +
+        '<div style="width:20px;height:20px;border-radius:50%;background:#b45309;color:#fff;' +
+          'display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex-shrink:0">!</div>' +
+        '<div style="font-size:14px;font-weight:700;color:#fbbf24">Подтвердите email</div>' +
+      '</div>' +
+      '<div style="font-size:12px;color:#c0a060;line-height:1.6;margin-bottom:14px">' +
+        'Переводы заблокированы до подтверждения email.<br>' +
+        'Проверьте почту и перейдите по ссылке из письма.' +
       '</div>' +
       '<div style="display:flex;gap:8px;align-items:center">' +
         '<a id="ai-pt-verify-link" href="https://promt-translate.ru/dashboard" target="_blank" ' +
-          'style="flex:1;display:block;text-align:center;padding:8px;' +
+          'style="flex:1;display:block;text-align:center;padding:9px;' +
           'background:linear-gradient(135deg,#b45309,#d97706);color:#fff;' +
           'border-radius:8px;font-size:12px;font-weight:700;text-decoration:none">Личный кабинет →</a>' +
         '<button id="ai-pt-verify-close" ' +
-          'style="padding:8px 10px;background:#1e1035;border:1px solid #3a2060;border-radius:8px;' +
+          'style="padding:9px 12px;background:#1e1035;border:1px solid #3a2060;border-radius:8px;' +
           'color:#8080b0;font-size:11px;cursor:pointer;white-space:nowrap">Закрыть</button>' +
       '</div>';
     document.body.appendChild(div);
     div.querySelector('#ai-pt-verify-close').addEventListener('click', () => div.remove());
-    setTimeout(() => {
-      div.style.transition = 'opacity 0.4s';
-      div.style.opacity = '0';
-      setTimeout(() => div.remove(), 400);
-    }, 12000);
+    // No auto-dismiss — stays until user closes manually
   }
 
   function showLimitToast() {
@@ -416,7 +417,6 @@
     }
 
     if (result.error === 'email_not_verified') {
-      setTextInElement(getActiveInputElement() || el, 'Для использования расширения подтвердите email. Письмо со ссылкой отправлено при регистрации. Личный кабинет: https://promt-translate.ru/dashboard');
       showEmailNotVerifiedToast();
       return;
     }
