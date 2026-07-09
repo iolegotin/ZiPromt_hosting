@@ -116,8 +116,12 @@ async function initAccountSection() {
   const { isAuthenticated, user } = await chrome.runtime.sendMessage({ action: 'getAuthState' });
 
   if (isAuthenticated && user) {
-    const quota = await chrome.runtime.sendMessage({ action: 'getQuota' });
-    await renderAccountSection(user, quota);
+    // Fetch fresh data from server in parallel
+    const [fresh, quota] = await Promise.all([
+      chrome.runtime.sendMessage({ action: 'fetchMe' }),
+      chrome.runtime.sendMessage({ action: 'getQuota' }),
+    ]);
+    await renderAccountSection(fresh?.user || user, quota);
   } else {
     await renderAccountSection(null, null);
   }

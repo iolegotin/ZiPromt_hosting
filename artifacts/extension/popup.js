@@ -55,9 +55,11 @@ async function init() {
   const { isAuthenticated, user } = await chrome.runtime.sendMessage({ action: 'getAuthState' });
 
   if (isAuthenticated && user) {
-    // Refresh user data from server
-    const fresh = await chrome.runtime.sendMessage({ action: 'fetchMe' });
-    const quota = await chrome.runtime.sendMessage({ action: 'getQuota' });
+    // Refresh user data from server — fetch both in parallel
+    const [fresh, quota] = await Promise.all([
+      chrome.runtime.sendMessage({ action: 'fetchMe' }),
+      chrome.runtime.sendMessage({ action: 'getQuota' }),
+    ]);
     renderLoggedIn(fresh.user || user, quota);
   } else {
     renderLoggedOut();

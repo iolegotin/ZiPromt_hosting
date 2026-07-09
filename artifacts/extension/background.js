@@ -36,7 +36,7 @@ async function apiRequest(path, options = {}) {
   const { token } = await getAuthData();
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
-  const res = await fetch(`${apiBase}/api${path}`, { ...options, headers });
+  const res = await fetch(`${apiBase}/api${path}`, { ...options, headers, cache: 'no-store' });
   return res;
 }
 
@@ -68,7 +68,11 @@ async function fetchMe() {
   try {
     const res = await apiRequest('/auth/me');
     if (res.status === 401) { await clearAuthData(); return null; }
-    if (!res.ok) return null;
+    // 304 or other non-ok: return cached user
+    if (res.status === 304 || !res.ok) {
+      const { pt_user } = await new Promise((r) => chrome.storage.local.get(['pt_user'], r));
+      return pt_user || null;
+    }
     const data = await res.json();
     // Update cached user
     chrome.storage.local.set({ pt_user: data.user });
@@ -83,7 +87,8 @@ async function useTranslation() {
   if (!token) return { error: 'not_authenticated' };
   try {
     const res = await apiRequest('/translations/use', { method: 'POST' });
-    const data = await res.json();
+    let data = {};
+    try { data = await res.json(); } catch { /* ignore parse errors */ }
     if (res.status === 402) return { error: 'limit_reached', ...data };
     if (res.status === 401) { await clearAuthData(); return { error: 'not_authenticated' }; }
     if (!res.ok) return { error: data.error || 'server_error' };
@@ -93,9 +98,9 @@ async function useTranslation() {
       chrome.storage.local.set({ pt_user: { ...pt_user, translationsUsed: data.translationsUsed } });
     }
     return { success: true, ...data };
-  } catch {
-    // Offline fallback: use local counter
-    return { error: 'network_error' };
+  } catch (e) {
+    console.error('[PT] useTranslation fetch error:', e && e.message);
+    return { error: 'network_error', detail: e && e.message };
   }
 }
 
