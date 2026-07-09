@@ -26,8 +26,6 @@ function renderLoggedIn(user, quota) {
   if (isPaid) {
     document.getElementById('quotaBig').textContent = '∞';
     document.getElementById('quotaLabel').textContent = 'Безлимитно';
-    document.getElementById('quotaUsedLabel').textContent = 'Использовано';
-    document.getElementById('quotaCount').textContent = `${used} переводов`;
   } else {
     document.getElementById('quotaBig').textContent = remaining;
     document.getElementById('quotaLabel').textContent = `из ${limit} бесплатных переводов осталось`;
@@ -35,9 +33,14 @@ function renderLoggedIn(user, quota) {
     document.getElementById('quotaCount').textContent = `${used} / ${limit}`;
   }
 
-  const fill = document.getElementById('quotaFill');
-  fill.style.width = isPaid ? '100%' : `${pct}%`;
-  fill.classList.toggle('warning', pct >= 80 && !isPaid);
+  const barWrap = document.querySelector('.quota-bar-wrap');
+  barWrap.classList.toggle('hidden', isPaid);
+
+  if (!isPaid) {
+    const fill = document.getElementById('quotaFill');
+    fill.style.width = `${pct}%`;
+    fill.classList.toggle('warning', pct >= 80);
+  }
 }
 
 function renderLoggedOut() {
