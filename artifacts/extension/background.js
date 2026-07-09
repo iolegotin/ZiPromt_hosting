@@ -85,7 +85,7 @@ async function useTranslation() {
     const res = await apiRequest('/translations/use', { method: 'POST' });
     let data = {};
     try { data = await res.json(); } catch { /* ignore parse errors */ }
-    if (res.status === 402) return { error: 'limit_reached', ...data };
+    if (res.status === 402) return { ...data, error: 'limit_reached' };
     if (res.status === 401) { await clearAuthData(); return { error: 'not_authenticated' }; }
     if (!res.ok) return { error: data.error || 'server_error' };
     // Update cached user quota
