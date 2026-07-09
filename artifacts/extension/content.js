@@ -1,0 +1,385 @@
+(() => {
+  'use strict';
+
+  const FREE_TRANSLATIONS_LIMIT = 150;
+
+  const DEFAULT_SETTINGS = {
+    shortcutKey: 'Enter',
+    shortcutCtrl: true,
+    shortcutShift: false,
+    shortcutAlt: false,
+    respondInRussian: true,
+    respondBriefly: false,
+    customAppendText: '',
+    autoDetect: true,
+    enabled: true,
+    translationProvider: 'google',
+    deeplApiKey: '',
+    openaiApiKey: '',
+    openaiModel: 'gpt-4o-mini',
+    googleApiKey: '',
+    claudeApiKey: '',
+    claudeModel: 'claude-3-5-haiku-20241022',
+    qwenApiKey: '',
+    qwenModel: 'qwen-turbo',
+    customApiUrl: '',
+    customApiKey: '',
+    customModel: '',
+  };
+
+  let settings = { ...DEFAULT_SETTINGS };
+
+  function loadSettings() {
+    chrome.storage.sync.get(DEFAULT_SETTINGS, (s) => { settings = s; });
+  }
+  loadSettings();
+  chrome.storage.onChanged.addListener(loadSettings);
+
+  function containsCyrillic(text) {
+    return /[\u0400-\u04FF]/.test(text);
+  }
+
+  function getActiveInputElement() {
+    const active = document.activeElement;
+    if (!active) return null;
+    if (
+      active.tagName === 'TEXTAREA' ||
+      (active.tagName === 'INPUT' && active.type === 'text') ||
+      active.isContentEditable
+    ) return active;
+    return null;
+  }
+
+  function getTextFromElement(el) {
+    return el.isContentEditable ? (el.innerText || el.textContent || '') : (el.value || '');
+  }
+
+  function setTextInElement(el, text) {
+    if (el.isContentEditable) {
+      el.focus();
+      const sel = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      document.execCommand('insertText', false, text);
+      if (getTextFromElement(el).trim() !== text.trim()) {
+        el.innerText = text;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    } else {
+      const proto = el.tagName === 'TEXTAREA'
+        ? window.HTMLTextAreaElement.prototype
+        : window.HTMLInputElement.prototype;
+      const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+      if (setter) setter.call(el, text); else el.value = text;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+
+  // ── Translation providers ─────────────────────────────────────────────────
+
+  const TRANSLATE_SYSTEM_PROMPT =
+    'You are a professional translator. Translate the following Russian text to English. Output only the translated text, no explanations.';
+
+  async function translateGoogle(text) {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=ru&tl=en&dt=t&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Google Translate error ${res.status}`);
+    const data = await res.json();
+    return data[0].map((c) => c[0]).filter(Boolean).join('');
+  }
+
+  async function translateGoogleApi(text, apiKey) {
+    const url = `https://translation.googleapis.com/language/translate/v2?key=${apiKey}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q: text, source: 'ru', target: 'en', format: 'text' }),
+    });
+    if (!res.ok) throw new Error(`Google Cloud Translate error ${res.status}`);
+    const data = await res.json();
+    return data.data.translations[0].translatedText;
+  }
+
+  async function translateDeepl(text, apiKey) {
+    const isFree = apiKey.endsWith(':fx');
+    const url = isFree ? 'https://api-free.deepl.com/v2/translate' : 'https://api.deepl.com/v2/translate';
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Authorization': `DeepL-Auth-Key ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: [text], source_lang: 'RU', target_lang: 'EN' }),
+    });
+    if (!res.ok) throw new Error(`DeepL error ${res.status}`);
+    const data = await res.json();
+    return data.translations[0].text;
+  }
+
+  async function translateOpenAI(text, apiKey, model) {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: model || 'gpt-4o-mini',
+        messages: [
+          { role: 'system', content: TRANSLATE_SYSTEM_PROMPT },
+          { role: 'user', content: text },
+        ],
+        temperature: 0.2,
+      }),
+    });
+    if (!res.ok) throw new Error(`OpenAI error ${res.status}`);
+    const data = await res.json();
+    return data.choices[0].message.content.trim();
+  }
+
+  async function translateClaude(text, apiKey, model) {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: model || 'claude-3-5-haiku-20241022',
+        max_tokens: 1024,
+        system: TRANSLATE_SYSTEM_PROMPT,
+        messages: [{ role: 'user', content: text }],
+      }),
+    });
+    if (!res.ok) throw new Error(`Claude error ${res.status}`);
+    const data = await res.json();
+    return (data.content?.[0]?.text || '').trim();
+  }
+
+  async function translateQwen(text, apiKey, model) {
+    const res = await fetch('https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: model || 'qwen-turbo',
+        messages: [
+          { role: 'system', content: TRANSLATE_SYSTEM_PROMPT },
+          { role: 'user', content: text },
+        ],
+        temperature: 0.2,
+      }),
+    });
+    if (!res.ok) throw new Error(`Qwen error ${res.status}`);
+    const data = await res.json();
+    return data.choices[0].message.content.trim();
+  }
+
+  async function translateCustom(text, apiUrl, apiKey, model) {
+    const res = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: model || undefined,
+        messages: [
+          { role: 'system', content: TRANSLATE_SYSTEM_PROMPT },
+          { role: 'user', content: text },
+        ],
+        temperature: 0.2,
+      }),
+    });
+    if (!res.ok) throw new Error(`Custom API error ${res.status}`);
+    const data = await res.json();
+    return data.choices[0].message.content.trim();
+  }
+
+  async function translateText(text) {
+    const p = settings.translationProvider || 'google';
+    if (p === 'deepl' && settings.deeplApiKey) return translateDeepl(text, settings.deeplApiKey);
+    if (p === 'openai' && settings.openaiApiKey) return translateOpenAI(text, settings.openaiApiKey, settings.openaiModel);
+    if (p === 'google_api' && settings.googleApiKey) return translateGoogleApi(text, settings.googleApiKey);
+    if (p === 'claude' && settings.claudeApiKey) return translateClaude(text, settings.claudeApiKey, settings.claudeModel);
+    if (p === 'qwen' && settings.qwenApiKey) return translateQwen(text, settings.qwenApiKey, settings.qwenModel);
+    if (p === 'custom' && settings.customApiKey && settings.customApiUrl) {
+      return translateCustom(text, settings.customApiUrl, settings.customApiKey, settings.customModel);
+    }
+    return translateGoogle(text);
+  }
+
+  // ── UI helpers ────────────────────────────────────────────────────────────
+
+  function showIndicator(state) {
+    const existing = document.getElementById('ai-translator-indicator');
+    if (existing) existing.remove();
+
+    const el = document.createElement('div');
+    el.id = 'ai-translator-indicator';
+    el.style.cssText = `position:fixed;bottom:24px;right:24px;padding:10px 16px;border-radius:8px;
+      font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;font-weight:500;
+      z-index:2147483647;pointer-events:none;transition:opacity 0.3s ease;box-shadow:0 4px 12px rgba(0,0,0,0.15)`;
+
+    const styles = {
+      loading: ['#1a1a2e', '#e0e0ff', 'Переводим...'],
+      done:    ['#0f3460', '#a8d8ea', 'Переведено'],
+      error:   ['#3d0000', '#ff8080', 'Ошибка перевода'],
+    };
+    const [bg, color, text] = styles[state] || styles.loading;
+    el.style.background = bg;
+    el.style.color = color;
+    el.textContent = text;
+
+    document.body.appendChild(el);
+    const delay = state === 'loading' ? 999999 : 2000;
+    setTimeout(() => {
+      el.style.opacity = '0';
+      setTimeout(() => el.remove(), 300);
+    }, delay);
+  }
+
+  function removeIndicator() {
+    document.getElementById('ai-translator-indicator')?.remove();
+  }
+
+  function showPaywall(reason) {
+    const existing = document.getElementById('ai-translator-paywall');
+    if (existing) { existing.style.display = 'flex'; return; }
+
+    const overlay = document.createElement('div');
+    overlay.id = 'ai-translator-paywall';
+    overlay.style.cssText = `position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,0.7);
+      display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)`;
+
+    const card = document.createElement('div');
+    card.style.cssText = `background:#0f0f1a;border:1px solid #2a2a4a;border-radius:16px;
+      padding:32px;max-width:400px;width:90%;text-align:center;
+      font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#e0e0ff;
+      box-shadow:0 24px 64px rgba(0,0,0,0.5)`;
+
+    if (reason === 'not_authenticated') {
+      card.innerHTML = `
+        <h2 style="font-size:20px;font-weight:700;margin-bottom:8px">Требуется вход в аккаунт</h2>
+        <p style="color:#7070a0;font-size:13px;line-height:1.6;margin-bottom:20px">
+          Войдите в аккаунт PromptTranslate, чтобы использовать расширение.<br>
+          Первые <strong style="color:#e0e0ff">${FREE_TRANSLATIONS_LIMIT} переводов бесплатно</strong>.
+        </p>
+        <button id="ai-pw-login" style="width:100%;padding:12px;background:linear-gradient(135deg,#6366f1,#8b5cf6);
+          color:white;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:10px">
+          Войти в аккаунт
+        </button>
+        <button id="ai-pw-close" style="width:100%;padding:10px;background:#1a1a2e;border:1px solid #2a2a4a;
+          border-radius:10px;font-size:12px;color:#6060a0;cursor:pointer">
+          Закрыть
+        </button>`;
+    } else {
+      card.innerHTML = `
+        <h2 style="font-size:20px;font-weight:700;margin-bottom:8px">Бесплатный лимит исчерпан</h2>
+        <p style="color:#7070a0;font-size:13px;line-height:1.6;margin-bottom:20px">
+          Вы использовали все ${FREE_TRANSLATIONS_LIMIT} бесплатных переводов.<br>
+          Оформите подписку <strong style="color:#e0e0ff">299 ₽ / месяц</strong>
+          для снятия ограничений.
+        </p>
+        <button id="ai-pw-pay" style="width:100%;padding:12px;background:linear-gradient(135deg,#6366f1,#8b5cf6);
+          color:white;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:10px">
+          Оформить подписку
+        </button>
+        <button id="ai-pw-close" style="width:100%;padding:10px;background:#1a1a2e;border:1px solid #2a2a4a;
+          border-radius:10px;font-size:12px;color:#6060a0;cursor:pointer">
+          Закрыть
+        </button>`;
+    }
+
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+
+    document.getElementById('ai-pw-close').addEventListener('click', () => {
+      overlay.style.display = 'none';
+    });
+
+    const loginBtn = document.getElementById('ai-pw-login');
+    if (loginBtn) {
+      loginBtn.addEventListener('click', () => {
+        chrome.runtime.sendMessage({ action: 'openOptions' });
+        overlay.style.display = 'none';
+      });
+    }
+
+    const payBtn = document.getElementById('ai-pw-pay');
+    if (payBtn) {
+      payBtn.addEventListener('click', () => {
+        chrome.runtime.sendMessage({ action: 'openDashboard' });
+        overlay.style.display = 'none';
+      });
+    }
+  }
+
+  // ── Main handler ──────────────────────────────────────────────────────────
+
+  function matchesShortcut(e) {
+    const ctrlOk = settings.shortcutCtrl ? (e.ctrlKey || e.metaKey) : !(e.ctrlKey || e.metaKey);
+    const shiftOk = settings.shortcutShift ? e.shiftKey : !e.shiftKey;
+    const altOk = settings.shortcutAlt ? e.altKey : !e.altKey;
+    return ctrlOk && shiftOk && altOk && e.key === settings.shortcutKey;
+  }
+
+  async function handleTranslation(e) {
+    if (!settings.enabled) return;
+    if (!matchesShortcut(e)) return;
+
+    const el = getActiveInputElement();
+    if (!el) return;
+
+    const text = getTextFromElement(el).trim();
+    if (!text) return;
+
+    if (settings.autoDetect && !containsCyrillic(text)) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    // Check auth and quota via background
+    const result = await chrome.runtime.sendMessage({ action: 'useTranslation' });
+
+    if (result.error === 'not_authenticated') {
+      showPaywall('not_authenticated');
+      return;
+    }
+
+    if (result.error === 'limit_reached') {
+      showPaywall('limit_reached');
+      return;
+    }
+
+    if (result.error === 'network_error') {
+      // Offline fallback: use local counter
+      const local = await new Promise((r) => chrome.storage.local.get(['pt_local_count'], r));
+      const localCount = local.pt_local_count || 0;
+      if (localCount >= FREE_TRANSLATIONS_LIMIT) {
+        showPaywall('limit_reached');
+        return;
+      }
+      // Allow offline translation, increment local
+      chrome.storage.local.set({ pt_local_count: localCount + 1 });
+    }
+
+    showIndicator('loading');
+
+    try {
+      const translated = await translateText(text);
+      const suffixParts = [];
+      if (settings.respondInRussian) suffixParts.push('Respond in Russian');
+      if (settings.respondBriefly) suffixParts.push('Be as concise as possible');
+      if (settings.customAppendText) suffixParts.push(settings.customAppendText);
+      const suffix = suffixParts.join('\n');
+      const finalText = suffix ? `${translated}\n\n${suffix}` : translated;
+
+      setTextInElement(el, finalText);
+      removeIndicator();
+      showIndicator('done');
+    } catch (err) {
+      console.error('[AI Translator]', err);
+      removeIndicator();
+      showIndicator('error');
+    }
+  }
+
+  document.addEventListener('keydown', handleTranslation, true);
+})();

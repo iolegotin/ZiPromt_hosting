@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Настройки — AI Prompt Translator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0a0a18;
+      color: #e0e0ff;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+
+    .container { width: 100%; max-width: 560px; }
+
+    .header {
+      display: flex; align-items: center; gap: 14px; margin-bottom: 32px;
+    }
+
+    .logo {
+      width: 48px; height: 48px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 800; color: white; flex-shrink: 0;
+    }
+
+    h1 { font-size: 22px; font-weight: 700; color: #e0e0ff; }
+    .subtitle { font-size: 13px; color: #6060a0; margin-top: 3px; }
+
+    .section {
+      background: #13132a; border: 1px solid #1e1e3a;
+      border-radius: 12px; padding: 20px; margin-bottom: 16px;
+    }
+
+    .section-title {
+      font-size: 12px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.8px;
+      color: #5050a0; margin-bottom: 16px;
+    }
+
+    .field { margin-bottom: 16px; }
+    .field:last-child { margin-bottom: 0; }
+
+    label {
+      display: block; font-size: 13px; font-weight: 500;
+      color: #c0c0e0; margin-bottom: 6px;
+    }
+
+    .field-hint { font-size: 11px; color: #505080; margin-top: 5px; }
+
+    input[type="text"], input[type="password"], input[type="email"], textarea, select {
+      width: 100%;
+      background: #0d0d22; border: 1px solid #2a2a4a;
+      border-radius: 8px; padding: 9px 12px;
+      color: #e0e0ff; font-size: 13px; font-family: inherit;
+      outline: none; transition: border-color 0.2s;
+    }
+
+    input:focus, textarea:focus, select:focus { border-color: #6366f1; }
+
+    textarea { resize: vertical; min-height: 60px; }
+    select { cursor: pointer; }
+    select option { background: #0d0d22; }
+
+    .shortcut-builder {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+
+    .modifier-check {
+      display: flex; align-items: center; gap: 6px;
+      background: #0d0d22; border: 1px solid #2a2a4a;
+      border-radius: 8px; padding: 7px 12px;
+      cursor: pointer; user-select: none; transition: border-color 0.2s;
+    }
+    .modifier-check:hover { border-color: #3a3a6a; }
+    .modifier-check input { accent-color: #6366f1; width: 14px; height: 14px; }
+    .modifier-check span { font-size: 12px; font-weight: 600; font-family: monospace; color: #a0a0d0; }
+
+    .key-select {
+      background: #0d0d22; border: 1px solid #2a2a4a;
+      border-radius: 8px; padding: 7px 12px;
+      color: #e0e0ff; font-size: 13px; font-family: monospace;
+      outline: none; cursor: pointer; transition: border-color 0.2s; width: auto;
+    }
+    .key-select:focus { border-color: #6366f1; }
+
+    .preview-shortcut {
+      margin-top: 10px; padding: 8px 12px;
+      background: #0d0d22; border-radius: 8px;
+      font-size: 12px; color: #7070a0;
+    }
+    .preview-shortcut .keys { display: inline-flex; gap: 4px; align-items: center; }
+    .key-badge {
+      background: #1e1e3a; border: 1px solid #2a2a5a;
+      border-radius: 4px; padding: 2px 8px;
+      font-size: 11px; font-weight: 600; color: #a0a0d0; font-family: monospace;
+    }
+
+    .toggle-field { display: flex; align-items: center; justify-content: space-between; }
+    .toggle-field label { margin: 0; }
+
+    .toggle { position: relative; width: 44px; height: 26px; flex-shrink: 0; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0;
+      background: #2a2a4a; border-radius: 26px; transition: 0.2s;
+    }
+    .slider:before {
+      content: ''; position: absolute;
+      height: 18px; width: 18px; left: 4px; bottom: 4px;
+      background: #7070a0; border-radius: 50%; transition: 0.2s;
+    }
+    input:checked + .slider { background: #6366f1; }
+    input:checked + .slider:before { transform: translateX(18px); background: white; }
+
+    .check-field {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 10px 12px;
+      background: #0d0d22; border: 1px solid #2a2a4a;
+      border-radius: 8px; cursor: pointer; user-select: none;
+      transition: border-color 0.2s; margin-bottom: 8px;
+    }
+    .check-field:last-of-type { margin-bottom: 0; }
+    .check-field:hover { border-color: #3a3a6a; }
+    .check-field input[type="checkbox"] {
+      accent-color: #6366f1; width: 16px; height: 16px;
+      margin-top: 1px; flex-shrink: 0; cursor: pointer;
+    }
+    .check-field-text .check-label {
+      display: block; font-size: 13px; font-weight: 500; color: #c0c0e0; margin-bottom: 3px;
+    }
+    .check-field-text .check-hint { font-size: 11px; color: #505080; }
+
+    .divider { border: none; border-top: 1px solid #1a1a3a; margin: 16px 0; }
+
+    /* Provider tabs */
+    .provider-tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+    .provider-tab {
+      padding: 6px 14px;
+      background: #0d0d22; border: 1px solid #2a2a4a;
+      border-radius: 20px; font-size: 12px; font-weight: 600;
+      color: #7070a0; cursor: pointer; transition: all 0.15s; user-select: none;
+    }
+    .provider-tab:hover { border-color: #40408a; color: #a0a0d0; }
+    .provider-tab.active { background: #1e1e40; border-color: #6366f1; color: #a0a0ff; }
+
+    .provider-panel { display: none; }
+    .provider-panel.active { display: block; }
+
+    .provider-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 20px;
+      font-size: 11px; font-weight: 600; margin-bottom: 12px;
+    }
+    .provider-badge.free { background: #0d2a1a; color: #4ade80; border: 1px solid #1a4a2a; }
+    .provider-badge.paid { background: #1a1a0d; color: #facc15; border: 1px solid #3a3a1a; }
+    .provider-badge.key  { background: #0d1a2a; color: #60a5fa; border: 1px solid #1a2a4a; }
+
+    .save-bar { display: flex; align-items: center; gap: 12px; margin-top: 24px; }
+    .btn-save {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: white; border: none; border-radius: 8px;
+      padding: 10px 24px; font-size: 14px; font-weight: 600;
+      cursor: pointer; transition: opacity 0.2s;
+    }
+    .btn-save:hover { opacity: 0.9; }
+
+    .save-status { font-size: 13px; color: #4ade80; opacity: 0; transition: opacity 0.3s; }
+    .save-status.show { opacity: 1; }
+
+    .or { color: #4a4a6a; font-size: 11px; }
+
+    /* ── Account section ── */
+    .account-status-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px;
+      background: #0d0d22; border: 1px solid #2a2a4a;
+      border-radius: 8px; margin-bottom: 14px;
+    }
+    .acct-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px; font-weight: 700; color: white; flex-shrink: 0;
+    }
+    .acct-name { font-size: 13px; font-weight: 600; color: #e0e0ff; }
+    .acct-sub { font-size: 11px; color: #6060a0; margin-top: 2px; }
+
+    .quota-bar-wrap { margin-top: 10px; }
+    .quota-text { display: flex; justify-content: space-between; font-size: 11px; color: #6060a0; margin-bottom: 5px; }
+    .quota-bar { height: 4px; background: #1e1e3a; border-radius: 4px; overflow: hidden; }
+    .quota-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #6366f1, #8b5cf6);
+      border-radius: 4px; transition: width 0.4s ease;
+    }
+    .quota-fill.warning { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+
+    .btn-block {
+      display: block; width: 100%; padding: 10px; text-align: center;
+      border: none; border-radius: 8px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: opacity 0.2s; margin-bottom: 8px;
+    }
+    .btn-block:last-child { margin-bottom: 0; }
+    .btn-primary {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6); color: white;
+    }
+    .btn-primary:hover { opacity: 0.88; }
+    .btn-secondary {
+      background: #1a1a2e; border: 1px solid #2a2a4a; color: #8080b0;
+    }
+    .btn-secondary:hover { border-color: #3a3a6a; color: #a0a0c0; }
+    .btn-danger {
+      background: #1a0a0a; border: 1px solid #4a1a1a; color: #a05050;
+    }
+    .btn-danger:hover { border-color: #7a2a2a; color: #e07070; }
+
+    /* Login form in options */
+    .login-block { display: flex; flex-direction: column; gap: 10px; }
+    .form-error { font-size: 12px; color: #f87171; min-height: 16px; }
+
+    .tab-btns { display: flex; gap: 6px; margin-bottom: 14px; }
+    .tab-btn {
+      flex: 1; padding: 7px; background: #0d0d22; border: 1px solid #2a2a4a;
+      border-radius: 8px; font-size: 12px; font-weight: 600; color: #6060a0;
+      cursor: pointer; text-align: center; transition: all 0.15s;
+    }
+    .tab-btn.active { background: #1e1e40; border-color: #6366f1; color: #a0a0ff; }
+
+    .hidden { display: none !important; }
+
+    .sub-active-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      background: #0d2a1a; border: 1px solid #1a4a2a;
+      border-radius: 20px; font-size: 11px; font-weight: 600; color: #4ade80;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="logo">T</div>
+    <div>
+      <h1>AI Prompt Translator</h1>
+      <div class="subtitle">Настройки расширения</div>
+    </div>
+  </div>
+
+  <!-- Аккаунт -->
+  <div class="section">
+    <div class="section-title">Аккаунт</div>
+
+    <!-- Logged in -->
+    <div id="acctLoggedIn" class="hidden">
+      <div class="account-status-row">
+        <div class="acct-avatar" id="acctInitial">?</div>
+        <div style="flex:1">
+          <div class="acct-name" id="acctName">—</div>
+          <div class="acct-sub" id="acctEmail">—</div>
+        </div>
+        <div id="acctSubBadge" class="sub-active-badge hidden">Подписка</div>
+      </div>
+
+      <div class="quota-bar-wrap" id="acctQuotaWrap">
+        <div class="quota-text">
+          <span id="acctQuotaLabel">Использовано переводов</span>
+          <span id="acctQuotaCount">—</span>
+        </div>
+        <div class="quota-bar">
+          <div class="quota-fill" id="acctQuotaFill" style="width:0%"></div>
+        </div>
+      </div>
+
+      <div style="margin-top:14px">
+        <button class="btn-block btn-primary" id="acctDashboardBtn">Личный кабинет</button>
+        <button class="btn-block btn-secondary" id="acctLogoutBtn">Выйти из аккаунта</button>
+      </div>
+    </div>
+
+    <!-- Logged out -->
+    <div id="acctLoggedOut">
+      <div class="tab-btns">
+        <div class="tab-btn active" id="tabLogin">Войти</div>
+        <div class="tab-btn" id="tabRegister">Зарегистрироваться</div>
+      </div>
+
+      <!-- Login tab -->
+      <div id="panelLogin" class="login-block">
+        <input type="email" id="loginEmail" placeholder="Email">
+        <input type="password" id="loginPassword" placeholder="Пароль">
+        <div class="form-error" id="loginError"></div>
+        <button class="btn-block btn-primary" id="loginBtn">Войти</button>
+        <div style="font-size:11px;color:#5050a0;text-align:center">
+          150 бесплатных переводов после регистрации
+        </div>
+      </div>
+
+      <!-- Register tab -->
+      <div id="panelRegister" class="login-block hidden">
+        <input type="text" id="regName" placeholder="Имя (необязательно)">
+        <input type="email" id="regEmail" placeholder="Email">
+        <input type="password" id="regPassword" placeholder="Пароль (минимум 8 символов)">
+        <div class="form-error" id="regError"></div>
+        <button class="btn-block btn-primary" id="registerBtn">Создать аккаунт</button>
+        <div style="font-size:11px;color:#5050a0;text-align:center">
+          150 бесплатных переводов, затем 299 ₽/месяц
+        </div>
+      </div>
+    </div>
+
+    <div id="acctLoading" class="hidden" style="font-size:12px;color:#5050a0;text-align:center;padding:12px 0">
+      Загрузка...
+    </div>
+  </div>
+
+  <!-- Основное -->
+  <div class="section">
+    <div class="section-title">Основное</div>
+
+    <div class="field toggle-field">
+      <label>Расширение включено</label>
+      <label class="toggle">
+        <input type="checkbox" id="enabled">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <hr class="divider">
+
+    <div class="field toggle-field">
+      <div>
+        <label>Автоопределение языка</label>
+        <div class="field-hint">Переводить только если текст содержит кириллицу</div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="autoDetect">
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- Горячая клавиша -->
+  <div class="section">
+    <div class="section-title">Горячая клавиша</div>
+    <div class="field">
+      <label>Комбинация клавиш для перевода</label>
+      <div class="shortcut-builder">
+        <label class="modifier-check"><input type="checkbox" id="modCtrl"> <span>Ctrl</span></label>
+        <label class="modifier-check"><input type="checkbox" id="modAlt"> <span>Alt</span></label>
+        <label class="modifier-check"><input type="checkbox" id="modShift"> <span>Shift</span></label>
+        <span class="or">+</span>
+        <select class="key-select" id="mainKey">
+          <option value="Enter">Enter</option>
+          <option value=" ">Space</option>
+          <option value="F1">F1</option><option value="F2">F2</option>
+          <option value="F3">F3</option><option value="F4">F4</option>
+          <option value="F5">F5</option><option value="F6">F6</option>
+          <option value="F7">F7</option><option value="F8">F8</option>
+          <option value="F9">F9</option><option value="F10">F10</option>
+          <option value="F11">F11</option><option value="F12">F12</option>
+        </select>
+      </div>
+      <div class="preview-shortcut">
+        Текущая комбинация: <span class="keys" id="shortcutPreview"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Провайдер перевода -->
+  <div class="section">
+    <div class="section-title">Провайдер перевода</div>
+
+    <div class="provider-tabs">
+      <div class="provider-tab active" data-provider="google">Google (бесплатно)</div>
+      <div class="provider-tab" data-provider="deepl">DeepL</div>
+      <div class="provider-tab" data-provider="openai">OpenAI</div>
+      <div class="provider-tab" data-provider="claude">Claude</div>
+      <div class="provider-tab" data-provider="qwen">Qwen</div>
+      <div class="provider-tab" data-provider="google_api">Google Cloud</div>
+      <div class="provider-tab" data-provider="custom">Другое</div>
+    </div>
+
+    <div class="provider-panel active" id="panel-google">
+      <span class="provider-badge free">Бесплатно, без ключа</span>
+      <div class="field-hint">Использует публичный Google Translate. Входит в лимит бесплатных переводов.</div>
+    </div>
+
+    <div class="provider-panel" id="panel-deepl">
+      <span class="provider-badge key">Нужен API-ключ</span>
+      <div class="field">
+        <label>DeepL API Key</label>
+        <input type="password" id="deeplApiKey" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx">
+        <div class="field-hint">Бесплатный план DeepL — 500 000 символов/месяц. Ключи с «:fx» — бесплатный тариф. <a href="https://www.deepl.com/pro-api" target="_blank" style="color:#6366f1">deepl.com/pro-api</a></div>
+      </div>
+    </div>
+
+    <div class="provider-panel" id="panel-openai">
+      <span class="provider-badge paid">Платный API</span>
+      <div class="field">
+        <label>OpenAI API Key</label>
+        <input type="password" id="openaiApiKey" placeholder="sk-...">
+      </div>
+      <div class="field">
+        <label>Модель</label>
+        <select id="openaiModel">
+          <option value="gpt-4o-mini">gpt-4o-mini (быстрый и дешёвый)</option>
+          <option value="gpt-4o">gpt-4o (умнее, дороже)</option>
+          <option value="gpt-4-turbo">gpt-4-turbo</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="provider-panel" id="panel-claude">
+      <span class="provider-badge paid">Платный API</span>
+      <div class="field">
+        <label>Anthropic (Claude) API Key</label>
+        <input type="password" id="claudeApiKey" placeholder="sk-ant-...">
+      </div>
+      <div class="field">
+        <label>Модель</label>
+        <select id="claudeModel">
+          <option value="claude-3-5-haiku-20241022">Claude 3.5 Haiku (быстрый и дешёвый)</option>
+          <option value="claude-3-5-sonnet-20241022">Claude 3.5 Sonnet (умнее, дороже)</option>
+          <option value="claude-3-opus-20240229">Claude 3 Opus</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="provider-panel" id="panel-qwen">
+      <span class="provider-badge paid">Платный API</span>
+      <div class="field">
+        <label>DashScope API Key</label>
+        <input type="password" id="qwenApiKey" placeholder="sk-...">
+      </div>
+      <div class="field">
+        <label>Модель</label>
+        <select id="qwenModel">
+          <option value="qwen-turbo">qwen-turbo (быстрый и дешёвый)</option>
+          <option value="qwen-plus">qwen-plus</option>
+          <option value="qwen-max">qwen-max (лучшее качество)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="provider-panel" id="panel-google_api">
+      <span class="provider-badge key">Нужен API-ключ</span>
+      <div class="field">
+        <label>Google Cloud Translation API Key</label>
+        <input type="password" id="googleApiKey" placeholder="AIza...">
+      </div>
+    </div>
+
+    <div class="provider-panel" id="panel-custom">
+      <span class="provider-badge key">OpenAI-совместимый API</span>
+      <div class="field">
+        <label>URL API (chat/completions)</label>
+        <input type="text" id="customApiUrl" placeholder="https://api.x.ai/v1/chat/completions">
+      </div>
+      <div class="field">
+        <label>API Key</label>
+        <input type="password" id="customApiKey" placeholder="sk-...">
+      </div>
+      <div class="field">
+        <label>Модель</label>
+        <input type="text" id="customModel" placeholder="grok-2-latest">
+      </div>
+    </div>
+  </div>
+
+  <!-- Инструкции после перевода -->
+  <div class="section">
+    <div class="section-title">Инструкции после перевода</div>
+
+    <label class="check-field">
+      <input type="checkbox" id="respondInRussian">
+      <div class="check-field-text">
+        <span class="check-label">Отвечать на русском</span>
+        <span class="check-hint">Добавляет «Respond in Russian» — нейросеть рассуждает на английском, но отвечает по-русски</span>
+      </div>
+    </label>
+
+    <label class="check-field">
+      <input type="checkbox" id="respondBriefly">
+      <div class="check-field-text">
+        <span class="check-label">Отвечать как можно более кратко</span>
+        <span class="check-hint">Добавляет «Be as concise as possible»</span>
+      </div>
+    </label>
+
+    <hr class="divider">
+
+    <div class="field" style="margin-bottom:0">
+      <label>Дополнительные инструкции</label>
+      <textarea id="customAppendText" rows="2" placeholder="Любые другие инструкции, которые будут добавлены в конце промпта"></textarea>
+    </div>
+  </div>
+
+  <!-- Сервер -->
+  <div class="section">
+    <div class="section-title">Сервер</div>
+    <div class="field" style="margin-bottom:0">
+      <label>URL бэкенда</label>
+      <input type="text" id="apiBase" placeholder="https://prompttranslate.replit.app">
+      <div class="field-hint">Оставьте как есть, если не знаете что это</div>
+    </div>
+  </div>
+
+  <div class="save-bar">
+    <button class="btn-save" id="saveBtn">Сохранить</button>
+    <span class="save-status" id="saveStatus">Настройки сохранены</span>
+  </div>
+
+  <div style="text-align:center;margin-top:24px;display:flex;justify-content:center;gap:16px">
+    <a href="#" id="privacyLink" style="font-size:12px;color:#5050a0;text-decoration:none">Политика конфиденциальности</a>
+    <a href="#" id="requisitesLink" style="font-size:12px;color:#5050a0;text-decoration:none">Реквизиты</a>
+  </div>
+</div>
+
+<script src="options.js"></script>
+</body>
+</html>

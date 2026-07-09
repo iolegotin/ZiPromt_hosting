@@ -1,6 +1,6 @@
-# [Project name]
+# PromptTranslate — AI Prompt Translator
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Сервис и браузерное расширение для перевода русских промптов на английский прямо в AI-интерфейсах. 150 бесплатных переводов, затем 299 ₽/месяц.
 
 ## Run & Operate
 
@@ -22,23 +22,47 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/landing/` — React+Vite landing page (/, /login, /register, /dashboard, /privacy, /requisites)
+- `artifacts/api-server/` — Express API server (/api)
+- `artifacts/extension/` — Chrome extension v2 (Manifest V3, no build step required)
+- `artifacts/extension/ai-prompt-translator-v2.zip` — packaged extension for Chrome upload
+- `lib/db/src/schema/auth.ts` — users table (translationsUsed, translationsLimit, subscriptionStatus)
+- `artifacts/api-server/src/routes/auth.ts` — register, login, me
+- `artifacts/api-server/src/routes/translations.ts` — use, quota
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Auth: custom JWT (`jsonwebtoken` + `bcryptjs`); token in `localStorage` (web) and `chrome.storage.local` (extension)
+- Extension: background.js handles ALL API calls; content.js and popup.js communicate via `chrome.runtime.sendMessage`
+- Extension quota is always server-synced; offline fallback uses local counter `pt_local_count` in chrome.storage.local
+- Payment (Т-Банк) deferred — dashboard/paywall shows "Оплата скоро будет доступна"
+- Zod imports must use `"zod/v4"` not `"zod"` in api-server
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Chrome extension translates Russian text → English in ChatGPT, Claude, Gemini, Perplexity, DeepSeek and 10+ other AI services via Ctrl+Enter
+- 150 free translations per account, tracked server-side
+- Account system: register/login in extension popup or options page
+- Subscription (299 ₽/month) lifts the limit — payment TBD
+
+## Extension API base URL
+
+- Default: `https://prompttranslate.replit.app` (placeholder, update after publishing)
+- Configurable in extension Options → Server → URL бэкенда
+- For dev testing: set to `https://5d752bc7-327b-46d4-aaae-920c60d6d248-00-s19pnph42gpi.pike.replit.dev`
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- Russian language throughout all UI
+- No emojis in UI
+- Owner: Коршунова Полина Александровна, ИНН 771817358053 (самозанятый)
+- Payment via Т-Банк Эквайринг (not yet integrated — awaiting merchant account keys)
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Extension DEFAULT_API_BASE is `https://prompttranslate.replit.app` — update after publishing the app
+- Rebuild `artifacts/extension/ai-prompt-translator-v2.zip` after any extension file changes: `cd artifacts/extension && zip -r ai-prompt-translator-v2.zip . --exclude "*.zip"`
+- CORS: `app.use(cors())` with no args allows all origins including chrome-extension:// — do not restrict
 
 ## Pointers
 

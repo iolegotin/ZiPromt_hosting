@@ -1,0 +1,174 @@
+// ── Config ────────────────────────────────────────────────────────────────
+const DEFAULT_API_BASE = 'https://prompttranslate.replit.app';
+
+function getApiBase() {
+  return new Promise((resolve) => {
+    chrome.storage.local.get(['apiBase'], (data) => {
+      resolve(data.apiBase || DEFAULT_API_BASE);
+    });
+  });
+}
+
+// ── Storage helpers ───────────────────────────────────────────────────────
+function getAuthData() {
+  return new Promise((resolve) => {
+    chrome.storage.local.get(['pt_token', 'pt_user'], (data) => {
+      resolve({ token: data.pt_token || null, user: data.pt_user || null });
+    });
+  });
+}
+
+function saveAuthData(token, user) {
+  return new Promise((resolve) => {
+    chrome.storage.local.set({ pt_token: token, pt_user: user }, resolve);
+  });
+}
+
+function clearAuthData() {
+  return new Promise((resolve) => {
+    chrome.storage.local.remove(['pt_token', 'pt_user'], resolve);
+  });
+}
+
+// ── API calls ─────────────────────────────────────────────────────────────
+async function apiRequest(path, options = {}) {
+  const apiBase = await getApiBase();
+  const { token } = await getAuthData();
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(`${apiBase}/api${path}`, { ...options, headers });
+  return res;
+}
+
+async function login(email, password) {
+  const res = await apiRequest('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Ошибка входа');
+  await saveAuthData(data.token, data.user);
+  return data.user;
+}
+
+async function register(email, password, firstName) {
+  const res = await apiRequest('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ email, password, firstName }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Ошибка регистрации');
+  await saveAuthData(data.token, data.user);
+  return data.user;
+}
+
+async function fetchMe() {
+  const { token } = await getAuthData();
+  if (!token) return null;
+  try {
+    const res = await apiRequest('/auth/me');
+    if (res.status === 401) { await clearAuthData(); return null; }
+    if (!res.ok) return null;
+    const data = await res.json();
+    // Update cached user
+    chrome.storage.local.set({ pt_user: data.user });
+    return data.user;
+  } catch {
+    return null;
+  }
+}
+
+async function useTranslation() {
+  const { token } = await getAuthData();
+  if (!token) return { error: 'not_authenticated' };
+  try {
+    const res = await apiRequest('/translations/use', { method: 'POST' });
+    const data = await res.json();
+    if (res.status === 402) return { error: 'limit_reached', ...data };
+    if (res.status === 401) { await clearAuthData(); return { error: 'not_authenticated' }; }
+    if (!res.ok) return { error: data.error || 'server_error' };
+    // Update cached user quota
+    const { pt_user } = await new Promise((r) => chrome.storage.local.get(['pt_user'], r));
+    if (pt_user) {
+      chrome.storage.local.set({ pt_user: { ...pt_user, translationsUsed: data.translationsUsed } });
+    }
+    return { success: true, ...data };
+  } catch {
+    // Offline fallback: use local counter
+    return { error: 'network_error' };
+  }
+}
+
+async function getQuota() {
+  const { token } = await getAuthData();
+  if (!token) return null;
+  try {
+    const res = await apiRequest('/translations/quota');
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+// ── Message handler ───────────────────────────────────────────────────────
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  const handle = async () => {
+    switch (message.action) {
+      case 'getAuthState': {
+        const { token, user } = await getAuthData();
+        return { isAuthenticated: !!token, user };
+      }
+      case 'login':
+        try {
+          const user = await login(message.email, message.password);
+          return { success: true, user };
+        } catch (e) {
+          return { success: false, error: e.message };
+        }
+      case 'register':
+        try {
+          const user = await register(message.email, message.password, message.firstName);
+          return { success: true, user };
+        } catch (e) {
+          return { success: false, error: e.message };
+        }
+      case 'logout':
+        await clearAuthData();
+        return { success: true };
+      case 'fetchMe': {
+        const user = await fetchMe();
+        return { user };
+      }
+      case 'useTranslation':
+        return await useTranslation();
+      case 'getQuota':
+        return await getQuota();
+      case 'openPaywall':
+        chrome.tabs.create({ url: chrome.runtime.getURL('paywall.html') });
+        return { success: true };
+      case 'openOptions':
+        chrome.runtime.openOptionsPage();
+        return { success: true };
+      case 'openDashboard': {
+        const apiBase = await getApiBase();
+        chrome.tabs.create({ url: `${apiBase}/dashboard` });
+        return { success: true };
+      }
+      default:
+        return { error: 'unknown_action' };
+    }
+  };
+
+  handle().then(sendResponse).catch((e) => sendResponse({ error: e.message }));
+  return true; // keep channel open for async response
+});
+
+// ── Install handler ───────────────────────────────────────────────────────
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.storage.local.get(['installDate'], (data) => {
+    if (!data.installDate) {
+      chrome.storage.local.set({ installDate: Date.now() });
+    }
+  });
+});

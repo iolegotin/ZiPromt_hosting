@@ -1,5 +1,4 @@
 uploads = []
-outputs = []
 
 [[generated]]
 id = "AzFf25k1a59ufCqG-bHWa"
@@ -12,3 +11,9 @@ id = "Bd7tD6U1BfPXJI8tGFzWi"
 uri = "file://artifacts/landing/public/models-bg.png"
 type = "image"
 title = "AI model network nodes"
+
+[[outputs]]
+id = "q_kIuy_9XOLKf1X2Cdock"
+uri = "file://artifacts/extension/ai-prompt-translator-v2.zip"
+type = "unspecified"
+title = "ai-prompt-translator-v2.zip — расширение Chrome"
