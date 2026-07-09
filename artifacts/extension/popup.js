@@ -15,31 +15,29 @@ function renderLoggedIn(user, quota) {
   document.getElementById('authLoggedOut').classList.add('hidden');
   document.getElementById('authLoggedIn').classList.remove('hidden');
 
-  const name = user.firstName || user.email.split('@')[0];
-  document.getElementById('userInitial').textContent = name[0].toUpperCase();
-  document.getElementById('userName').textContent = name;
-  document.getElementById('userEmail').textContent = user.email;
-
   const isPaid = user.subscriptionStatus === 'active';
-  const subBadge = document.getElementById('subBadge');
-  subBadge.classList.toggle('hidden', !isPaid);
+  document.getElementById('subBadge').classList.toggle('hidden', !isPaid);
 
-  if (quota) {
-    const used = quota.translationsUsed ?? user.translationsUsed ?? 0;
-    const limit = quota.translationsLimit ?? user.translationsLimit ?? FREE_TRANSLATIONS_LIMIT;
-    const remaining = Math.max(0, limit - used);
-    const pct = Math.min(100, (used / limit) * 100);
+  const used = quota?.translationsUsed ?? user.translationsUsed ?? 0;
+  const limit = quota?.translationsLimit ?? user.translationsLimit ?? FREE_TRANSLATIONS_LIMIT;
+  const remaining = Math.max(0, limit - used);
+  const pct = Math.min(100, (used / limit) * 100);
 
-    document.getElementById('quotaLabel').textContent = isPaid
-      ? 'Подписка активна'
-      : `Осталось ${remaining} из ${limit}`;
-    document.getElementById('quotaCount').textContent = isPaid
-      ? 'Без ограничений'
-      : `${used} / ${limit}`;
-    const fill = document.getElementById('quotaFill');
-    fill.style.width = `${pct}%`;
-    fill.classList.toggle('warning', pct >= 80 && !isPaid);
+  if (isPaid) {
+    document.getElementById('quotaBig').textContent = '∞';
+    document.getElementById('quotaLabel').textContent = 'подписка активна — без ограничений';
+    document.getElementById('quotaUsedLabel').textContent = 'Использовано';
+    document.getElementById('quotaCount').textContent = `${used} переводов`;
+  } else {
+    document.getElementById('quotaBig').textContent = remaining;
+    document.getElementById('quotaLabel').textContent = `из ${limit} бесплатных переводов осталось`;
+    document.getElementById('quotaUsedLabel').textContent = 'Использовано';
+    document.getElementById('quotaCount').textContent = `${used} / ${limit}`;
   }
+
+  const fill = document.getElementById('quotaFill');
+  fill.style.width = isPaid ? '100%' : `${pct}%`;
+  fill.classList.toggle('warning', pct >= 80 && !isPaid);
 }
 
 function renderLoggedOut() {
@@ -102,38 +100,7 @@ init();
 
 // ── Login form ────────────────────────────────────────────────────────────
 
-document.getElementById('loginBtn').addEventListener('click', async () => {
-  const email = document.getElementById('loginEmail').value.trim();
-  const password = document.getElementById('loginPassword').value;
-  const errorEl = document.getElementById('loginError');
-  const btn = document.getElementById('loginBtn');
-
-  if (!email || !password) {
-    errorEl.textContent = 'Введите email и пароль';
-    return;
-  }
-
-  btn.disabled = true;
-  btn.textContent = 'Входим...';
-  errorEl.textContent = '';
-
-  const result = await chrome.runtime.sendMessage({ action: 'login', email, password });
-
-  if (result.success) {
-    const quota = await chrome.runtime.sendMessage({ action: 'getQuota' });
-    renderLoggedIn(result.user, quota);
-  } else {
-    errorEl.textContent = result.error || 'Неверный email или пароль';
-    btn.disabled = false;
-    btn.textContent = 'Войти';
-  }
-});
-
-document.getElementById('loginPassword').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') document.getElementById('loginBtn').click();
-});
-
-document.getElementById('registerLink').addEventListener('click', () => {
+document.getElementById('btnOpenLogin').addEventListener('click', () => {
   chrome.runtime.sendMessage({ action: 'openOptions' });
   window.close();
 });
@@ -142,9 +109,6 @@ document.getElementById('registerLink').addEventListener('click', () => {
 
 document.getElementById('logoutBtn').addEventListener('click', async () => {
   await chrome.runtime.sendMessage({ action: 'logout' });
-  document.getElementById('loginEmail').value = '';
-  document.getElementById('loginPassword').value = '';
-  document.getElementById('loginError').textContent = '';
   renderLoggedOut();
 });
 

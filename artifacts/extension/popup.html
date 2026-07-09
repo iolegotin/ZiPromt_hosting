@@ -224,36 +224,31 @@
 
       <!-- Logged in state -->
       <div id="authLoggedIn" class="hidden">
-        <div class="user-info">
-          <div class="user-avatar" id="userInitial">?</div>
-          <div>
-            <div class="user-name" id="userName">—</div>
-            <div class="user-email" id="userEmail">—</div>
-          </div>
+        <div id="subBadge" class="sub-badge hidden" style="margin-bottom:10px">Подписка активна</div>
+        <div style="text-align:center;margin-bottom:10px">
+          <div style="font-size:28px;font-weight:800;color:#e0e0ff;line-height:1" id="quotaBig">—</div>
+          <div style="font-size:11px;color:#6060a0;margin-top:4px" id="quotaLabel">бесплатных переводов осталось</div>
         </div>
         <div class="quota-bar-wrap">
           <div class="quota-text">
-            <span id="quotaLabel">Переводы</span>
+            <span id="quotaUsedLabel">Использовано</span>
             <span id="quotaCount">—</span>
           </div>
           <div class="quota-bar">
             <div class="quota-fill" id="quotaFill" style="width:0%"></div>
           </div>
         </div>
-        <div id="subBadge" class="sub-badge hidden">Подписка активна</div>
-        <button class="btn-logout" id="logoutBtn">Выйти из аккаунта</button>
+        <button class="btn-logout" id="logoutBtn" style="margin-top:12px">Выйти из аккаунта</button>
       </div>
 
       <!-- Logged out state -->
       <div id="authLoggedOut" class="hidden">
-        <div class="login-form">
-          <input class="form-input" type="email" id="loginEmail" placeholder="Email">
-          <input class="form-input" type="password" id="loginPassword" placeholder="Пароль">
-          <div class="form-error" id="loginError"></div>
-          <button class="btn-login" id="loginBtn">Войти</button>
-          <div class="btn-register-link">
-            Нет аккаунта? <a id="registerLink">Зарегистрироваться</a>
+        <div style="text-align:center;padding:6px 0 4px">
+          <div style="font-size:12px;color:#6060a0;margin-bottom:12px;line-height:1.5">
+            Войдите в аккаунт, чтобы использовать расширение.<br>
+            Первые <strong style="color:#a0a0d0">150 переводов бесплатно</strong>.
           </div>
+          <button class="btn-login" id="btnOpenLogin">Войти / Зарегистрироваться</button>
         </div>
       </div>
     </div>

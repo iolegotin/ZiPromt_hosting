@@ -246,10 +246,6 @@ chrome.storage.sync.get(DEFAULT_SETTINGS, (settings) => {
   updatePreview();
 });
 
-chrome.storage.local.get(['apiBase'], (data) => {
-  document.getElementById('apiBase').value = data.apiBase || DEFAULT_API_BASE;
-});
-
 // ── Save ──────────────────────────────────────────────────────────────────
 
 document.getElementById('saveBtn').addEventListener('click', () => {
@@ -277,14 +273,10 @@ document.getElementById('saveBtn').addEventListener('click', () => {
     customModel: document.getElementById('customModel').value.trim(),
   };
 
-  const apiBase = document.getElementById('apiBase').value.trim() || DEFAULT_API_BASE;
-
   chrome.storage.sync.set(newSettings, () => {
-    chrome.storage.local.set({ apiBase }, () => {
-      const status = document.getElementById('saveStatus');
-      status.classList.add('show');
-      setTimeout(() => status.classList.remove('show'), 2500);
-    });
+    const status = document.getElementById('saveStatus');
+    status.classList.add('show');
+    setTimeout(() => status.classList.remove('show'), 2500);
   });
 });
 
