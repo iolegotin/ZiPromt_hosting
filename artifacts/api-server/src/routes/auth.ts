@@ -106,7 +106,12 @@ router.get("/auth/me", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Пользователь не найден" });
     return;
   }
-  res.json({ user });
+
+  // ADMIN_EMAIL env override: mark as admin even if DB column is false
+  const adminEmail = process.env.ADMIN_EMAIL;
+  const isAdmin = user.isAdmin || (!!adminEmail && user.email === adminEmail);
+
+  res.json({ user: { ...user, isAdmin } });
 });
 
 router.post("/auth/logout", (_req, res) => {

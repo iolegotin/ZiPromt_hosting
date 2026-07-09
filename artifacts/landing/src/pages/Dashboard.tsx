@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
-import { Zap, LogOut, CheckCircle, Clock } from "lucide-react";
+import { Zap, LogOut, CheckCircle, Clock, ShieldCheck } from "lucide-react";
 
 export default function Dashboard() {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
@@ -129,6 +129,23 @@ export default function Dashboard() {
               Подключаем Т-Банк Эквайринг — скоро откроем оплату
             </p>
           </div>
+        )}
+
+        {/* Admin panel link */}
+        {user.isAdmin && (
+          <a
+            href="/admin"
+            className="flex items-center gap-3 bg-card border border-primary/20 rounded-2xl p-5 hover:border-primary/50 transition-colors group"
+          >
+            <div className="w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4.5 h-4.5 text-primary" />
+            </div>
+            <div className="flex-1">
+              <div className="font-semibold text-sm">Админка</div>
+              <div className="text-xs text-muted-foreground mt-0.5">Пользователи, статистика, управление</div>
+            </div>
+            <span className="text-muted-foreground text-sm group-hover:text-foreground transition-colors">→</span>
+          </a>
         )}
 
         {/* Extension install hint */}
