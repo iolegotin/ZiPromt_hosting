@@ -1,5 +1,5 @@
 const FREE_TRANSLATIONS_LIMIT = 150;
-const DEFAULT_API_BASE = 'https://5d752bc7-327b-46d4-aaae-920c60d6d248-00-s19pnph42gpi.pike.replit.dev';
+const DEFAULT_API_BASE = 'https://promt-translate.ru';
 
 const DEFAULT_SETTINGS = {
   shortcutKey: 'Enter',

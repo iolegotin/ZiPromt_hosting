@@ -47,8 +47,7 @@
 
 ## Extension API base URL
 
-- Dev default: `https://5d752bc7-327b-46d4-aaae-920c60d6d248-00-s19pnph42gpi.pike.replit.dev`
-- Production: `https://promt-translate.ru` (custom domain — настроить в Replit Deployments)
+- Default: `https://promt-translate.ru` (custom domain подключён)
 - Configurable in extension Options → Server → URL бэкенда
 
 ## User preferences
