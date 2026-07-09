@@ -11,6 +11,7 @@ export interface AuthUser {
   subscriptionStatus: "free" | "active" | "expired";
   subscriptionExpiresAt: string | null;
   isAdmin?: boolean;
+  emailVerified?: boolean;
 }
 
 export function useAuth() {

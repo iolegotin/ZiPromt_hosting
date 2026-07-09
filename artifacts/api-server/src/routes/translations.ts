@@ -14,10 +14,16 @@ router.post("/translations/use", requireAuth, async (req, res) => {
     translationsLimit: usersTable.translationsLimit,
     subscriptionStatus: usersTable.subscriptionStatus,
     subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+    emailVerified: usersTable.emailVerified,
   }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
 
   if (!user) {
     res.status(404).json({ error: "Пользователь не найден" });
+    return;
+  }
+
+  if (!user.emailVerified) {
+    res.status(403).json({ error: "email_not_verified" });
     return;
   }
 

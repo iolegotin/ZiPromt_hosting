@@ -1,11 +1,23 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
-import { Zap, LogOut, CheckCircle, Clock, ShieldCheck } from "lucide-react";
+import { apiFetch } from "@/lib/api";
+import { Zap, LogOut, CheckCircle, Clock, ShieldCheck, MailWarning } from "lucide-react";
 
 export default function Dashboard() {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
   const [, setLocation] = useLocation();
+  const [resendStatus, setResendStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+
+  async function handleResendVerification() {
+    setResendStatus("sending");
+    try {
+      const res = await apiFetch("/auth/resend-verification", { method: "POST" });
+      setResendStatus(res.ok ? "sent" : "error");
+    } catch {
+      setResendStatus("error");
+    }
+  }
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -62,6 +74,32 @@ export default function Dashboard() {
           </h1>
           <p className="text-muted-foreground text-sm mt-1">{user.email}</p>
         </div>
+
+        {/* Email verification banner */}
+        {!user.emailVerified && (
+          <div className="flex items-start gap-3 bg-yellow-400/5 border border-yellow-400/20 rounded-2xl p-5">
+            <MailWarning className="w-5 h-5 text-yellow-400 shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold text-sm text-yellow-300 mb-1">Подтвердите email</div>
+              <div className="text-xs text-muted-foreground mb-3">
+                Мы отправили письмо на <span className="text-foreground font-medium">{user.email}</span>. Перейдите по ссылке в письме, чтобы активировать переводы.
+              </div>
+              {resendStatus === "sent" ? (
+                <span className="text-xs text-green-400">Письмо отправлено — проверьте почту</span>
+              ) : resendStatus === "error" ? (
+                <span className="text-xs text-red-400">Не удалось отправить. Попробуйте позже.</span>
+              ) : (
+                <button
+                  onClick={handleResendVerification}
+                  disabled={resendStatus === "sending"}
+                  className="text-xs text-yellow-400 hover:text-yellow-300 transition-colors disabled:opacity-50"
+                >
+                  {resendStatus === "sending" ? "Отправляем..." : "Отправить письмо повторно"}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Translation quota */}
         <div className="bg-card border border-white/5 rounded-2xl p-6 space-y-4">

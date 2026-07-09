@@ -87,6 +87,7 @@ async function useTranslation() {
     try { data = await res.json(); } catch { /* ignore parse errors */ }
     if (res.status === 402) return { ...data, error: 'limit_reached' };
     if (res.status === 401) { await clearAuthData(); return { error: 'not_authenticated' }; }
+    if (res.status === 403 && data.error === 'email_not_verified') return { error: 'email_not_verified' };
     if (!res.ok) return { error: data.error || 'server_error' };
     // Update cached user quota
     const { pt_user } = await new Promise((r) => chrome.storage.local.get(['pt_user'], r));

@@ -1,9 +1,11 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import { requireAuth, signToken } from "../middlewares/jwtMiddleware.js";
+import { sendVerificationEmail } from "../lib/email.js";
 import { z } from "zod/v4";
 
 const router = Router();
@@ -18,6 +20,10 @@ const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
 });
+
+function generateVerificationToken(): string {
+  return crypto.randomBytes(32).toString("hex");
+}
 
 router.post("/auth/register", async (req, res) => {
   const parsed = registerSchema.safeParse(req.body);
@@ -35,10 +41,16 @@ router.post("/auth/register", async (req, res) => {
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
+  const verificationToken = generateVerificationToken();
+  const verificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+
   const [user] = await db.insert(usersTable).values({
     email: email.toLowerCase(),
     passwordHash,
     firstName: firstName ?? null,
+    emailVerified: false,
+    emailVerificationToken: verificationToken,
+    emailVerificationExpires: verificationExpires,
   }).returning({
     id: usersTable.id,
     email: usersTable.email,
@@ -46,7 +58,15 @@ router.post("/auth/register", async (req, res) => {
     translationsUsed: usersTable.translationsUsed,
     translationsLimit: usersTable.translationsLimit,
     subscriptionStatus: usersTable.subscriptionStatus,
+    emailVerified: usersTable.emailVerified,
   });
+
+  // Send verification email (non-blocking — don't fail registration if email fails)
+  if (process.env.RESEND_API_KEY) {
+    sendVerificationEmail(user.email, verificationToken).catch((err) => {
+      console.error("[email] Failed to send verification email:", err?.message);
+    });
+  }
 
   const token = signToken({ userId: user.id, email: user.email });
   res.status(201).json({ token, user });
@@ -84,6 +104,7 @@ router.post("/auth/login", async (req, res) => {
       translationsLimit: user.translationsLimit,
       subscriptionStatus: user.subscriptionStatus,
       subscriptionExpiresAt: user.subscriptionExpiresAt,
+      emailVerified: user.emailVerified,
     },
   });
 });
@@ -99,6 +120,7 @@ router.get("/auth/me", requireAuth, async (req, res) => {
     subscriptionStatus: usersTable.subscriptionStatus,
     subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
     isAdmin: usersTable.isAdmin,
+    emailVerified: usersTable.emailVerified,
     createdAt: usersTable.createdAt,
   }).from(usersTable).where(eq(usersTable.id, req.jwtUser!.userId)).limit(1);
 
@@ -107,11 +129,87 @@ router.get("/auth/me", requireAuth, async (req, res) => {
     return;
   }
 
-  // ADMIN_EMAIL env override: mark as admin even if DB column is false
   const adminEmail = process.env.ADMIN_EMAIL;
   const isAdmin = user.isAdmin || (!!adminEmail && user.email === adminEmail);
 
   res.json({ user: { ...user, isAdmin } });
+});
+
+// Verify email by token
+router.get("/auth/verify-email", async (req, res) => {
+  const { token } = req.query;
+  if (!token || typeof token !== "string") {
+    res.status(400).json({ error: "Токен не указан" });
+    return;
+  }
+
+  const [user] = await db.select({
+    id: usersTable.id,
+    emailVerified: usersTable.emailVerified,
+    emailVerificationToken: usersTable.emailVerificationToken,
+    emailVerificationExpires: usersTable.emailVerificationExpires,
+  }).from(usersTable)
+    .where(eq(usersTable.emailVerificationToken, token))
+    .limit(1);
+
+  if (!user) {
+    res.status(400).json({ error: "Недействительный токен" });
+    return;
+  }
+
+  if (user.emailVerified) {
+    res.json({ success: true, alreadyVerified: true });
+    return;
+  }
+
+  if (user.emailVerificationExpires && user.emailVerificationExpires < new Date()) {
+    res.status(400).json({ error: "Срок действия ссылки истёк. Запросите новое письмо." });
+    return;
+  }
+
+  await db.update(usersTable)
+    .set({
+      emailVerified: true,
+      emailVerificationToken: null,
+      emailVerificationExpires: null,
+    })
+    .where(eq(usersTable.id, user.id));
+
+  res.json({ success: true });
+});
+
+// Resend verification email
+router.post("/auth/resend-verification", requireAuth, async (req, res) => {
+  const [user] = await db.select({
+    id: usersTable.id,
+    email: usersTable.email,
+    emailVerified: usersTable.emailVerified,
+  }).from(usersTable).where(eq(usersTable.id, req.jwtUser!.userId)).limit(1);
+
+  if (!user) {
+    res.status(404).json({ error: "Пользователь не найден" });
+    return;
+  }
+
+  if (user.emailVerified) {
+    res.json({ success: true, alreadyVerified: true });
+    return;
+  }
+
+  if (!process.env.RESEND_API_KEY) {
+    res.status(503).json({ error: "Отправка писем временно недоступна" });
+    return;
+  }
+
+  const verificationToken = generateVerificationToken();
+  const verificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+  await db.update(usersTable)
+    .set({ emailVerificationToken: verificationToken, emailVerificationExpires: verificationExpires })
+    .where(eq(usersTable.id, user.id));
+
+  await sendVerificationEmail(user.email, verificationToken);
+  res.json({ success: true });
 });
 
 router.post("/auth/logout", (_req, res) => {

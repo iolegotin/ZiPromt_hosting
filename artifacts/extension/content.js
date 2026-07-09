@@ -209,6 +209,40 @@
 
   const LIMIT_MSG = 'Упс! Бесплатные переводы закончились. Если вам нравится расширение, оформите подписку в личном кабинете и получите безлимитный доступ к переводам ваших промтов! Переходите: https://promt-translate.ru/dashboard';
 
+  function showEmailNotVerifiedToast() {
+    const existing = document.getElementById('ai-pt-verify-toast');
+    if (existing) return;
+    const div = document.createElement('div');
+    div.id = 'ai-pt-verify-toast';
+    div.style.cssText =
+      'position:fixed;bottom:24px;right:24px;z-index:2147483647;width:300px;' +
+      'background:#130822;border:1px solid #b45309;border-radius:14px;padding:18px 18px 14px;' +
+      'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;' +
+      'box-shadow:0 8px 32px rgba(0,0,0,0.5);animation:pt-fadein 0.25s ease';
+    div.innerHTML =
+      '<style>@keyframes pt-fadein{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}</style>' +
+      '<div style="font-size:13px;font-weight:700;color:#fbbf24;margin-bottom:6px">Подтвердите email</div>' +
+      '<div style="font-size:12px;color:#c0b8d8;line-height:1.55;margin-bottom:14px">' +
+        'Перейдите по ссылке в письме, которое мы отправили при регистрации.' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;align-items:center">' +
+        '<a id="ai-pt-verify-link" href="https://promt-translate.ru/dashboard" target="_blank" ' +
+          'style="flex:1;display:block;text-align:center;padding:8px;' +
+          'background:linear-gradient(135deg,#b45309,#d97706);color:#fff;' +
+          'border-radius:8px;font-size:12px;font-weight:700;text-decoration:none">Личный кабинет →</a>' +
+        '<button id="ai-pt-verify-close" ' +
+          'style="padding:8px 10px;background:#1e1035;border:1px solid #3a2060;border-radius:8px;' +
+          'color:#8080b0;font-size:11px;cursor:pointer;white-space:nowrap">Закрыть</button>' +
+      '</div>';
+    document.body.appendChild(div);
+    div.querySelector('#ai-pt-verify-close').addEventListener('click', () => div.remove());
+    setTimeout(() => {
+      div.style.transition = 'opacity 0.4s';
+      div.style.opacity = '0';
+      setTimeout(() => div.remove(), 400);
+    }, 12000);
+  }
+
   function showLimitToast() {
     const existing = document.getElementById('ai-pt-limit-toast');
     if (existing) return;
@@ -378,6 +412,12 @@
 
     if (result.error === 'not_authenticated') {
       showPaywall('not_authenticated');
+      return;
+    }
+
+    if (result.error === 'email_not_verified') {
+      setTextInElement(getActiveInputElement() || el, 'Для использования расширения подтвердите email. Письмо со ссылкой отправлено при регистрации. Личный кабинет: https://promt-translate.ru/dashboard');
+      showEmailNotVerifiedToast();
       return;
     }
 
