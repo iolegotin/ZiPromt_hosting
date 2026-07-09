@@ -2,11 +2,7 @@
 const DEFAULT_API_BASE = 'https://promt-translate.ru';
 
 function getApiBase() {
-  return new Promise((resolve) => {
-    chrome.storage.local.get(['apiBase'], (data) => {
-      resolve(data.apiBase || DEFAULT_API_BASE);
-    });
-  });
+  return Promise.resolve(DEFAULT_API_BASE);
 }
 
 // ── Storage helpers ───────────────────────────────────────────────────────
@@ -171,6 +167,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
 // ── Install handler ───────────────────────────────────────────────────────
 chrome.runtime.onInstalled.addListener(() => {
+  // Remove stale apiBase override — domain is now hardcoded
+  chrome.storage.local.remove(['apiBase']);
   chrome.storage.local.get(['installDate'], (data) => {
     if (!data.installDate) {
       chrome.storage.local.set({ installDate: Date.now() });
