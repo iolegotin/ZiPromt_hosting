@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { logger } from "./logger.js";
 
 const FROM = "PromptTranslate <noreply@promt-translate.ru>";
 const BASE_URL = process.env.APP_URL ?? "https://promt-translate.ru";
@@ -12,7 +13,7 @@ function getResend(): Resend {
 export async function sendVerificationEmail(email: string, token: string): Promise<void> {
   const link = `${BASE_URL}/verify-email?token=${token}`;
 
-  await getResend().emails.send({
+  const { data, error } = await getResend().emails.send({
     from: FROM,
     to: email,
     subject: "Подтвердите email — PromptTranslate",
@@ -61,4 +62,11 @@ export async function sendVerificationEmail(email: string, token: string): Promi
 </body>
 </html>`,
   });
+
+  if (error) {
+    logger.error({ resendError: error, to: email }, "Resend email send failed");
+    throw new Error(`Resend error ${(error as any).statusCode ?? ""}: ${(error as any).message ?? JSON.stringify(error)}`);
+  }
+
+  logger.info({ messageId: data?.id, to: email }, "Verification email sent");
 }

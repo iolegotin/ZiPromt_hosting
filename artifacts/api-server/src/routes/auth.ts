@@ -63,8 +63,8 @@ router.post("/auth/register", async (req, res) => {
 
   // Send verification email (non-blocking — don't fail registration if email fails)
   if (process.env.RESEND_API_KEY) {
-    sendVerificationEmail(user.email, verificationToken).catch((err) => {
-      console.error("[email] Failed to send verification email:", err?.message);
+    sendVerificationEmail(user.email, verificationToken).catch((err: unknown) => {
+      req.log.error({ err, to: user.email }, "sendVerificationEmail on register failed");
     });
   }
 
@@ -208,7 +208,15 @@ router.post("/auth/resend-verification", requireAuth, async (req, res) => {
     .set({ emailVerificationToken: verificationToken, emailVerificationExpires: verificationExpires })
     .where(eq(usersTable.id, user.id));
 
-  await sendVerificationEmail(user.email, verificationToken);
+  try {
+    await sendVerificationEmail(user.email, verificationToken);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    req.log.error({ err, to: user.email }, "sendVerificationEmail failed");
+    res.status(502).json({ error: "Ошибка отправки письма", detail: msg });
+    return;
+  }
+
   res.json({ success: true });
 });
 
