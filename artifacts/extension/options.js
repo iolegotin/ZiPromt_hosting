@@ -9,7 +9,6 @@ const DEFAULT_SETTINGS = {
   respondInSourceLang: true,
   respondBriefly: false,
   customAppendText: '',
-  autoDetect: true,
   autoSubmit: false,
   enabled: true,
   translationProvider: 'google',
@@ -71,14 +70,21 @@ async function renderAccountSection(user, quota) {
 
   loading.classList.add('hidden');
 
+  const settingsSections = document.getElementById('settingsSections');
+  const benefitsBlock = document.getElementById('benefitsBlock');
+
   if (!user) {
     loggedIn.classList.add('hidden');
     loggedOut.classList.remove('hidden');
+    settingsSections.classList.add('hidden');
+    benefitsBlock.classList.remove('hidden');
     return;
   }
 
   loggedOut.classList.add('hidden');
   loggedIn.classList.remove('hidden');
+  benefitsBlock.classList.add('hidden');
+  settingsSections.classList.remove('hidden');
 
   const name = user.firstName || user.email.split('@')[0];
   document.getElementById('acctInitial').textContent = name[0].toUpperCase();
@@ -212,6 +218,8 @@ document.getElementById('acctLogoutBtn').addEventListener('click', async () => {
   await chrome.runtime.sendMessage({ action: 'logout' });
   document.getElementById('acctLoggedIn').classList.add('hidden');
   document.getElementById('acctLoggedOut').classList.remove('hidden');
+  document.getElementById('settingsSections').classList.add('hidden');
+  document.getElementById('benefitsBlock').classList.remove('hidden');
   document.getElementById('loginEmail').value = '';
   document.getElementById('loginPassword').value = '';
   document.getElementById('loginError').textContent = '';
@@ -226,7 +234,6 @@ document.getElementById('acctDashboardBtn').addEventListener('click', async () =
 
 chrome.storage.sync.get(DEFAULT_SETTINGS, (settings) => {
   document.getElementById('enabled').checked = settings.enabled;
-  document.getElementById('autoDetect').checked = settings.autoDetect;
   document.getElementById('autoSubmit').checked = settings.autoSubmit;
   document.getElementById('respondInSourceLang').checked = settings.respondInSourceLang;
   document.getElementById('respondBriefly').checked = settings.respondBriefly;
@@ -263,7 +270,6 @@ chrome.storage.sync.get(DEFAULT_SETTINGS, (settings) => {
 document.getElementById('saveBtn').addEventListener('click', () => {
   const newSettings = {
     enabled: document.getElementById('enabled').checked,
-    autoDetect: document.getElementById('autoDetect').checked,
     autoSubmit: document.getElementById('autoSubmit').checked,
     respondInSourceLang: document.getElementById('respondInSourceLang').checked,
     respondBriefly: document.getElementById('respondBriefly').checked,

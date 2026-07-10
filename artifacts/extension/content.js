@@ -11,7 +11,6 @@
     respondInSourceLang: true,
     respondBriefly: false,
     customAppendText: '',
-    autoDetect: true,
     autoSubmit: false,
     enabled: true,
     translationProvider: 'google',
@@ -449,7 +448,7 @@
     const text = getTextFromElement(el).trim();
     if (!text) return;
 
-    if (settings.autoDetect && isEnglishOnly(text)) return;
+    if (isEnglishOnly(text)) return;
 
     e.preventDefault();
     e.stopImmediatePropagation();
