@@ -115,9 +115,21 @@ export default function Dashboard() {
           </div>
 
           {isUnlimited ? (
-            <div className="flex items-center gap-3 text-primary">
-              <CheckCircle className="w-5 h-5" />
-              <span className="font-medium">Неограниченное количество переводов</span>
+            <div className="space-y-1">
+              <div className="flex items-center gap-3 text-primary">
+                <CheckCircle className="w-5 h-5" />
+                <span className="font-medium">Неограниченное количество переводов</span>
+              </div>
+              {user.subscriptionExpiresAt && (
+                <p className="text-xs text-muted-foreground pl-8">
+                  Активна до{" "}
+                  <span className="text-foreground font-medium">
+                    {new Date(user.subscriptionExpiresAt).toLocaleDateString("ru-RU", {
+                      day: "2-digit", month: "2-digit", year: "2-digit",
+                    })}
+                  </span>
+                </p>
+              )}
             </div>
           ) : (
             <>

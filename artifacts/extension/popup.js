@@ -21,7 +21,18 @@ function renderLoggedIn(user, quota) {
   verifyBanner.classList.toggle('hidden', emailVerified);
 
   const isPaid = user.subscriptionStatus === 'active';
-  document.getElementById('subBadge').classList.toggle('hidden', !isPaid);
+  const subBadge = document.getElementById('subBadge');
+  subBadge.classList.toggle('hidden', !isPaid);
+  if (isPaid) {
+    const exp = user.subscriptionExpiresAt;
+    if (exp) {
+      const d = new Date(exp);
+      const label = d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
+      subBadge.textContent = `Подписка активна до ${label}`;
+    } else {
+      subBadge.textContent = 'Подписка активна';
+    }
+  }
 
   const used = quota?.translationsUsed ?? user.translationsUsed ?? 0;
   const limit = quota?.translationsLimit ?? user.translationsLimit ?? FREE_TRANSLATIONS_LIMIT;
