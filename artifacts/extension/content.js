@@ -35,8 +35,10 @@
   loadSettings();
   chrome.storage.onChanged.addListener(loadSettings);
 
-  function containsCyrillic(text) {
-    return /[\u0400-\u04FF]/.test(text);
+  function isEnglishOnly(text) {
+    // Consider text "English" if it has no characters outside basic ASCII printable range
+    // (no accented letters, no Cyrillic, no CJK, no Arabic, etc.)
+    return !/[^\x00-\x7F]/.test(text);
   }
 
   function getActiveInputElement() {
@@ -82,10 +84,10 @@
   // ── Translation providers ─────────────────────────────────────────────────
 
   const TRANSLATE_SYSTEM_PROMPT =
-    'You are a professional translator. Translate the following Russian text to English. Output only the translated text, no explanations.';
+    'You are a professional translator. Translate the following text to English. Output only the translated text, no explanations.';
 
   async function translateGoogle(text) {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=ru&tl=en&dt=t&q=${encodeURIComponent(text)}`;
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(text)}`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Google Translate error ${res.status}`);
     const data = await res.json();
@@ -97,7 +99,7 @@
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ q: text, source: 'ru', target: 'en', format: 'text' }),
+      body: JSON.stringify({ q: text, target: 'en', format: 'text' }),
     });
     if (!res.ok) throw new Error(`Google Cloud Translate error ${res.status}`);
     const data = await res.json();
@@ -110,7 +112,7 @@
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Authorization': `DeepL-Auth-Key ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: [text], source_lang: 'RU', target_lang: 'EN' }),
+      body: JSON.stringify({ text: [text], target_lang: 'EN' }),
     });
     if (!res.ok) throw new Error(`DeepL error ${res.status}`);
     const data = await res.json();
@@ -403,7 +405,7 @@
     const text = getTextFromElement(el).trim();
     if (!text) return;
 
-    if (settings.autoDetect && !containsCyrillic(text)) return;
+    if (settings.autoDetect && isEnglishOnly(text)) return;
 
     e.preventDefault();
     e.stopImmediatePropagation();
