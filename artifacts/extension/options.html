@@ -242,21 +242,11 @@
       border-radius: 20px; font-size: 11px; font-weight: 600; color: #4ade80;
     }
 
-    .benefits-list { display: flex; flex-direction: column; gap: 10px; }
-    .benefit-item {
-      display: flex; align-items: center; gap: 14px;
-      padding: 12px 14px;
-      background: #0d0d22; border: 1px solid #1e1e3a;
-      border-radius: 10px;
+    .benefits-list {
+      list-style: disc; padding-left: 18px;
+      display: flex; flex-direction: column; gap: 9px;
     }
-    .benefit-num {
-      min-width: 44px; height: 44px;
-      background: linear-gradient(135deg, #6366f1, #8b5cf6);
-      border-radius: 10px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 16px; font-weight: 800; color: white; flex-shrink: 0;
-    }
-    .benefit-text { font-size: 13px; color: #a0a0cc; line-height: 1.45; }
+    .benefits-list li { font-size: 13px; color: #a0a0cc; line-height: 1.5; }
   </style>
 </head>
 <body>
@@ -344,24 +334,12 @@
   <!-- Преимущества (видно до входа) -->
   <div id="benefitsBlock" class="section hidden">
     <div class="section-title">Что умеет расширение</div>
-    <div class="benefits-list">
-      <div class="benefit-item">
-        <div class="benefit-num">150</div>
-        <div class="benefit-text">бесплатных переводов сразу после регистрации — без карты</div>
-      </div>
-      <div class="benefit-item">
-        <div class="benefit-num">10+</div>
-        <div class="benefit-text">поддерживаемых AI-сервисов: ChatGPT, Claude, Gemini, Perplexity, DeepSeek и другие</div>
-      </div>
-      <div class="benefit-item">
-        <div class="benefit-num">1</div>
-        <div class="benefit-text">горячая клавиша — Ctrl+Enter прямо в поле ввода переводит промт с любого языка на английский</div>
-      </div>
-      <div class="benefit-item">
-        <div class="benefit-num">∞</div>
-        <div class="benefit-text">переводов в подписке за 299 ₽/мес — без ограничений и рекламы</div>
-      </div>
-    </div>
+    <ul class="benefits-list">
+      <li>150 бесплатных переводов сразу после регистрации — без карты</li>
+      <li>Работает в ChatGPT, Claude, Gemini, Perplexity, DeepSeek и других AI-сервисах</li>
+      <li>Перевод текста прямо в поле ввода с любого языка на английский, чат-бот ответит на вашем языке</li>
+      <li>Оформите подписку и пользуйтесь расширением без ограничений</li>
+    </ul>
   </div>
 
   <!-- Настройки (видно после входа) -->
