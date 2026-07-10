@@ -12,6 +12,7 @@
     respondBriefly: false,
     customAppendText: '',
     autoDetect: true,
+    autoSubmit: false,
     enabled: true,
     translationProvider: 'google',
     deeplApiKey: '',
@@ -417,6 +418,18 @@
     }
   }
 
+  // ── Auto-submit ───────────────────────────────────────────────────────────
+
+  function simulateEnter(el) {
+    const opts = {
+      key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
+      bubbles: true, cancelable: true,
+    };
+    el.dispatchEvent(new KeyboardEvent('keydown',  opts));
+    el.dispatchEvent(new KeyboardEvent('keypress', opts));
+    el.dispatchEvent(new KeyboardEvent('keyup',    opts));
+  }
+
   // ── Main handler ──────────────────────────────────────────────────────────
 
   function matchesShortcut(e) {
@@ -492,7 +505,13 @@
       const suffix = suffixParts.join('\n');
       const finalText = suffix ? `${translated}\n\n${suffix}` : translated;
 
-      setTextInElement(el, finalText);
+      // Re-find element — React may have replaced the node during async gap
+      const targetEl = getActiveInputElement() || el;
+      setTextInElement(targetEl, finalText);
+      if (settings.autoSubmit) {
+        // Small delay so the framework has time to register the new value
+        setTimeout(() => simulateEnter(targetEl), 80);
+      }
       removeIndicator();
       showIndicator('done');
     } catch (err) {

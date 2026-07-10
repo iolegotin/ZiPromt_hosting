@@ -10,6 +10,7 @@ const DEFAULT_SETTINGS = {
   respondBriefly: false,
   customAppendText: '',
   autoDetect: true,
+  autoSubmit: false,
   enabled: true,
   translationProvider: 'google',
   deeplApiKey: '',
@@ -226,6 +227,7 @@ document.getElementById('acctDashboardBtn').addEventListener('click', async () =
 chrome.storage.sync.get(DEFAULT_SETTINGS, (settings) => {
   document.getElementById('enabled').checked = settings.enabled;
   document.getElementById('autoDetect').checked = settings.autoDetect;
+  document.getElementById('autoSubmit').checked = settings.autoSubmit;
   document.getElementById('respondInSourceLang').checked = settings.respondInSourceLang;
   document.getElementById('respondBriefly').checked = settings.respondBriefly;
   document.getElementById('customAppendText').value = settings.customAppendText;
@@ -262,6 +264,7 @@ document.getElementById('saveBtn').addEventListener('click', () => {
   const newSettings = {
     enabled: document.getElementById('enabled').checked,
     autoDetect: document.getElementById('autoDetect').checked,
+    autoSubmit: document.getElementById('autoSubmit').checked,
     respondInSourceLang: document.getElementById('respondInSourceLang').checked,
     respondBriefly: document.getElementById('respondBriefly').checked,
     customAppendText: document.getElementById('customAppendText').value.trim(),
