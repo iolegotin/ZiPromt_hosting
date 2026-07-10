@@ -6,7 +6,7 @@ const DEFAULT_SETTINGS = {
   shortcutCtrl: true,
   shortcutShift: false,
   shortcutAlt: false,
-  respondInRussian: true,
+  respondInSourceLang: true,
   respondBriefly: false,
   customAppendText: '',
   autoDetect: true,
@@ -226,7 +226,7 @@ document.getElementById('acctDashboardBtn').addEventListener('click', async () =
 chrome.storage.sync.get(DEFAULT_SETTINGS, (settings) => {
   document.getElementById('enabled').checked = settings.enabled;
   document.getElementById('autoDetect').checked = settings.autoDetect;
-  document.getElementById('respondInRussian').checked = settings.respondInRussian;
+  document.getElementById('respondInSourceLang').checked = settings.respondInSourceLang;
   document.getElementById('respondBriefly').checked = settings.respondBriefly;
   document.getElementById('customAppendText').value = settings.customAppendText;
   document.getElementById('modCtrl').checked = settings.shortcutCtrl;
@@ -262,7 +262,7 @@ document.getElementById('saveBtn').addEventListener('click', () => {
   const newSettings = {
     enabled: document.getElementById('enabled').checked,
     autoDetect: document.getElementById('autoDetect').checked,
-    respondInRussian: document.getElementById('respondInRussian').checked,
+    respondInSourceLang: document.getElementById('respondInSourceLang').checked,
     respondBriefly: document.getElementById('respondBriefly').checked,
     customAppendText: document.getElementById('customAppendText').value.trim(),
     shortcutCtrl: document.getElementById('modCtrl').checked,

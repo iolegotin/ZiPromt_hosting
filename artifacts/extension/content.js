@@ -8,7 +8,7 @@
     shortcutCtrl: true,
     shortcutShift: false,
     shortcutAlt: false,
-    respondInRussian: true,
+    respondInSourceLang: true,
     respondBriefly: false,
     customAppendText: '',
     autoDetect: true,
@@ -78,6 +78,37 @@
       if (setter) setter.call(el, text); else el.value = text;
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+
+  // ── Language detection ────────────────────────────────────────────────────
+
+  const LANG_NAMES = {
+    ru: 'Russian', uk: 'Ukrainian', be: 'Belarusian', bg: 'Bulgarian',
+    sr: 'Serbian', mk: 'Macedonian', cs: 'Czech', sk: 'Slovak',
+    pl: 'Polish', hr: 'Croatian', sl: 'Slovenian',
+    zh: 'Chinese', 'zh-CN': 'Chinese', 'zh-TW': 'Chinese',
+    ja: 'Japanese', ko: 'Korean',
+    ar: 'Arabic', he: 'Hebrew', fa: 'Persian', ur: 'Urdu',
+    hi: 'Hindi', bn: 'Bengali', ta: 'Tamil', te: 'Telugu', mr: 'Marathi',
+    th: 'Thai', vi: 'Vietnamese', id: 'Indonesian', ms: 'Malay',
+    de: 'German', fr: 'French', es: 'Spanish', it: 'Italian',
+    pt: 'Portuguese', ro: 'Romanian', hu: 'Hungarian', nl: 'Dutch',
+    sv: 'Swedish', no: 'Norwegian', da: 'Danish', fi: 'Finnish',
+    tr: 'Turkish', el: 'Greek', lt: 'Lithuanian', lv: 'Latvian', et: 'Estonian',
+    ka: 'Georgian', hy: 'Armenian', az: 'Azerbaijani', kk: 'Kazakh',
+    uz: 'Uzbek', tk: 'Turkmen', ky: 'Kyrgyz',
+  };
+
+  async function detectSourceLanguage(text) {
+    try {
+      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(text.slice(0, 200))}`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data[2] || null;
+    } catch {
+      return null;
     }
   }
 
@@ -447,9 +478,15 @@
     showIndicator('loading');
 
     try {
-      const translated = await translateText(text);
+      const [translated, detectedLangCode] = await Promise.all([
+        translateText(text),
+        settings.respondInSourceLang ? detectSourceLanguage(text) : Promise.resolve(null),
+      ]);
       const suffixParts = [];
-      if (settings.respondInRussian) suffixParts.push('Respond in Russian');
+      if (settings.respondInSourceLang) {
+        const langName = detectedLangCode ? (LANG_NAMES[detectedLangCode] || null) : null;
+        suffixParts.push(langName ? `Respond in ${langName}` : 'Respond in the same language as the original message');
+      }
       if (settings.respondBriefly) suffixParts.push('Be as concise as possible');
       if (settings.customAppendText) suffixParts.push(settings.customAppendText);
       const suffix = suffixParts.join('\n');
