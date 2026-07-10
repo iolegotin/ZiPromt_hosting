@@ -14,7 +14,7 @@ const DEFAULT_SETTINGS = {
   translationProvider: 'google',
   deeplApiKey: '',
   openaiApiKey: '',
-  openaiModel: 'gpt-4o-mini',
+  openaiModel: 'gpt-4.1-mini',
   googleApiKey: '',
   claudeApiKey: '',
   claudeModel: 'claude-3-5-haiku-20241022',
