@@ -43,7 +43,7 @@ export default function Landing() {
             <div className="w-8 h-8 rounded bg-primary/20 flex items-center justify-center border border-primary/30">
               <ArrowLeftRight className="w-4 h-4 text-primary" />
             </div>
-            <span className="font-bold tracking-tight text-lg hidden sm:inline">PromptTranslate</span>
+            <span className="font-bold tracking-tight text-lg hidden sm:inline">OneClickGPT</span>
           </div>
 
           {/* Desktop nav links — only at lg+ */}
@@ -407,7 +407,7 @@ export default function Landing() {
             <div className="w-6 h-6 rounded bg-primary/20 flex items-center justify-center border border-primary/30">
               <ArrowLeftRight className="w-3 h-3 text-primary" />
             </div>
-            <span className="font-bold tracking-tight text-muted-foreground">PromptTranslate</span>
+            <span className="font-bold tracking-tight text-muted-foreground">OneClickGPT</span>
           </div>
           <div className="flex gap-6 text-sm text-muted-foreground">
             <a href="https://t.me/promttranslate" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-telegram">Telegram</a>

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "AI Prompt Translator",
-  "version": "2.0.0",
-  "description": "Переводит русский текст на английский в AI-интерфейсах. Требуется аккаунт.",
+  "name": "OneClickGPT",
+  "version": "2.1.0",
+  "description": "Переводит русский текст на английский в AI-интерфейсах одним нажатием. Требуется аккаунт.",
   "permissions": [
     "storage",
     "activeTab",

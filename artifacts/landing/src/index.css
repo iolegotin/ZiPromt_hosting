@@ -115,19 +115,19 @@
   --sidebar: 240 10% 6%;
   --sidebar-foreground: 0 0% 98%;
   --sidebar-border: 240 10% 12%;
-  --sidebar-primary: 190 90% 50%;
-  --sidebar-primary-foreground: 240 10% 4%;
+  --sidebar-primary: 239 84% 67%;
+  --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 240 10% 12%;
   --sidebar-accent-foreground: 0 0% 98%;
-  --sidebar-ring: 190 90% 50%;
+  --sidebar-ring: 239 84% 67%;
 
   --popover: 240 10% 6%;
   --popover-foreground: 0 0% 98%;
   --popover-border: 240 10% 12%;
 
-  /* Electric Cyan Primary */
-  --primary: 190 90% 50%;
-  --primary-foreground: 240 10% 4%;
+  /* Indigo/Purple Primary — matches extension */
+  --primary: 239 84% 67%;
+  --primary-foreground: 0 0% 100%;
 
   /* Focused Dark Secondary */
   --secondary: 240 10% 12%;
@@ -136,17 +136,17 @@
   --muted: 240 10% 12%;
   --muted-foreground: 240 5% 65%;
 
-  /* Neon Purple Accent */
-  --accent: 270 90% 65%;
+  /* Purple Accent */
+  --accent: 263 89% 66%;
   --accent-foreground: 0 0% 98%;
 
   --destructive: 0 80% 50%;
   --destructive-foreground: 0 0% 98%;
 
   --input: 240 10% 15%;
-  --ring: 190 90% 50%;
+  --ring: 239 84% 67%;
   
-  --chart-1: 190 90% 50%;
+  --chart-1: 239 84% 67%;
   --chart-2: 270 90% 65%;
   --chart-3: 320 80% 60%;
   --chart-4: 160 80% 50%;
@@ -198,18 +198,18 @@
   --sidebar: 240 10% 6%;
   --sidebar-foreground: 0 0% 98%;
   --sidebar-border: 240 10% 12%;
-  --sidebar-primary: 190 90% 50%;
-  --sidebar-primary-foreground: 240 10% 4%;
+  --sidebar-primary: 239 84% 67%;
+  --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 240 10% 12%;
   --sidebar-accent-foreground: 0 0% 98%;
-  --sidebar-ring: 190 90% 50%;
+  --sidebar-ring: 239 84% 67%;
 
   --popover: 240 10% 6%;
   --popover-foreground: 0 0% 98%;
   --popover-border: 240 10% 12%;
 
-  --primary: 190 90% 50%;
-  --primary-foreground: 240 10% 4%;
+  --primary: 239 84% 67%;
+  --primary-foreground: 0 0% 100%;
 
   --secondary: 240 10% 12%;
   --secondary-foreground: 0 0% 98%;
@@ -224,9 +224,9 @@
   --destructive-foreground: 0 0% 98%;
 
   --input: 240 10% 15%;
-  --ring: 190 90% 50%;
+  --ring: 239 84% 67%;
   
-  --chart-1: 190 90% 50%;
+  --chart-1: 239 84% 67%;
   --chart-2: 270 90% 65%;
   --chart-3: 320 80% 60%;
   --chart-4: 160 80% 50%;

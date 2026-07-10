@@ -331,7 +331,7 @@
       card.innerHTML = `
         <h2 style="font-size:20px;font-weight:700;margin-bottom:8px">Требуется вход в аккаунт</h2>
         <p style="color:#7070a0;font-size:13px;line-height:1.6;margin-bottom:20px">
-          Войдите в аккаунт PromptTranslate, чтобы использовать расширение.<br>
+          Войдите в аккаунт OneClickGPT, чтобы использовать расширение.<br>
           Первые <strong style="color:#e0e0ff">${FREE_TRANSLATIONS_LIMIT} переводов бесплатно</strong>.
         </p>
         <button id="ai-pw-login" style="width:100%;padding:12px;background:linear-gradient(135deg,#6366f1,#8b5cf6);

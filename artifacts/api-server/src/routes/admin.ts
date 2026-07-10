@@ -59,6 +59,7 @@ router.get("/admin/users", async (req, res) => {
         subscriptionStatus: usersTable.subscriptionStatus,
         subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
         isAdmin: usersTable.isAdmin,
+        emailVerified: usersTable.emailVerified,
         createdAt: usersTable.createdAt,
       })
       .from(usersTable)
@@ -80,6 +81,7 @@ const updateUserSchema = z.object({
   translationsUsed: z.number().int().min(0).optional(),
   subscriptionExpiresAt: z.string().nullable().optional(),
   isAdmin: z.boolean().optional(),
+  emailVerified: z.boolean().optional(),
 });
 
 router.patch("/admin/users/:id", async (req, res) => {
@@ -89,13 +91,14 @@ router.patch("/admin/users/:id", async (req, res) => {
     return;
   }
 
-  const { subscriptionStatus, translationsLimit, translationsUsed, subscriptionExpiresAt, isAdmin } = parsed.data;
+  const { subscriptionStatus, translationsLimit, translationsUsed, subscriptionExpiresAt, isAdmin, emailVerified } = parsed.data;
 
   const updates: Record<string, unknown> = {};
   if (subscriptionStatus !== undefined) updates.subscriptionStatus = subscriptionStatus;
   if (translationsLimit !== undefined) updates.translationsLimit = translationsLimit;
   if (translationsUsed !== undefined) updates.translationsUsed = translationsUsed;
   if (isAdmin !== undefined) updates.isAdmin = isAdmin;
+  if (emailVerified !== undefined) updates.emailVerified = emailVerified;
   if (subscriptionExpiresAt !== undefined) {
     updates.subscriptionExpiresAt = subscriptionExpiresAt ? new Date(subscriptionExpiresAt) : null;
   }
@@ -118,6 +121,7 @@ router.patch("/admin/users/:id", async (req, res) => {
       subscriptionStatus: usersTable.subscriptionStatus,
       subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
       isAdmin: usersTable.isAdmin,
+      emailVerified: usersTable.emailVerified,
       createdAt: usersTable.createdAt,
     });
 

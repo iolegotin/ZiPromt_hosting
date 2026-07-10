@@ -1,7 +1,7 @@
 import { Resend } from "resend";
 import { logger } from "./logger.js";
 
-const FROM = "PromptTranslate <noreply@promt-translate.ru>";
+const FROM = "OneClickGPT <noreply@promt-translate.ru>";
 const BASE_URL = process.env.APP_URL ?? "https://promt-translate.ru";
 
 function getResend(): Resend {
@@ -16,7 +16,7 @@ export async function sendVerificationEmail(email: string, token: string): Promi
   const { data, error } = await getResend().emails.send({
     from: FROM,
     to: email,
-    subject: "Подтвердите email — PromptTranslate",
+    subject: "Подтвердите email — OneClickGPT",
     html: `
 <!DOCTYPE html>
 <html lang="ru">
@@ -29,7 +29,7 @@ export async function sendVerificationEmail(email: string, token: string): Promi
         <tr>
           <td style="padding:32px 40px;text-align:center;background:linear-gradient(135deg,#1a1a3e,#0f0f2a);border-bottom:1px solid #2a2a4a">
             <div style="width:44px;height:44px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:12px">T</div>
-            <div style="font-size:20px;font-weight:700;color:#e0e0ff">PromptTranslate</div>
+            <div style="font-size:20px;font-weight:700;color:#e0e0ff">OneClickGPT</div>
           </td>
         </tr>
         <tr>
@@ -52,7 +52,7 @@ export async function sendVerificationEmail(email: string, token: string): Promi
         <tr>
           <td style="padding:20px 40px;border-top:1px solid #1e1e3a;text-align:center">
             <p style="margin:0;font-size:12px;color:#3a3a5a">
-              Если вы не регистрировались на PromptTranslate — просто проигнорируйте это письмо.
+              Если вы не регистрировались на OneClickGPT — просто проигнорируйте это письмо.
             </p>
           </td>
         </tr>

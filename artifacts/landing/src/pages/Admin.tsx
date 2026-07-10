@@ -13,6 +13,7 @@ interface AdminUser {
   subscriptionStatus: "free" | "active" | "expired";
   subscriptionExpiresAt: string | null;
   isAdmin: boolean;
+  emailVerified: boolean;
   createdAt: string;
 }
 
@@ -29,6 +30,7 @@ interface EditState {
   translationsUsed: string;
   subscriptionExpiresAt: string;
   isAdmin: boolean;
+  emailVerified: boolean;
 }
 
 function formatDate(iso: string | null) {
@@ -115,6 +117,7 @@ export default function Admin() {
         ? u.subscriptionExpiresAt.slice(0, 10)
         : "",
       isAdmin: u.isAdmin,
+      emailVerified: u.emailVerified,
     });
   }
 
@@ -129,6 +132,7 @@ export default function Admin() {
         translationsUsed: Number(editState.translationsUsed),
         subscriptionExpiresAt: editState.subscriptionExpiresAt || null,
         isAdmin: editState.isAdmin,
+        emailVerified: editState.emailVerified,
       };
       const res = await apiFetch(`/admin/users/${editing.id}`, {
         method: "PATCH",
@@ -169,7 +173,7 @@ export default function Admin() {
             <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center">
               <Zap className="w-3.5 h-3.5 text-primary" />
             </div>
-            <span className="font-bold tracking-tight">PromptTranslate</span>
+            <span className="font-bold tracking-tight">OneClickGPT</span>
             <span className="text-xs text-muted-foreground ml-1">/ Администратор</span>
           </a>
           <button
@@ -404,6 +408,17 @@ export default function Admin() {
                   />
                 </div>
               </div>
+
+              {/* emailVerified toggle */}
+              <label className="flex items-center gap-3 cursor-pointer select-none">
+                <div
+                  onClick={() => setEditState((p) => p ? { ...p, emailVerified: !p.emailVerified } : p)}
+                  className={`w-10 h-6 rounded-full transition-colors relative ${editState.emailVerified ? "bg-emerald-500" : "bg-white/10"}`}
+                >
+                  <div className={`absolute top-1 w-4 h-4 rounded-full transition-all ${editState.emailVerified ? "left-5 bg-white" : "left-1 bg-white/40"}`} />
+                </div>
+                <span className="text-sm text-muted-foreground">Email подтверждён</span>
+              </label>
 
               {/* isAdmin toggle */}
               <label className="flex items-center gap-3 cursor-pointer select-none">
