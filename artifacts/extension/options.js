@@ -87,6 +87,16 @@ async function renderAccountSection(user, quota) {
   const isPaid = user.subscriptionStatus === 'active';
   const badge = document.getElementById('acctSubBadge');
   badge.classList.toggle('hidden', !isPaid);
+  if (isPaid) {
+    const exp = user.subscriptionExpiresAt;
+    if (exp) {
+      const d = new Date(exp);
+      const label = d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
+      badge.textContent = `Подписка активна до ${label}`;
+    } else {
+      badge.textContent = 'Подписка активна';
+    }
+  }
 
   const quotaWrap = document.getElementById('acctQuotaWrap');
 
