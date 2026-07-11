@@ -320,6 +320,15 @@ router.post("/payments/callback", async (req, res) => {
     newStatus = "refunded";
   }
 
+  if (newStatus === "success" && payment.status === "refunded") {
+    req.log.warn(
+      { orderId: data.OrderId, existingStatus: payment.status },
+      "CONFIRMED/AUTHORIZED callback ignored — payment already refunded",
+    );
+    res.json({ ok: true });
+    return;
+  }
+
   await db
     .update(paymentsTable)
     .set({

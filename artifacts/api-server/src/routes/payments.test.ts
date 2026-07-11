@@ -789,6 +789,60 @@ describe("POST /api/payments/callback — signature verification", () => {
     expect(user.subscriptionExpiresAt).toBeNull();
   });
 
+  it("out-of-order callbacks: REFUNDED arrives first then CONFIRMED → subscription stays free", async () => {
+    const orderId = `order_out_of_order_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+    });
+
+    const refundBody = makeCallbackBody(orderId, "REFUNDED", true, SECRET_KEY, TERMINAL_KEY);
+    const refundRes = await request(app)
+      .post("/api/payments/callback")
+      .send(refundBody);
+
+    expect(refundRes.status).toBe(200);
+    expect(refundRes.body.ok).toBe(true);
+
+    const [afterRefund] = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.orderId, orderId));
+
+    expect(afterRefund.status).toBe("refunded");
+
+    await new Promise((r) => setTimeout(r, 300));
+
+    const confirmedBody = makeCallbackBody(orderId, "CONFIRMED", true, SECRET_KEY, TERMINAL_KEY);
+    const confirmedRes = await request(app)
+      .post("/api/payments/callback")
+      .send(confirmedBody);
+
+    expect(confirmedRes.status).toBe(200);
+    expect(confirmedRes.body.ok).toBe(true);
+
+    const [afterConfirmed] = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.orderId, orderId));
+
+    expect(afterConfirmed.status).toBe("refunded");
+
+    const [user] = await db
+      .select({
+        subscriptionStatus: usersTable.subscriptionStatus,
+        subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(user.subscriptionStatus).toBe("free");
+    expect(user.subscriptionExpiresAt).toBeNull();
+  });
+
   it.each([
     { tbankStatus: "REFUNDED",         expectedSubscription: "free",   expectExpiresNull: true  },
     { tbankStatus: "REVERSED",         expectedSubscription: "free",   expectExpiresNull: true  },
