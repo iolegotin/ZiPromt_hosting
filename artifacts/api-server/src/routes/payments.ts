@@ -91,7 +91,6 @@ router.post("/payments/init", requireAuth, async (req, res) => {
   const inFlightCutoff = new Date(now - IN_FLIGHT_TIMEOUT_MS);
 
   type TxResult =
-    | { kind: "existing_url"; paymentUrl: string; orderId: string }
     | { kind: "in_flight" }
     | { kind: "new"; paymentId: string; orderId: string };
 
@@ -110,9 +109,14 @@ router.post("/payments/init", requireAuth, async (req, res) => {
       )
       .orderBy(desc(paymentsTable.createdAt));
 
-    const withUrl = pendingRows.find(r => r.paymentUrl != null);
-    if (withUrl) {
-      return { kind: "existing_url", paymentUrl: withUrl.paymentUrl!, orderId: withUrl.orderId };
+    // Always invalidate previously stored payment URLs: they may have been created without
+    // SuccessURL/FailURL, so reusing them would break the post-payment redirect. Mark all
+    // existing pending rows with a URL as failed and create a fresh T-Bank Init call.
+    const withUrl = pendingRows.filter(r => r.paymentUrl != null);
+    if (withUrl.length > 0) {
+      await tx.execute(
+        sql`UPDATE ${paymentsTable} SET status = 'fail' WHERE id = ANY(${withUrl.map(r => r.id)})`,
+      );
     }
 
     const freshInFlight = pendingRows.find(r => r.paymentUrl == null && r.createdAt >= inFlightCutoff);
@@ -135,11 +139,6 @@ router.post("/payments/init", requireAuth, async (req, res) => {
 
     return { kind: "new", paymentId: newPayment.id, orderId: newPayment.orderId };
   });
-
-  if (txResult.kind === "existing_url") {
-    res.json({ paymentUrl: txResult.paymentUrl, orderId: txResult.orderId });
-    return;
-  }
 
   if (txResult.kind === "in_flight") {
     res.status(409).json({ error: "Платёж уже создаётся. Попробуйте через несколько секунд." });
