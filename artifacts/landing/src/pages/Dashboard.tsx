@@ -25,7 +25,14 @@ export default function Dashboard() {
     setPayStatus("loading");
     setPayError("");
     try {
-      const res = await apiFetch("/payments/init", { method: "POST" });
+      const base = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
+      const res = await apiFetch("/payments/init", {
+        method: "POST",
+        body: JSON.stringify({
+          successUrl: `${base}/payment/success`,
+          failUrl: `${base}/payment/fail`,
+        }),
+      });
       if (res.status === 503) {
         setPayStatus("unavailable");
         return;

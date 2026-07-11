@@ -67,5 +67,5 @@ export function useAuth() {
     setUser(null);
   }, []);
 
-  return { user, isLoading, isAuthenticated: !!user, login, register, logout };
+  return { user, isLoading, isAuthenticated: !!user, login, register, logout, refetch: fetchMe };
 }

@@ -10,6 +10,8 @@ import Register from "@/pages/Register";
 import Dashboard from "@/pages/Dashboard";
 import Admin from "@/pages/Admin";
 import VerifyEmail from "@/pages/VerifyEmail";
+import PaymentSuccess from "@/pages/PaymentSuccess";
+import PaymentFail from "@/pages/PaymentFail";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient();
@@ -25,6 +27,8 @@ function Router() {
       <Route path="/verify-email" component={VerifyEmail} />
       <Route path="/requisites" component={Requisites} />
       <Route path="/privacy" component={PrivacyPolicy} />
+      <Route path="/payment/success" component={PaymentSuccess} />
+      <Route path="/payment/fail" component={PaymentFail} />
       <Route component={NotFound} />
     </Switch>
   );

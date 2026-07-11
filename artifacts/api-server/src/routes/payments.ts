@@ -48,11 +48,20 @@ function verifyTBankSignature(body: Record<string, unknown>, secretKey: string):
   return expected === receivedToken;
 }
 
+const initBodySchema = z.object({
+  successUrl: z.string().url().optional(),
+  failUrl: z.string().url().optional(),
+});
+
 router.post("/payments/init", requireAuth, async (req, res) => {
   if (!tbankConfigured()) {
     res.status(503).json({ error: "Эквайринг не настроен. Пожалуйста, добавьте TBANK_TERMINAL_KEY, TBANK_SECRET_KEY и TBANK_API_URL." });
     return;
   }
+
+  const parsedBody = initBodySchema.safeParse(req.body);
+  const successUrl = parsedBody.success ? parsedBody.data.successUrl : undefined;
+  const failUrl = parsedBody.success ? parsedBody.data.failUrl : undefined;
 
   const userId = req.jwtUser!.userId;
   const [user] = await db
@@ -147,6 +156,8 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     Amount: amountKopecks,
     OrderId: orderId,
     Description: `Подписка ${shopName}`,
+    ...(successUrl ? { SuccessURL: successUrl } : {}),
+    ...(failUrl ? { FailURL: failUrl } : {}),
   };
 
   const token = tbankToken(signable, secretKey);
