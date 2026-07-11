@@ -345,6 +345,57 @@ describe("POST /api/payments/init — pending with stored URL (dedup invalidatio
     await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId));
   });
 
+  it("cancelTBankPayment is called with the stale row's tBankPaymentId before the new Init call", async () => {
+    const stalePaymentId = "pay-stale-tbank-36abc";
+    const oldOrderId = `order_stale_cancel_${Date.now()}`;
+
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: oldOrderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+      paymentUrl: "https://securepay.tinkoff.ru/pay/stale-url-with-id",
+      tBankPaymentId: stalePaymentId,
+    });
+
+    const callLog: { url: string; body: Record<string, unknown> }[] = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, opts?: RequestInit) => {
+        const body = JSON.parse((opts?.body as string) ?? "{}") as Record<string, unknown>;
+        callLog.push({ url, body });
+        return {
+          json: async () => ({
+            Success: true,
+            PaymentURL: "https://securepay.tinkoff.ru/pay/new-after-cancel",
+            PaymentId: "pay-new-after-cancel",
+          }),
+        };
+      }),
+    );
+
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    vi.unstubAllGlobals();
+
+    expect(res.status).toBe(200);
+
+    // Two fetch calls must have been made: Cancel (for the stale row) then Init (for the new row).
+    expect(callLog).toHaveLength(2);
+
+    // First call is the fire-and-forget Cancel — it must carry the stale row's PaymentId.
+    expect(callLog[0].url).toContain("/Cancel");
+    expect(callLog[0].body.PaymentId).toBe(stalePaymentId);
+
+    // Second call is the Init for the fresh payment.
+    expect(callLog[1].url).toContain("/Init");
+  });
+
   it("existing pending row with stored URL is marked fail and a fresh Init is issued", async () => {
     const oldOrderId = `order_old_${Date.now()}_aabb`;
 
