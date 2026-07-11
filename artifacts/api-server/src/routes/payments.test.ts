@@ -1284,6 +1284,111 @@ describe("POST /api/payments/callback — signature verification", () => {
     }
   });
 
+  it("cross-user isolation: user2's newer success payment does not suppress the newerSuccessAfterRefund guard for user1", async () => {
+    // Scenario:
+    //   P  — user1, pending  (oldest)
+    //   A  — user1, refunded (newer than P)
+    //   B  — user2, success  (newer than A)
+    //
+    // CONFIRMED arrives for P. The second guard (newerSuccessAfterRefund query) must be
+    // scoped to user1: it should find A as the newerRefund, then NOT find B as a
+    // newerSuccessAfterRefund because B belongs to user2 — and therefore block activation.
+    // A bug here (missing userId filter) would let B suppress the guard, wrongly activating user1.
+
+    const orderIdP = `order_cu2_p_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: orderIdP,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+    });
+
+    // Small delay so A's createdAt is strictly after P's.
+    await new Promise((r) => setTimeout(r, 10));
+
+    const orderIdA = `order_cu2_a_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: orderIdA,
+      amount: 29900,
+      currency: "RUB",
+      status: "refunded",
+    });
+
+    const user2Email = `cross-user2-guard2-${Date.now()}@example.com`;
+    const [user2Row] = await db
+      .insert(usersTable)
+      .values({ email: user2Email, passwordHash: "irrelevant" })
+      .returning({ id: usersTable.id });
+    const userId2 = user2Row.id;
+
+    try {
+      // Small delay so B's createdAt is strictly after A's.
+      await new Promise((r) => setTimeout(r, 10));
+
+      const orderIdB = `order_cu2_b_${Date.now()}`;
+      await db.insert(paymentsTable).values({
+        userId: userId2,
+        orderId: orderIdB,
+        amount: 29900,
+        currency: "RUB",
+        status: "success",
+      });
+
+      await db
+        .update(usersTable)
+        .set({
+          subscriptionStatus: "active",
+          subscriptionExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        })
+        .where(eq(usersTable.id, userId2));
+
+      // Send CONFIRMED for P. The second guard must use only user1-scoped queries,
+      // so B (user2's success) must not be found as newerSuccessAfterRefund.
+      const confirmedBody = makeCallbackBody(
+        orderIdP,
+        "CONFIRMED",
+        true,
+        SECRET_KEY,
+        TERMINAL_KEY,
+        "pay-cu2-guard2-confirm",
+      );
+      const res = await request(app).post("/api/payments/callback").send(confirmedBody);
+
+      expect(res.status).toBe(200);
+      expect(res.body.ok).toBe(true);
+
+      // P is updated to "success" before the guard fires (the DB write happens first),
+      // but the subscription activation is skipped by the early return.
+      const [paymentP] = await db
+        .select({ status: paymentsTable.status })
+        .from(paymentsTable)
+        .where(eq(paymentsTable.orderId, orderIdP));
+
+      expect(paymentP.status).toBe("success");
+
+      // User1's subscription must remain "free" — the second guard blocked activation.
+      const [user1] = await db
+        .select({ subscriptionStatus: usersTable.subscriptionStatus })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId));
+
+      expect(user1.subscriptionStatus).toBe("free");
+
+      // User2 must be entirely unaffected.
+      const [user2] = await db
+        .select({ subscriptionStatus: usersTable.subscriptionStatus })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId2));
+
+      expect(user2.subscriptionStatus).toBe("active");
+    } finally {
+      await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId2));
+      await db.delete(usersTable).where(eq(usersTable.id, userId2));
+    }
+  });
+
   it.each([
     { tbankStatus: "REFUNDED",         expectedSubscription: "free",   expectExpiresNull: true  },
     { tbankStatus: "REVERSED",         expectedSubscription: "free",   expectExpiresNull: true  },
