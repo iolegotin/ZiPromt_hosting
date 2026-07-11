@@ -328,6 +328,62 @@ describe("POST /api/payments/init — T-Bank Init returns Success=false", () => 
     expect(payments).toHaveLength(1);
     expect(payments[0].status).toBe("fail");
   });
+
+  it("after Success=false the unique in-flight index allows an immediate retry", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({ Success: false, ErrorCode: "9999", Message: "Отказ" }),
+      })),
+    );
+
+    const firstRes = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    vi.unstubAllGlobals();
+
+    expect(firstRes.status).toBe(502);
+
+    const afterFirst = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.userId, userId));
+
+    expect(afterFirst).toHaveLength(1);
+    expect(afterFirst[0].status).toBe("fail");
+
+    const newUrl = "https://securepay.tinkoff.ru/pay/retry-after-fail";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({
+          Success: true,
+          PaymentURL: newUrl,
+          PaymentId: "pay-retry-1",
+        }),
+      })),
+    );
+
+    const secondRes = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    vi.unstubAllGlobals();
+
+    expect(secondRes.status).toBe(200);
+    expect(secondRes.body.paymentUrl).toBe(newUrl);
+
+    const afterSecond = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.userId, userId));
+
+    const pendingRows = afterSecond.filter(r => r.status === "pending");
+    expect(pendingRows).toHaveLength(1);
+  });
 });
 
 describe("POST /api/payments/init — in-flight guard", () => {
