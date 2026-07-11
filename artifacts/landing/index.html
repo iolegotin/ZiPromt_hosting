@@ -1,21 +1,146 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
-    <title>OneClickGPT — Переводчик промптов</title>
-    <meta name="description" content="OneClickGPT — переводите русские промпты в английские прямо в ChatGPT, Claude, Gemini и других AI-сервисах одним нажатием." />
+
+    <title>OneClickGPT — Перевод промптов с русского на английский для ChatGPT, Claude, Gemini</title>
+    <meta name="description" content="Браузерное расширение для мгновенного перевода промптов с русского на английский прямо в ChatGPT, Claude, Gemini и Perplexity. Экономия токенов до 70%. 150 переводов бесплатно." />
+    <meta name="keywords" content="переводчик промптов, перевод промтов, ChatGPT на русском, расширение ChatGPT, промпт на английском, AI переводчик, перевод для Claude, Gemini расширение, экономия токенов" />
+    <meta name="author" content="OneClickGPT" />
     <meta name="robots" content="index, follow" />
-    <meta property="og:title" content="OneClickGPT — Переводчик промптов" />
-    <meta property="og:description" content="OneClickGPT — переводите русские промпты в английские прямо в ChatGPT, Claude, Gemini и других AI-сервисах одним нажатием." />
+    <link rel="canonical" href="https://oneclickgpt.ru/" />
+    <link rel="alternate" hreflang="ru" href="https://oneclickgpt.ru/" />
+
+    <!-- Open Graph -->
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://oneclickgpt.ru/" />
+    <meta property="og:site_name" content="OneClickGPT" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:title" content="OneClickGPT — Перевод промптов с русского на английский для AI" />
+    <meta property="og:description" content="Браузерное расширение для мгновенного перевода промптов в ChatGPT, Claude, Gemini и Perplexity. Экономия токенов до 70%. 150 переводов бесплатно." />
+    <meta property="og:image" content="https://oneclickgpt.ru/opengraph.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="OneClickGPT — переводчик промптов для AI-сервисов" />
+
+    <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="OneClickGPT — Переводчик промптов" />
-    <meta name="twitter:description" content="OneClickGPT — переводите русские промпты в английские прямо в ChatGPT, Claude, Gemini и других AI-сервисах одним нажатием." />
+    <meta name="twitter:title" content="OneClickGPT — Перевод промптов с русского на английский для AI" />
+    <meta name="twitter:description" content="Браузерное расширение для мгновенного перевода промптов в ChatGPT, Claude, Gemini. Экономия токенов до 70%." />
+    <meta name="twitter:image" content="https://oneclickgpt.ru/opengraph.jpg" />
+
+    <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- JSON-LD Structured Data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://oneclickgpt.ru/#website",
+          "url": "https://oneclickgpt.ru/",
+          "name": "OneClickGPT",
+          "description": "Переводчик промптов с русского на английский для AI-сервисов",
+          "inLanguage": "ru-RU",
+          "potentialAction": {
+            "@type": "RegisterAction",
+            "target": "https://oneclickgpt.ru/register",
+            "name": "Попробовать бесплатно"
+          }
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://oneclickgpt.ru/#app",
+          "name": "OneClickGPT",
+          "applicationCategory": "BrowserApplication",
+          "applicationSubCategory": "Productivity",
+          "operatingSystem": "Chrome, Chromium, Edge",
+          "description": "Расширение Chrome для мгновенного перевода промптов с русского на английский прямо в интерфейсе ChatGPT, Claude, Gemini, Perplexity и других AI-сервисов. Экономия токенов до 70%.",
+          "inLanguage": "ru-RU",
+          "url": "https://oneclickgpt.ru/",
+          "publisher": {
+            "@id": "https://oneclickgpt.ru/#organization"
+          },
+          "offers": {
+            "@type": "Offer",
+            "price": "299",
+            "priceCurrency": "RUB",
+            "description": "150 переводов бесплатно, затем 299 ₽/месяц",
+            "availability": "https://schema.org/InStock"
+          },
+          "aggregateRating": {
+            "@type": "AggregateRating",
+            "ratingValue": "5",
+            "ratingCount": "3",
+            "bestRating": "5",
+            "worstRating": "1"
+          }
+        },
+        {
+          "@type": "Organization",
+          "@id": "https://oneclickgpt.ru/#organization",
+          "name": "OneClickGPT",
+          "url": "https://oneclickgpt.ru/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://oneclickgpt.ru/logo-email.png"
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://t.me/promttranslate",
+            "availableLanguage": "Russian"
+          }
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://oneclickgpt.ru/#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Как работает OneClickGPT?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Вы пишете промт на русском языке прямо в интерфейсе ChatGPT, Claude или Gemini, нажимаете Ctrl+Enter — расширение мгновенно переводит текст на английский и вставляет его обратно."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Сколько стоит OneClickGPT?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Первые 150 переводов — полностью бесплатно, карта не требуется. После исчерпания бесплатного лимита подписка стоит 299 ₽/месяц."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "В каких сервисах работает расширение?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "ChatGPT, Claude, Gemini, Perplexity, Mistral, Grok, DeepSeek, Microsoft Copilot, Poe, You.com, Replit AI и других сервисах на базе браузера Chrome или Chromium."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Зачем переводить промты на английский?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "AI-модели обучены преимущественно на английских данных, поэтому английские промты дают более точные и структурированные ответы. Кроме того, английский текст короче русского, что экономит токены до 70%."
+              }
+            }
+          ]
+        }
+      ]
+    }
+    </script>
   </head>
   <body>
     <div id="root"></div>
