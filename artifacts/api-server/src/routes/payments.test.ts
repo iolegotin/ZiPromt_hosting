@@ -911,6 +911,70 @@ describe("POST /api/payments/callback — signature verification", () => {
     expect(user.subscriptionExpiresAt).toBeNull();
   });
 
+  it("mid-refund race: CONFIRMED arrives after REFUNDED updates DB but before deferred downgrade fires → subscription stays free", async () => {
+    const orderId = `order_mid_refund_race_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "success",
+    });
+
+    await db
+      .update(usersTable)
+      .set({
+        subscriptionStatus: "active",
+        subscriptionExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      })
+      .where(eq(usersTable.id, userId));
+
+    // Step 1: Send REFUNDED — the handler updates payment row to "refunded" and schedules the
+    // deferred downgrade via setTimeout. We do NOT await the downgrade here.
+    const refundBody = makeCallbackBody(orderId, "REFUNDED", true, SECRET_KEY, TERMINAL_KEY, "pay-race-refund");
+    const refundRes = await request(app).post("/api/payments/callback").send(refundBody);
+    expect(refundRes.status).toBe(200);
+    expect(refundRes.body.ok).toBe(true);
+
+    // Verify the payment row is already "refunded" in the DB — the guard can now fire.
+    const [afterRefund] = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.orderId, orderId));
+    expect(afterRefund.status).toBe("refunded");
+
+    // Step 2: Immediately (without waiting for the deferred downgrade to fire) send CONFIRMED
+    // for the same order. This is the race window: the payment row is "refunded" but
+    // subscriptionStatus may not yet be downgraded.
+    const confirmedBody = makeCallbackBody(orderId, "CONFIRMED", true, SECRET_KEY, TERMINAL_KEY, "pay-race-confirm");
+    const confirmedRes = await request(app).post("/api/payments/callback").send(confirmedBody);
+    expect(confirmedRes.status).toBe(200);
+    expect(confirmedRes.body.ok).toBe(true);
+
+    // The guard (payment.status === "refunded") must have blocked the CONFIRMED path —
+    // payment row must remain "refunded", not flipped back to "success".
+    const [afterConfirmed] = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.orderId, orderId));
+    expect(afterConfirmed.status).toBe("refunded");
+
+    // Step 3: Let the deferred downgrade complete (REFUND_DOWNGRADE_DELAY_MS=0 in this suite).
+    await new Promise((r) => setTimeout(r, 300));
+
+    // Step 4: Subscription must be "free" — the CONFIRMED callback must not have re-activated it.
+    const [user] = await db
+      .select({
+        subscriptionStatus: usersTable.subscriptionStatus,
+        subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(user.subscriptionStatus).toBe("free");
+    expect(user.subscriptionExpiresAt).toBeNull();
+  });
+
   it("renew after refund: subscriptionExpiresAt is ~30 days from now, not from old expiry", async () => {
     const orderIdA = `order_renew_after_refund_a_${Date.now()}`;
     const orderIdB = `order_renew_after_refund_b_${Date.now()}`;
