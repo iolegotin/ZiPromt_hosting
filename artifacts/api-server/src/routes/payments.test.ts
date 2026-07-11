@@ -1051,6 +1051,93 @@ describe("POST /api/payments/callback — signature verification", () => {
     expect(expiresMs).toBeGreaterThan(fifteenDaysFromNow);
   });
 
+  it("re-subscription after refund: CONFIRMED for old pending payment is allowed (and activates user) when a newer success exists after the refund", async () => {
+    // Three-payment sequence that exercises BOTH guard queries:
+    //
+    //  P (pending, oldest, t=-15d)  ← the CONFIRMED callback targets this payment
+    //  R (refunded,        t=-10d)  ← guard's first query finds this (newer than P)
+    //  S (success,         t=-5d)   ← guard's second query finds this (newer than R)
+    //
+    // User starts "free" so the only way they end up "active" is if the guard allows
+    // the subscription update to run. If the guard incorrectly blocked, user stays "free".
+    // This makes the assertion discriminating: it will fail if the second-query branch breaks.
+
+    const orderIdP = `order_resub_guard_p_${Date.now()}`;
+    const orderIdR = `order_resub_guard_r_${Date.now()}`;
+    const orderIdS = `order_resub_guard_s_${Date.now()}`;
+
+    const fifteenDaysAgo = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000);
+    const tenDaysAgo     = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+    const fiveDaysAgo    = new Date(Date.now() -  5 * 24 * 60 * 60 * 1000);
+
+    // Payment P: old pending payment — guard will look for refunds NEWER than this
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: orderIdP,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+      createdAt: fifteenDaysAgo,
+    });
+
+    // Payment R: refunded, newer than P → guard's first query finds this (newerRefund = R)
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: orderIdR,
+      amount: 29900,
+      currency: "RUB",
+      status: "refunded",
+      createdAt: tenDaysAgo,
+    });
+
+    // Payment S: success, newer than R → guard's second query finds this (newerSuccessAfterRefund = S)
+    // This is the re-subscription payment that happened after the refund.
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: orderIdS,
+      amount: 29900,
+      currency: "RUB",
+      status: "success",
+      createdAt: fiveDaysAgo,
+    });
+
+    // User is "free" — downgrade applied after the refund R.
+    // IMPORTANT: user starts free so we can assert the guard ALLOWS the subscription update.
+    // If the guard incorrectly blocked (returned early), user would remain "free".
+    await db
+      .update(usersTable)
+      .set({ subscriptionStatus: "free", subscriptionExpiresAt: null })
+      .where(eq(usersTable.id, userId));
+
+    const beforeCallback = Date.now();
+
+    // CONFIRMED callback arrives for old payment P
+    const confirmBody = makeCallbackBody(orderIdP, "CONFIRMED", true, SECRET_KEY, TERMINAL_KEY, "pay-resub-guard-p");
+    const confirmRes = await request(app).post("/api/payments/callback").send(confirmBody);
+
+    expect(confirmRes.status).toBe(200);
+    expect(confirmRes.body.ok).toBe(true);
+
+    // Guard ran both queries: found R as newerRefund, found S as newerSuccessAfterRefund → ALLOWED.
+    // The subscription update must have executed, so user is now "active".
+    // If guard had incorrectly blocked (second query missing/broken), user would still be "free".
+    const [user] = await db
+      .select({
+        subscriptionStatus: usersTable.subscriptionStatus,
+        subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(user.subscriptionStatus).toBe("active");
+    expect(user.subscriptionExpiresAt).not.toBeNull();
+
+    // subscriptionExpiresAt must be ~30 days from the callback, not null or stale
+    const expiresMs = user.subscriptionExpiresAt!.getTime();
+    expect(expiresMs).toBeGreaterThanOrEqual(beforeCallback + 29 * 24 * 60 * 60 * 1000);
+    expect(expiresMs).toBeLessThanOrEqual(Date.now()       + 31 * 24 * 60 * 60 * 1000);
+  });
+
   it.each([
     { tbankStatus: "REFUNDED",         expectedSubscription: "free",   expectExpiresNull: true  },
     { tbankStatus: "REVERSED",         expectedSubscription: "free",   expectExpiresNull: true  },
