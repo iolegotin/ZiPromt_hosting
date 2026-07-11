@@ -48,6 +48,34 @@ function verifyTBankSignature(body: Record<string, unknown>, secretKey: string):
   return expected === receivedToken;
 }
 
+/**
+ * Fire-and-forget call to T-Bank Cancel API for a given PaymentId.
+ * Errors are logged but never propagate to the caller.
+ */
+async function cancelTBankPayment(tBankPaymentId: string, logger: { error: (obj: unknown, msg: string) => void }): Promise<void> {
+  try {
+    const terminalKey = process.env.TBANK_TERMINAL_KEY!;
+    const secretKey = process.env.TBANK_SECRET_KEY!;
+    const apiUrl = process.env.TBANK_API_URL!;
+    const params: Record<string, unknown> = {
+      TerminalKey: terminalKey,
+      PaymentId: tBankPaymentId,
+    };
+    const token = tbankToken(params, secretKey);
+    const res = await fetch(`${apiUrl}/Cancel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...params, Token: token }),
+    });
+    const data = await res.json() as Record<string, unknown>;
+    if (!data.Success) {
+      logger.error({ tBankPaymentId, data }, "TBank Cancel returned failure");
+    }
+  } catch (err) {
+    logger.error({ tBankPaymentId, err }, "TBank Cancel request failed");
+  }
+}
+
 const initBodySchema = z.object({
   successUrl: z.string().url().optional(),
   failUrl: z.string().url().optional(),
@@ -92,13 +120,13 @@ router.post("/payments/init", requireAuth, async (req, res) => {
 
   type TxResult =
     | { kind: "in_flight" }
-    | { kind: "new"; paymentId: string; orderId: string };
+    | { kind: "new"; paymentId: string; orderId: string; tBankIdsToCancel: string[] };
 
   const txResult = await db.transaction(async (tx): Promise<TxResult> => {
     await tx.execute(sql`SELECT id FROM ${usersTable} WHERE id = ${userId} FOR UPDATE`);
 
     const pendingRows = await tx
-      .select({ id: paymentsTable.id, orderId: paymentsTable.orderId, paymentUrl: paymentsTable.paymentUrl, createdAt: paymentsTable.createdAt })
+      .select({ id: paymentsTable.id, orderId: paymentsTable.orderId, paymentUrl: paymentsTable.paymentUrl, tBankPaymentId: paymentsTable.tBankPaymentId, createdAt: paymentsTable.createdAt })
       .from(paymentsTable)
       .where(
         and(
@@ -113,10 +141,15 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     // SuccessURL/FailURL, so reusing them would break the post-payment redirect. Mark all
     // existing pending rows with a URL as failed and create a fresh T-Bank Init call.
     const withUrl = pendingRows.filter(r => r.paymentUrl != null);
+    const tBankIdsToCancel: string[] = [];
     if (withUrl.length > 0) {
       await tx.execute(
         sql`UPDATE ${paymentsTable} SET status = 'fail' WHERE id = ANY(${withUrl.map(r => r.id)})`,
       );
+      // Collect T-Bank payment IDs so we can cancel them after the transaction commits
+      for (const r of withUrl) {
+        if (r.tBankPaymentId) tBankIdsToCancel.push(r.tBankPaymentId);
+      }
     }
 
     const freshInFlight = pendingRows.find(r => r.paymentUrl == null && r.createdAt >= inFlightCutoff);
@@ -137,12 +170,18 @@ router.post("/payments/init", requireAuth, async (req, res) => {
       .values({ userId, orderId, amount: amountKopecks, currency: "RUB", status: "pending" })
       .returning({ id: paymentsTable.id, orderId: paymentsTable.orderId });
 
-    return { kind: "new", paymentId: newPayment.id, orderId: newPayment.orderId };
+    return { kind: "new", paymentId: newPayment.id, orderId: newPayment.orderId, tBankIdsToCancel };
   });
 
   if (txResult.kind === "in_flight") {
     res.status(409).json({ error: "Платёж уже создаётся. Попробуйте через несколько секунд." });
     return;
+  }
+
+  // Cancel invalidated T-Bank sessions after the transaction commits.
+  // Fire-and-forget: errors are logged but do not block the new payment.
+  for (const tBankPaymentId of txResult.tBankIdsToCancel) {
+    cancelTBankPayment(tBankPaymentId, req.log).catch(() => {});
   }
 
   const { paymentId, orderId } = txResult;
