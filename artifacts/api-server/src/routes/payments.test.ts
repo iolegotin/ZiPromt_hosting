@@ -1,12 +1,41 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import jwt from "jsonwebtoken";
+import crypto from "crypto";
 import { db } from "@workspace/db";
 import { paymentsTable, usersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import app from "../app.js";
 
 const TEST_SECRET = "test-secret-payments-dedup";
+
+function tbankToken(params: Record<string, unknown>, secretKey: string): string {
+  const signable: Record<string, unknown> = { ...params, Password: secretKey };
+  const sorted = Object.entries(signable)
+    .filter(([, v]) => typeof v === "string" || typeof v === "number" || typeof v === "boolean")
+    .sort(([a], [b]) => a.localeCompare(b));
+  const concatenated = sorted.map(([, v]) => String(v)).join("");
+  return crypto.createHash("sha256").update(concatenated).digest("hex");
+}
+
+function makeCallbackBody(
+  orderId: string,
+  status: string,
+  success: boolean,
+  secretKey: string,
+  terminalKey = "test-terminal-key",
+  paymentId: string | number = "pay-tbank-cb-1",
+): Record<string, unknown> {
+  const base: Record<string, unknown> = {
+    TerminalKey: terminalKey,
+    OrderId: orderId,
+    Success: success,
+    Status: status,
+    PaymentId: paymentId,
+  };
+  const token = tbankToken(base, secretKey);
+  return { ...base, Token: token };
+}
 
 function makeAuthToken(userId: string, email: string): string {
   return jwt.sign({ userId, email }, TEST_SECRET);
@@ -401,5 +430,168 @@ describe("POST /api/payments/init — in-flight guard", () => {
       .where(eq(paymentsTable.orderId, staleOrderId));
 
     expect(staleRow.status).toBe("fail");
+  });
+});
+
+describe("POST /api/payments/callback — signature verification", () => {
+  const SECRET_KEY = "test-secret-key";
+  const TERMINAL_KEY = "test-terminal-key";
+
+  let userId: string;
+
+  beforeAll(async () => {
+    process.env.SESSION_SECRET = TEST_SECRET;
+    process.env.TBANK_TERMINAL_KEY = TERMINAL_KEY;
+    process.env.TBANK_SECRET_KEY = SECRET_KEY;
+    process.env.TBANK_API_URL = "https://test-tbank.invalid";
+
+    const email = `cb-sig-${Date.now()}@example.com`;
+    const [user] = await db
+      .insert(usersTable)
+      .values({ email, passwordHash: "irrelevant" })
+      .returning({ id: usersTable.id });
+    userId = user.id;
+  });
+
+  afterAll(async () => {
+    await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId));
+    await db.delete(usersTable).where(eq(usersTable.id, userId));
+  });
+
+  afterEach(async () => {
+    await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId));
+    await db
+      .update(usersTable)
+      .set({ subscriptionStatus: "free", subscriptionExpiresAt: null })
+      .where(eq(usersTable.id, userId));
+  });
+
+  it("valid CONFIRMED callback → payment set to success, user subscriptionStatus set to active", async () => {
+    const orderId = `order_cb_confirmed_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+    });
+
+    const body = makeCallbackBody(orderId, "CONFIRMED", true, SECRET_KEY, TERMINAL_KEY);
+
+    const res = await request(app)
+      .post("/api/payments/callback")
+      .send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+
+    const [payment] = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.orderId, orderId));
+
+    expect(payment.status).toBe("success");
+
+    const [user] = await db
+      .select({ subscriptionStatus: usersTable.subscriptionStatus })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(user.subscriptionStatus).toBe("active");
+  });
+
+  it("callback with wrong Token → 400, no DB changes", async () => {
+    const orderId = `order_cb_badsig_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+    });
+
+    const body = makeCallbackBody(orderId, "CONFIRMED", true, SECRET_KEY, TERMINAL_KEY);
+    body.Token = "0000000000000000000000000000000000000000000000000000000000000000";
+
+    const res = await request(app)
+      .post("/api/payments/callback")
+      .send(body);
+
+    expect(res.status).toBe(400);
+
+    const [payment] = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.orderId, orderId));
+
+    expect(payment.status).toBe("pending");
+
+    const [user] = await db
+      .select({ subscriptionStatus: usersTable.subscriptionStatus })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(user.subscriptionStatus).toBe("free");
+  });
+
+  it("callback with missing Token → 400, no DB changes", async () => {
+    const orderId = `order_cb_notoken_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+    });
+
+    const body = makeCallbackBody(orderId, "CONFIRMED", true, SECRET_KEY, TERMINAL_KEY);
+    delete body.Token;
+
+    const res = await request(app)
+      .post("/api/payments/callback")
+      .send(body);
+
+    expect(res.status).toBe(400);
+
+    const [payment] = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.orderId, orderId));
+
+    expect(payment.status).toBe("pending");
+  });
+
+  it("valid REJECTED callback → payment set to fail, subscription unchanged", async () => {
+    const orderId = `order_cb_rejected_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+    });
+
+    const body = makeCallbackBody(orderId, "REJECTED", false, SECRET_KEY, TERMINAL_KEY);
+
+    const res = await request(app)
+      .post("/api/payments/callback")
+      .send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+
+    const [payment] = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.orderId, orderId));
+
+    expect(payment.status).toBe("fail");
+
+    const [user] = await db
+      .select({ subscriptionStatus: usersTable.subscriptionStatus })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(user.subscriptionStatus).toBe("free");
   });
 });
