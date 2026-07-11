@@ -15,6 +15,11 @@ function renderLoggedIn(user, quota) {
   document.getElementById('authLoggedOut').classList.add('hidden');
   document.getElementById('authLoggedIn').classList.remove('hidden');
 
+  // Show email and avatar
+  const email = user.email || '';
+  document.getElementById('userEmailDisplay').textContent = email;
+  document.getElementById('userAvatar').textContent = email ? email[0].toUpperCase() : '?';
+
   // Show email verification banner if needed
   const verifyBanner = document.getElementById('verifyBanner');
   const emailVerified = user.emailVerified !== false; // treat missing as verified
