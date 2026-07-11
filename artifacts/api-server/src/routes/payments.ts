@@ -307,12 +307,16 @@ router.post("/payments/callback", async (req, res) => {
 
   const tbankStatus = data.Status.toUpperCase();
   let newStatus: "pending" | "success" | "fail" | "refunded" = "pending";
+  let isFullRefund = false;
 
   if (tbankStatus === "CONFIRMED" || tbankStatus === "AUTHORIZED") {
     newStatus = "success";
   } else if (tbankStatus === "REJECTED" || tbankStatus === "CANCELED" || tbankStatus === "DEADLINE_EXPIRED") {
     newStatus = "fail";
-  } else if (tbankStatus === "REFUNDED" || tbankStatus === "PARTIAL_REFUNDED" || tbankStatus === "REVERSED") {
+  } else if (tbankStatus === "REFUNDED" || tbankStatus === "REVERSED") {
+    newStatus = "refunded";
+    isFullRefund = true;
+  } else if (tbankStatus === "PARTIAL_REFUNDED") {
     newStatus = "refunded";
   }
 
@@ -337,7 +341,7 @@ router.post("/payments/callback", async (req, res) => {
         subscriptionExpiresAt: expiresAt,
       })
       .where(eq(usersTable.id, payment.userId));
-  } else if (newStatus === "refunded") {
+  } else if (isFullRefund) {
     const [newerSuccess] = await db
       .select({ id: paymentsTable.id })
       .from(paymentsTable)
