@@ -594,4 +594,90 @@ describe("POST /api/payments/callback — signature verification", () => {
 
     expect(user.subscriptionStatus).toBe("free");
   });
+
+  it("valid REFUNDED callback → payment set to refunded, subscriptionStatus downgraded to free", async () => {
+    const orderId = `order_cb_refunded_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "success",
+    });
+
+    await db
+      .update(usersTable)
+      .set({
+        subscriptionStatus: "active",
+        subscriptionExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      })
+      .where(eq(usersTable.id, userId));
+
+    const body = makeCallbackBody(orderId, "REFUNDED", true, SECRET_KEY, TERMINAL_KEY);
+
+    const res = await request(app)
+      .post("/api/payments/callback")
+      .send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+
+    const [payment] = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.orderId, orderId));
+
+    expect(payment.status).toBe("refunded");
+
+    const [user] = await db
+      .select({ subscriptionStatus: usersTable.subscriptionStatus, subscriptionExpiresAt: usersTable.subscriptionExpiresAt })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(user.subscriptionStatus).toBe("free");
+    expect(user.subscriptionExpiresAt).toBeNull();
+  });
+
+  it("valid REVERSED callback → payment set to refunded, subscriptionStatus downgraded to free", async () => {
+    const orderId = `order_cb_reversed_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "success",
+    });
+
+    await db
+      .update(usersTable)
+      .set({
+        subscriptionStatus: "active",
+        subscriptionExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      })
+      .where(eq(usersTable.id, userId));
+
+    const body = makeCallbackBody(orderId, "REVERSED", true, SECRET_KEY, TERMINAL_KEY);
+
+    const res = await request(app)
+      .post("/api/payments/callback")
+      .send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+
+    const [payment] = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.orderId, orderId));
+
+    expect(payment.status).toBe("refunded");
+
+    const [user] = await db
+      .select({ subscriptionStatus: usersTable.subscriptionStatus, subscriptionExpiresAt: usersTable.subscriptionExpiresAt })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(user.subscriptionStatus).toBe("free");
+    expect(user.subscriptionExpiresAt).toBeNull();
+  });
 });

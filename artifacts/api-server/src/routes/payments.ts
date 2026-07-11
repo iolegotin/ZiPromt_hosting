@@ -337,6 +337,14 @@ router.post("/payments/callback", async (req, res) => {
         subscriptionExpiresAt: expiresAt,
       })
       .where(eq(usersTable.id, payment.userId));
+  } else if (newStatus === "refunded") {
+    await db
+      .update(usersTable)
+      .set({
+        subscriptionStatus: "free",
+        subscriptionExpiresAt: null,
+      })
+      .where(eq(usersTable.id, payment.userId));
   }
 
   res.json({ ok: true });
