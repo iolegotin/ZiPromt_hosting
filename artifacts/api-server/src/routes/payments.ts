@@ -9,6 +9,19 @@ import { z } from "zod/v4";
 
 const router = Router();
 
+/**
+ * Mutable container for test-only hooks injected by unit tests.
+ * All fields are null in production and must never be set in application code.
+ *
+ * preFetchHook – awaited inside /payments/init after the DB transaction commits
+ * but before the T-Bank fetch call is dispatched. Tests can use this to pause
+ * the winning request at the exact "committed, not yet fetched" state in order
+ * to observe DB state and fetchCallCount before any T-Bank network activity.
+ */
+export const _testHooks: { preFetchHook: (() => Promise<void>) | null } = {
+  preFetchHook: null,
+};
+
 function tbankConfigured(): boolean {
   return !!(
     process.env.TBANK_TERMINAL_KEY &&
@@ -199,6 +212,10 @@ router.post("/payments/init", requireAuth, async (req, res) => {
   for (const tBankPaymentId of txResult.tBankIdsToCancel) {
     cancelTBankPayment(tBankPaymentId, req.log).catch(() => {});
   }
+
+  // Test hook: pause here so tests can observe DB state after the transaction
+  // commits but before the T-Bank fetch is dispatched. Always a no-op in production.
+  if (_testHooks.preFetchHook) await _testHooks.preFetchHook();
 
   const { paymentId, orderId } = txResult;
   const terminalKey = process.env.TBANK_TERMINAL_KEY!;

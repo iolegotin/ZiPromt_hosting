@@ -6,6 +6,7 @@ import { db } from "@workspace/db";
 import { paymentsTable, usersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import app from "../app.js";
+import { _testHooks } from "../routes/payments.js";
 
 const TEST_SECRET = "test-secret-payments-dedup";
 
@@ -127,6 +128,152 @@ describe("POST /api/payments/init — deduplication", () => {
       .where(eq(paymentsTable.userId, userId));
 
     expect(payments.length).toBe(1);
+  });
+});
+
+describe("POST /api/payments/init — dedup guard holds when both transactions commit before either fetch starts", () => {
+  let userId: string;
+  let authToken: string;
+
+  beforeAll(async () => {
+    process.env.SESSION_SECRET = TEST_SECRET;
+    process.env.TBANK_TERMINAL_KEY = "test-terminal-key";
+    process.env.TBANK_SECRET_KEY = "test-secret-key";
+    process.env.TBANK_API_URL = "https://test-tbank.invalid";
+
+    const email = `dedup-barrier-${Date.now()}@example.com`;
+    userId = await createTestUser(email);
+    authToken = makeAuthToken(userId, email);
+  });
+
+  afterAll(async () => {
+    await deleteUserAndPayments(userId);
+  });
+
+  afterEach(async () => {
+    await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId));
+  });
+
+  it("dedup guard holds when both transactions commit before either T-Bank fetch is dispatched", async () => {
+    // Edge case from the task:
+    // If the event loop allowed both DB transactions to commit before either
+    // fetch() call executed, a duplicate pending row could slip through.
+    //
+    // Proof strategy — deterministic, no setTimeout:
+    //
+    // The route exposes _testHooks.preFetchHook, which is awaited AFTER the DB
+    // transaction commits but BEFORE the T-Bank fetch is dispatched.  We use
+    // this hook to park the winning request at the exact "committed, not yet
+    // fetched" state so we can observe it.
+    //
+    //   1. Both requests start.  The FOR UPDATE lock serializes their transactions:
+    //      - Winner (W): acquires lock, inserts pending row, commits.
+    //        After committing, W awaits preFetchHook (parks before fetch).
+    //      - Loser  (L): acquires lock only after W commits, finds W's in-flight
+    //        row, returns {kind:"in_flight"} → 409, never reaches the hook/fetch.
+    //
+    //   2. W is parked at preFetchHook, so W cannot respond.  Therefore the
+    //      first of [p1, p2] to settle MUST be L's 409.
+    //
+    //   3. When L's 409 settles we are in the "both commits done, zero fetches
+    //      dispatched" state:
+    //      a. W's transaction committed (FOR UPDATE guarantee).
+    //      b. L's transaction committed (returned 409 from inside the tx).
+    //      c. fetchCallCount === 0 — W is still at preFetchHook, not at fetch.
+    //      d. DB shows exactly one pending row with no URL.
+    //
+    //   4. Release preFetchHook → W calls fetch once → returns 200.
+
+    let fetchCallCount = 0;
+    let releasePreFetchHook!: () => void;
+    const preFetchGate = new Promise<void>(resolve => {
+      releasePreFetchHook = resolve;
+    });
+
+    // Set the production test hook: winner parks here before calling fetch.
+    // Reset in afterEach via _testHooks.preFetchHook = null (see cleanup).
+    _testHooks.preFetchHook = () => preFetchGate;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        fetchCallCount++;
+        const n = fetchCallCount;
+        return {
+          json: async () => ({
+            Success: true,
+            PaymentURL: `https://securepay.tinkoff.ru/pay/det-${n}`,
+            PaymentId: `pay-det-${n}`,
+          }),
+        };
+      }),
+    );
+
+    const p1 = request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+    const p2 = request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    // Wait for EXACTLY the first of [p1, p2] to settle.
+    // The winner cannot settle (parked at preFetchHook before fetch).
+    // Only the loser (409, never reaches the hook) can settle first.
+    const loserRes = await Promise.race([p1, p2]);
+
+    // ── "Both commits done, zero fetches dispatched" checkpoint ─────────────
+    // At this exact moment:
+    //   • W's transaction committed (FOR UPDATE guarantee: W ran before L)
+    //   • L's transaction committed (L returned 409 from inside the tx)
+    //   • W is parked at preFetchHook — fetch has NOT been dispatched yet
+    //   • L never reached the hook or the fetch call
+    // This is the "both DB commits before either T-Bank fetch" state.
+    // ─────────────────────────────────────────────────────────────────────────
+
+    // The first settler must be the loser's 409.
+    expect(loserRes.status).toBe(409);
+
+    // fetch has NOT been called yet — the winner is still parked before it.
+    expect(fetchCallCount).toBe(0);
+
+    // DB must contain exactly one pending row with no URL (W's committed row).
+    // A dedup failure would show two pending rows here.
+    const rowsMidFlight = await db
+      .select({
+        id: paymentsTable.id,
+        status: paymentsTable.status,
+        paymentUrl: paymentsTable.paymentUrl,
+      })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.userId, userId));
+
+    expect(rowsMidFlight.length).toBe(1);
+    expect(rowsMidFlight[0].status).toBe("pending");
+    expect(rowsMidFlight[0].paymentUrl).toBeNull();
+
+    // Release the hook: W proceeds to dispatch fetch → gets URL → returns 200.
+    releasePreFetchHook();
+    const [res1, res2] = await Promise.all([p1, p2]);
+
+    vi.unstubAllGlobals();
+    _testHooks.preFetchHook = null;
+
+    const statuses = [res1.status, res2.status].sort();
+    expect(statuses).toEqual([200, 409]);
+
+    // fetch called exactly once (by the winner only).
+    expect(fetchCallCount).toBe(1);
+
+    // Exactly one row in the final state — no ghost duplicates.
+    const finalRows = await db
+      .select({ id: paymentsTable.id, status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.userId, userId));
+
+    expect(finalRows.length).toBe(1);
+    expect(finalRows[0].status).toBe("pending");
   });
 });
 
