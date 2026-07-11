@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, pgEnum, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./auth";
@@ -31,6 +31,9 @@ export const paymentsTable = pgTable(
     index("IDX_payments_user_id").on(table.userId),
     index("IDX_payments_order_id").on(table.orderId),
     index("IDX_payments_status").on(table.status),
+    uniqueIndex("IDX_payments_user_inflight")
+      .on(table.userId)
+      .where(sql`status = 'pending' AND payment_url IS NULL`),
   ],
 );
 

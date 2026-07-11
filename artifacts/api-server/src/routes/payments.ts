@@ -76,6 +76,15 @@ async function cancelTBankPayment(tBankPaymentId: string, logger: { error: (obj:
   }
 }
 
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code: unknown }).code === "23505"
+  );
+}
+
 const initBodySchema = z.object({
   successUrl: z.string().url().optional(),
   failUrl: z.string().url().optional(),
@@ -173,6 +182,11 @@ router.post("/payments/init", requireAuth, async (req, res) => {
       .returning({ id: paymentsTable.id, orderId: paymentsTable.orderId });
 
     return { kind: "new", paymentId: newPayment.id, orderId: newPayment.orderId, tBankIdsToCancel };
+  }).catch((err: unknown) => {
+    if (isUniqueViolation(err)) {
+      return { kind: "in_flight" } as TxResult;
+    }
+    throw err;
   });
 
   if (txResult.kind === "in_flight") {
