@@ -35,10 +35,19 @@
   loadSettings();
   chrome.storage.onChanged.addListener(loadSettings);
 
-  function isEnglishOnly(text) {
-    // Consider text "English" if it has no characters outside basic ASCII printable range
-    // (no accented letters, no Cyrillic, no CJK, no Arabic, etc.)
-    return !/[^\x00-\x7F]/.test(text);
+  async function isEffectivelyEnglish(text) {
+    // Fast path: any non-ASCII character (Cyrillic, umlauts, CJK, Arabic, etc.)
+    // means the text is definitely not English — translate immediately.
+    if (/[^\x00-\x7F]/.test(text)) return false;
+    // For pure ASCII text we can't tell English from German/French/Spanish/etc.
+    // by characters alone, so we ask Google Translate's free detection endpoint.
+    try {
+      const lang = await detectSourceLanguage(text);
+      return lang === 'en';
+    } catch {
+      // If detection fails, assume non-English so we don't silently skip translation.
+      return false;
+    }
   }
 
   function getActiveInputElement() {
@@ -448,7 +457,7 @@
     const text = getTextFromElement(el).trim();
     if (!text) return;
 
-    if (isEnglishOnly(text)) return;
+    if (await isEffectivelyEnglish(text)) return;
 
     e.preventDefault();
     e.stopImmediatePropagation();
