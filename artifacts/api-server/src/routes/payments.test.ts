@@ -452,6 +452,81 @@ describe("POST /api/payments/init — pending with stored URL (dedup invalidatio
     expect(pendingRows).toHaveLength(1);
     expect(pendingRows[0].paymentUrl).toBe(newUrl);
   });
+
+  it("Cancel is fired for every stale row when two pending rows with URLs exist", async () => {
+    const staleId1 = "pay-stale-multi-1";
+    const staleId2 = "pay-stale-multi-2";
+
+    await db.insert(paymentsTable).values([
+      {
+        userId,
+        orderId: `order_stale_multi_1_${Date.now()}`,
+        amount: 29900,
+        currency: "RUB",
+        status: "pending",
+        paymentUrl: "https://securepay.tinkoff.ru/pay/stale-multi-1",
+        tBankPaymentId: staleId1,
+      },
+      {
+        userId,
+        orderId: `order_stale_multi_2_${Date.now()}`,
+        amount: 29900,
+        currency: "RUB",
+        status: "pending",
+        paymentUrl: "https://securepay.tinkoff.ru/pay/stale-multi-2",
+        tBankPaymentId: staleId2,
+      },
+    ]);
+
+    const callLog: { url: string; body: Record<string, unknown> }[] = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, opts?: RequestInit) => {
+        const body = JSON.parse((opts?.body as string) ?? "{}") as Record<string, unknown>;
+        callLog.push({ url, body });
+        return {
+          json: async () => ({
+            Success: true,
+            PaymentURL: "https://securepay.tinkoff.ru/pay/new-after-multi-cancel",
+            PaymentId: "pay-new-after-multi-cancel",
+          }),
+        };
+      }),
+    );
+
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    vi.unstubAllGlobals();
+
+    expect(res.status).toBe(200);
+
+    // Three fetch calls total: Cancel×2 (one per stale row) + Init×1.
+    expect(callLog).toHaveLength(3);
+
+    // The first two calls must be Cancels carrying the two stale PaymentIds (order may vary).
+    const cancelCalls = callLog.filter(c => c.url.includes("/Cancel"));
+    const initCalls = callLog.filter(c => c.url.includes("/Init"));
+
+    expect(cancelCalls).toHaveLength(2);
+    expect(initCalls).toHaveLength(1);
+
+    const cancelledIds = cancelCalls.map(c => c.body.PaymentId as string);
+    expect(cancelledIds).toContain(staleId1);
+    expect(cancelledIds).toContain(staleId2);
+
+    // Both Cancel calls must appear before the Init call in the log.
+    const initIndex = callLog.findIndex(c => c.url.includes("/Init"));
+    const cancelIndices = callLog
+      .map((c, i) => (c.url.includes("/Cancel") ? i : -1))
+      .filter(i => i !== -1);
+    for (const ci of cancelIndices) {
+      expect(ci).toBeLessThan(initIndex);
+    }
+  });
 });
 
 describe("POST /api/payments/init — T-Bank Init returns Success=false", () => {
