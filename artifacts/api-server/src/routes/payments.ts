@@ -11,15 +11,22 @@ const router = Router();
 
 /**
  * Mutable container for test-only hooks injected by unit tests.
- * All fields are null in production and must never be set in application code.
+ * All fields are null/empty in production and must never be set in application code.
  *
  * preFetchHook – awaited inside /payments/init after the DB transaction commits
  * but before the T-Bank fetch call is dispatched. Tests can use this to pause
  * the winning request at the exact "committed, not yet fetched" state in order
  * to observe DB state and fetchCallCount before any T-Bank network activity.
+ *
+ * lastCancelPromises – populated with the settled promises of every fire-and-forget
+ * cancelTBankPayment call so tests can await them before asserting logger calls.
  */
-export const _testHooks: { preFetchHook: (() => Promise<void>) | null } = {
+export const _testHooks: {
+  preFetchHook: (() => Promise<void>) | null;
+  lastCancelPromises: Promise<void>[];
+} = {
   preFetchHook: null,
+  lastCancelPromises: [],
 };
 
 function tbankConfigured(): boolean {
@@ -209,8 +216,10 @@ router.post("/payments/init", requireAuth, async (req, res) => {
 
   // Cancel invalidated T-Bank sessions after the transaction commits.
   // Fire-and-forget: errors are logged but do not block the new payment.
+  _testHooks.lastCancelPromises = [];
   for (const tBankPaymentId of txResult.tBankIdsToCancel) {
-    cancelTBankPayment(tBankPaymentId, req.log).catch(() => {});
+    const p = cancelTBankPayment(tBankPaymentId, req.log).catch(() => {});
+    _testHooks.lastCancelPromises.push(p);
   }
 
   // Test hook: pause here so tests can observe DB state after the transaction

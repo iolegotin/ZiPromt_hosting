@@ -7,6 +7,7 @@ import { paymentsTable, usersTable } from "@workspace/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
 import app from "../app.js";
 import { _testHooks } from "../routes/payments.js";
+import { logger } from "../lib/logger.js";
 
 const TEST_SECRET = "test-secret-payments-dedup";
 
@@ -772,6 +773,66 @@ describe("POST /api/payments/init — pending with stored URL (dedup invalidatio
 
     const pendingRows = allRows.filter(r => r.status === "pending");
     expect(pendingRows).toHaveLength(1);
+  });
+
+  it("Cancel fetch throwing — req.log.error is called with the thrown error and tBankPaymentId", async () => {
+    const stalePaymentId = "pay-stale-cancel-log-err";
+    const oldOrderId = `order_cancel_log_err_${Date.now()}`;
+
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: oldOrderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+      paymentUrl: "https://securepay.tinkoff.ru/pay/stale-log-err",
+      tBankPaymentId: stalePaymentId,
+    });
+
+    const cancelError = new Error("simulated Cancel network failure");
+
+    // Capture the child logger that pino-http attaches to req.log so we can
+    // verify that its error method is called when the Cancel fetch throws.
+    let errorSpy: ReturnType<typeof vi.spyOn> | null = null;
+    const origChild = logger.child.bind(logger);
+    vi.spyOn(logger, "child").mockImplementation((bindings, options?) => {
+      const child = origChild(bindings, options as Parameters<typeof logger.child>[1]);
+      errorSpy = vi.spyOn(child, "error");
+      return child;
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/Cancel")) throw cancelError;
+        return {
+          json: async () => ({
+            Success: true,
+            PaymentURL: "https://securepay.tinkoff.ru/pay/new-after-log-err",
+            PaymentId: "pay-new-after-log-err",
+          }),
+        };
+      }),
+    );
+
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    // Wait for the fire-and-forget cancel to settle before asserting on the logger.
+    await Promise.all(_testHooks.lastCancelPromises);
+
+    // Assert before restoring mocks so spy call records are still intact.
+    expect(res.status).toBe(200);
+    expect(errorSpy).not.toBeNull();
+    expect(errorSpy!).toHaveBeenCalledWith(
+      { tBankPaymentId: stalePaymentId, err: cancelError },
+      "TBank Cancel request failed",
+    );
+
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 });
 
