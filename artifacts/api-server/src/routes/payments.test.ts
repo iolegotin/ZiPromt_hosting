@@ -453,6 +453,57 @@ describe("POST /api/payments/init — pending with stored URL (dedup invalidatio
     expect(pendingRows[0].paymentUrl).toBe(newUrl);
   });
 
+  it("stale row with paymentUrl but no tBankPaymentId is marked fail and no Cancel call is made", async () => {
+    const oldOrderId = `order_no_tbank_id_${Date.now()}`;
+
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: oldOrderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+      paymentUrl: "https://securepay.tinkoff.ru/pay/stale-no-tbank-id",
+      tBankPaymentId: null,
+    });
+
+    const callLog: { url: string; body: Record<string, unknown> }[] = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, opts?: RequestInit) => {
+        const body = JSON.parse((opts?.body as string) ?? "{}") as Record<string, unknown>;
+        callLog.push({ url, body });
+        return {
+          json: async () => ({
+            Success: true,
+            PaymentURL: "https://securepay.tinkoff.ru/pay/new-after-no-id",
+            PaymentId: "pay-new-after-no-id",
+          }),
+        };
+      }),
+    );
+
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    vi.unstubAllGlobals();
+
+    expect(res.status).toBe(200);
+
+    // Exactly one fetch call: the Init for the fresh payment. No Cancel.
+    expect(callLog).toHaveLength(1);
+    expect(callLog[0].url).toContain("/Init");
+
+    const [oldRow] = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.orderId, oldOrderId));
+
+    expect(oldRow.status).toBe("fail");
+  });
+
   it("Cancel is fired for every stale row when two pending rows with URLs exist", async () => {
     const staleId1 = "pay-stale-multi-1";
     const staleId2 = "pay-stale-multi-2";
