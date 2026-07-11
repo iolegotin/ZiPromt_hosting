@@ -208,6 +208,13 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     Token: token,
   };
 
+  // Track whether the payment row was resolved (success or fail) by normal code paths.
+  // The finally block uses this as a safety net: if something throws between the INSERT
+  // and the status UPDATE (e.g. the db.update inside catch itself throws), we make one
+  // last best-effort attempt to mark the row fail so it doesn't block the user for the
+  // full 2-minute stale in-flight window.
+  let rowResolved = false;
+
   try {
     const tbankRes = await fetch(`${apiUrl}/Init`, {
       method: "POST",
@@ -219,6 +226,7 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     if (!tbankData.Success || !tbankData.PaymentURL) {
       req.log.error({ tbankData }, "TBank Init failed");
       await db.update(paymentsTable).set({ status: "fail" }).where(eq(paymentsTable.id, paymentId));
+      rowResolved = true;
       res.status(502).json({ error: "Ошибка инициализации платежа" });
       return;
     }
@@ -227,12 +235,31 @@ router.post("/payments/init", requireAuth, async (req, res) => {
       .update(paymentsTable)
       .set({ tBankPaymentId: String(tbankData.PaymentId), paymentUrl: String(tbankData.PaymentURL) })
       .where(eq(paymentsTable.id, paymentId));
+    rowResolved = true;
 
     res.json({ paymentUrl: tbankData.PaymentURL, orderId });
   } catch (err) {
     req.log.error({ err }, "TBank Init request failed");
-    await db.update(paymentsTable).set({ status: "fail" }).where(eq(paymentsTable.id, paymentId));
-    res.status(502).json({ error: "Ошибка соединения с платёжным шлюзом" });
+    try {
+      await db.update(paymentsTable).set({ status: "fail" }).where(eq(paymentsTable.id, paymentId));
+      rowResolved = true;
+    } catch (dbErr) {
+      req.log.error({ dbErr, paymentId }, "Failed to mark payment as fail; finally block will retry");
+    }
+    if (!res.headersSent) {
+      res.status(502).json({ error: "Ошибка соединения с платёжным шлюзом" });
+    }
+  } finally {
+    // Safety net for any path that left the row unresolved (e.g. db.update in catch threw).
+    // Fire-and-forget: if this also fails, the 2-minute stale in-flight cleanup will recover.
+    if (!rowResolved) {
+      db.update(paymentsTable)
+        .set({ status: "fail" })
+        .where(eq(paymentsTable.id, paymentId))
+        .catch((err: unknown) => {
+          req.log.error({ err, paymentId }, "Finally: could not resolve ghost pending payment; stale cleanup will handle it");
+        });
+    }
   }
 });
 

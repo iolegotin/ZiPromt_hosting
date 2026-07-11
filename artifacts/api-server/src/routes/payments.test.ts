@@ -227,6 +227,80 @@ describe("POST /api/payments/init — pending with stored URL (dedup invalidatio
   });
 });
 
+describe("POST /api/payments/init — T-Bank Init returns Success=false", () => {
+  let userId: string;
+  let authToken: string;
+
+  beforeAll(async () => {
+    process.env.SESSION_SECRET = TEST_SECRET;
+    process.env.TBANK_TERMINAL_KEY = "test-terminal-key";
+    process.env.TBANK_SECRET_KEY = "test-secret-key";
+    process.env.TBANK_API_URL = "https://test-tbank.invalid";
+
+    const email = `init-fail-${Date.now()}@example.com`;
+    userId = await createTestUser(email);
+    authToken = makeAuthToken(userId, email);
+  });
+
+  afterAll(async () => {
+    await deleteUserAndPayments(userId);
+  });
+
+  afterEach(async () => {
+    await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId));
+  });
+
+  it("T-Bank returns Success=false → row immediately marked fail, 502 returned", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({ Success: false, ErrorCode: "9999", Message: "Отказ" }),
+      })),
+    );
+
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    vi.unstubAllGlobals();
+
+    expect(res.status).toBe(502);
+
+    const payments = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.userId, userId));
+
+    expect(payments).toHaveLength(1);
+    expect(payments[0].status).toBe("fail");
+  });
+
+  it("T-Bank fetch throws (network error) → row immediately marked fail, 502 returned", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => { throw new Error("ECONNREFUSED"); }),
+    );
+
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    vi.unstubAllGlobals();
+
+    expect(res.status).toBe(502);
+
+    const payments = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.userId, userId));
+
+    expect(payments).toHaveLength(1);
+    expect(payments[0].status).toBe("fail");
+  });
+});
+
 describe("POST /api/payments/init — in-flight guard", () => {
   let userId: string;
   let authToken: string;
