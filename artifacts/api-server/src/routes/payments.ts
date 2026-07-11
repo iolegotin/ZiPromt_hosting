@@ -2,7 +2,7 @@ import { Router } from "express";
 import crypto from "crypto";
 import { db } from "@workspace/db";
 import { paymentsTable, usersTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/jwtMiddleware.js";
 import { getSetting } from "../lib/settings.js";
 import { z } from "zod/v4";
@@ -74,19 +74,70 @@ router.post("/payments/init", requireAuth, async (req, res) => {
   const priceStr = await getSetting("subscription_price_rub");
   const amountKopecks = Math.round(parseFloat(priceStr) * 100);
   const shopName = await getSetting("shop_name");
-  const orderId = generateOrderId();
 
-  const [payment] = await db
-    .insert(paymentsTable)
-    .values({
-      userId,
-      orderId,
-      amount: amountKopecks,
-      currency: "RUB",
-      status: "pending",
-    })
-    .returning({ id: paymentsTable.id, orderId: paymentsTable.orderId });
+  const DEDUP_WINDOW_MS = 30 * 60 * 1000;
+  const IN_FLIGHT_TIMEOUT_MS = 2 * 60 * 1000;
+  const now = Date.now();
+  const windowStart = new Date(now - DEDUP_WINDOW_MS);
+  const inFlightCutoff = new Date(now - IN_FLIGHT_TIMEOUT_MS);
 
+  type TxResult =
+    | { kind: "existing_url"; paymentUrl: string; orderId: string }
+    | { kind: "in_flight" }
+    | { kind: "new"; paymentId: string; orderId: string };
+
+  const txResult = await db.transaction(async (tx): Promise<TxResult> => {
+    await tx.execute(sql`SELECT id FROM ${usersTable} WHERE id = ${userId} FOR UPDATE`);
+
+    const pendingRows = await tx
+      .select({ id: paymentsTable.id, orderId: paymentsTable.orderId, paymentUrl: paymentsTable.paymentUrl, createdAt: paymentsTable.createdAt })
+      .from(paymentsTable)
+      .where(
+        and(
+          eq(paymentsTable.userId, userId),
+          eq(paymentsTable.status, "pending"),
+          gte(paymentsTable.createdAt, windowStart),
+        ),
+      )
+      .orderBy(desc(paymentsTable.createdAt));
+
+    const withUrl = pendingRows.find(r => r.paymentUrl != null);
+    if (withUrl) {
+      return { kind: "existing_url", paymentUrl: withUrl.paymentUrl!, orderId: withUrl.orderId };
+    }
+
+    const freshInFlight = pendingRows.find(r => r.paymentUrl == null && r.createdAt >= inFlightCutoff);
+    if (freshInFlight) {
+      return { kind: "in_flight" };
+    }
+
+    const staleIds = pendingRows.filter(r => r.paymentUrl == null && r.createdAt < inFlightCutoff).map(r => r.id);
+    if (staleIds.length > 0) {
+      await tx.execute(
+        sql`UPDATE ${paymentsTable} SET status = 'fail' WHERE id = ANY(${staleIds})`,
+      );
+    }
+
+    const orderId = generateOrderId();
+    const [newPayment] = await tx
+      .insert(paymentsTable)
+      .values({ userId, orderId, amount: amountKopecks, currency: "RUB", status: "pending" })
+      .returning({ id: paymentsTable.id, orderId: paymentsTable.orderId });
+
+    return { kind: "new", paymentId: newPayment.id, orderId: newPayment.orderId };
+  });
+
+  if (txResult.kind === "existing_url") {
+    res.json({ paymentUrl: txResult.paymentUrl, orderId: txResult.orderId });
+    return;
+  }
+
+  if (txResult.kind === "in_flight") {
+    res.status(409).json({ error: "Платёж уже создаётся. Попробуйте через несколько секунд." });
+    return;
+  }
+
+  const { paymentId, orderId } = txResult;
   const terminalKey = process.env.TBANK_TERMINAL_KEY!;
   const secretKey = process.env.TBANK_SECRET_KEY!;
   const apiUrl = process.env.TBANK_API_URL!;
@@ -116,20 +167,20 @@ router.post("/payments/init", requireAuth, async (req, res) => {
 
     if (!tbankData.Success || !tbankData.PaymentURL) {
       req.log.error({ tbankData }, "TBank Init failed");
-      await db.update(paymentsTable).set({ status: "fail" }).where(eq(paymentsTable.id, payment.id));
+      await db.update(paymentsTable).set({ status: "fail" }).where(eq(paymentsTable.id, paymentId));
       res.status(502).json({ error: "Ошибка инициализации платежа" });
       return;
     }
 
     await db
       .update(paymentsTable)
-      .set({ tBankPaymentId: String(tbankData.PaymentId) })
-      .where(eq(paymentsTable.id, payment.id));
+      .set({ tBankPaymentId: String(tbankData.PaymentId), paymentUrl: String(tbankData.PaymentURL) })
+      .where(eq(paymentsTable.id, paymentId));
 
     res.json({ paymentUrl: tbankData.PaymentURL, orderId });
   } catch (err) {
     req.log.error({ err }, "TBank Init request failed");
-    await db.update(paymentsTable).set({ status: "fail" }).where(eq(paymentsTable.id, payment.id));
+    await db.update(paymentsTable).set({ status: "fail" }).where(eq(paymentsTable.id, paymentId));
     res.status(502).json({ error: "Ошибка соединения с платёжным шлюзом" });
   }
 });
