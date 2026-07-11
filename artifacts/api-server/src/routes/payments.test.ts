@@ -674,6 +674,105 @@ describe("POST /api/payments/init — pending with stored URL (dedup invalidatio
     const pendingRows = allRows.filter(r => r.status === "pending");
     expect(pendingRows).toHaveLength(1);
   });
+
+  it("first Cancel call throws — both stale rows still marked fail and Init succeeds", async () => {
+    const staleId1 = "pay-stale-cancel-throw-1";
+    const staleId2 = "pay-stale-cancel-throw-2";
+    const orderId1 = `order_cancel_throw_1_${Date.now()}`;
+    const orderId2 = `order_cancel_throw_2_${Date.now()}`;
+
+    await db.insert(paymentsTable).values([
+      {
+        userId,
+        orderId: orderId1,
+        amount: 29900,
+        currency: "RUB",
+        status: "pending",
+        paymentUrl: "https://securepay.tinkoff.ru/pay/stale-cancel-throw-1",
+        tBankPaymentId: staleId1,
+      },
+      {
+        userId,
+        orderId: orderId2,
+        amount: 29900,
+        currency: "RUB",
+        status: "pending",
+        paymentUrl: "https://securepay.tinkoff.ru/pay/stale-cancel-throw-2",
+        tBankPaymentId: staleId2,
+      },
+    ]);
+
+    const cancelAttempts: string[] = [];
+    let cancelCallCount = 0;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, opts?: RequestInit) => {
+        if ((url as string).includes("/Cancel")) {
+          cancelCallCount++;
+          const body = JSON.parse((opts?.body as string) ?? "{}") as Record<string, unknown>;
+          cancelAttempts.push(body.PaymentId as string);
+          if (cancelCallCount === 1) {
+            throw new Error("Simulated network error on first Cancel");
+          }
+          return { json: async () => ({ Success: true }) };
+        }
+        // /Init succeeds
+        return {
+          json: async () => ({
+            Success: true,
+            PaymentURL: "https://securepay.tinkoff.ru/pay/new-after-partial-cancel-fail",
+            PaymentId: "pay-new-after-partial-cancel-fail",
+          }),
+        };
+      }),
+    );
+
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    // Allow the fire-and-forget Cancel microtasks to settle before inspecting the call log.
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    vi.unstubAllGlobals();
+
+    // Init must succeed despite the first Cancel throwing.
+    expect(res.status).toBe(200);
+    expect(res.body.paymentUrl).toContain("new-after-partial-cancel-fail");
+
+    // Both Cancel calls must have been attempted — the loop is not aborted by the first throw.
+    expect(cancelAttempts).toHaveLength(2);
+    expect(cancelAttempts).toContain(staleId1);
+    expect(cancelAttempts).toContain(staleId2);
+
+    // Both stale rows must be marked fail in the DB (this happens inside the transaction,
+    // independently of the Cancel network calls).
+    const staleRows = await db
+      .select({ orderId: paymentsTable.orderId, status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(
+        and(
+          eq(paymentsTable.userId, userId),
+          inArray(paymentsTable.orderId, [orderId1, orderId2]),
+        ),
+      );
+
+    expect(staleRows).toHaveLength(2);
+    for (const row of staleRows) {
+      expect(row.status).toBe("fail");
+    }
+
+    // The fresh payment row is the only pending one.
+    const allRows = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.userId, userId));
+
+    const pendingRows = allRows.filter(r => r.status === "pending");
+    expect(pendingRows).toHaveLength(1);
+  });
 });
 
 describe("POST /api/payments/init — T-Bank Init returns Success=false", () => {
