@@ -383,6 +383,75 @@ describe("POST /api/payments/init — T-Bank Init returns Success=false", () => 
     expect(pendingRows).toHaveLength(1);
   });
 
+  it("two parallel retries after a network error create exactly one pending row", async () => {
+    // Step 1: fire a request that throws a network error so the row is marked fail.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => { throw new Error("ECONNREFUSED"); }),
+    );
+
+    const firstRes = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    vi.unstubAllGlobals();
+
+    expect(firstRes.status).toBe(502);
+
+    const afterFirst = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.userId, userId));
+
+    expect(afterFirst).toHaveLength(1);
+    expect(afterFirst[0].status).toBe("fail");
+
+    // Step 2: two parallel retries — both race to create the next pending row.
+    let callCount = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        callCount++;
+        const n = callCount;
+        return {
+          json: async () => ({
+            Success: true,
+            PaymentURL: `https://securepay.tinkoff.ru/pay/parallel-retry-${n}`,
+            PaymentId: `pay-parallel-${n}`,
+          }),
+        };
+      }),
+    );
+
+    const [res1, res2] = await Promise.all([
+      request(app)
+        .post("/api/payments/init")
+        .set("Authorization", `Bearer ${authToken}`)
+        .send(),
+      request(app)
+        .post("/api/payments/init")
+        .set("Authorization", `Bearer ${authToken}`)
+        .send(),
+    ]);
+
+    vi.unstubAllGlobals();
+
+    const statuses = [res1.status, res2.status];
+    for (const s of statuses) {
+      expect([200, 409]).toContain(s);
+    }
+    expect(statuses).toContain(200);
+
+    const allRows = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.userId, userId));
+
+    const pendingRows = allRows.filter(r => r.status === "pending");
+    expect(pendingRows).toHaveLength(1);
+  });
+
   it("after Success=false the unique in-flight index allows an immediate retry", async () => {
     vi.stubGlobal(
       "fetch",
