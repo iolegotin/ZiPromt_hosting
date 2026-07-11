@@ -47,7 +47,7 @@
 
 ## Extension API base URL
 
-- Default: `https://promt-translate.ru` (custom domain подключён)
+- Default: `https://oneclickgpt.ru` (custom domain подключён)
 - Configurable in extension Options → Server → URL бэкенда
 
 ## User preferences

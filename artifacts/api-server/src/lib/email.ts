@@ -1,8 +1,8 @@
 import { Resend } from "resend";
 import { logger } from "./logger.js";
 
-const FROM = "OneClickGPT <noreply@promt-translate.ru>";
-const BASE_URL = process.env.APP_URL ?? "https://promt-translate.ru";
+const FROM = "OneClickGPT <noreply@oneclickgpt.ru>";
+const BASE_URL = process.env.APP_URL ?? "https://oneclickgpt.ru";
 
 function getResend(): Resend {
   const key = process.env.RESEND_API_KEY;

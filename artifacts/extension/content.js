@@ -240,7 +240,7 @@
 
   // ── Limit-reached toast ───────────────────────────────────────────────────
 
-  const LIMIT_MSG = 'Упс! Бесплатные переводы закончились. Если вам нравится расширение, оформите подписку в личном кабинете и получите безлимитный доступ к переводам ваших промтов! Переходите: https://promt-translate.ru/dashboard';
+  const LIMIT_MSG = 'Упс! Бесплатные переводы закончились. Если вам нравится расширение, оформите подписку в личном кабинете и получите безлимитный доступ к переводам ваших промтов! Переходите: https://oneclickgpt.ru/dashboard';
 
   function showEmailNotVerifiedToast() {
     const existing = document.getElementById('ai-pt-verify-toast');
@@ -264,7 +264,7 @@
         'Проверьте почту и перейдите по ссылке из письма.' +
       '</div>' +
       '<div style="display:flex;gap:8px;align-items:center">' +
-        '<a id="ai-pt-verify-link" href="https://promt-translate.ru/dashboard" target="_blank" ' +
+        '<a id="ai-pt-verify-link" href="https://oneclickgpt.ru/dashboard" target="_blank" ' +
           'style="flex:1;display:block;text-align:center;padding:9px;' +
           'background:linear-gradient(135deg,#b45309,#d97706);color:#fff;' +
           'border-radius:8px;font-size:12px;font-weight:700;text-decoration:none">Личный кабинет →</a>' +
@@ -294,7 +294,7 @@
         'Бесплатный лимит исчерпан. Оформите подписку и получите безлимитный доступ к переводам ваших промтов.' +
       '</div>' +
       '<div style="display:flex;gap:8px;align-items:center">' +
-        '<a id="ai-pt-limit-link" href="https://promt-translate.ru/dashboard" target="_blank" ' +
+        '<a id="ai-pt-limit-link" href="https://oneclickgpt.ru/dashboard" target="_blank" ' +
           'style="flex:1;display:block;text-align:center;padding:8px;' +
           'background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;' +
           'border-radius:8px;font-size:12px;font-weight:700;text-decoration:none">Личный кабинет →</a>' +

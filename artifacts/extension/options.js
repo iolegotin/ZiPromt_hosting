@@ -1,5 +1,5 @@
 const FREE_TRANSLATIONS_LIMIT = 150;
-const DEFAULT_API_BASE = 'https://promt-translate.ru';
+const DEFAULT_API_BASE = 'https://oneclickgpt.ru';
 
 const DEFAULT_SETTINGS = {
   shortcutKey: 'Enter',
