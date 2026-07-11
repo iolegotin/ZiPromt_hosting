@@ -444,6 +444,8 @@ describe("POST /api/payments/callback — signature verification", () => {
     process.env.TBANK_TERMINAL_KEY = TERMINAL_KEY;
     process.env.TBANK_SECRET_KEY = SECRET_KEY;
     process.env.TBANK_API_URL = "https://test-tbank.invalid";
+    // Fire the deferred downgrade immediately in tests so assertions don't have to wait 5 s.
+    process.env.REFUND_DOWNGRADE_DELAY_MS = "0";
 
     const email = `cb-sig-${Date.now()}@example.com`;
     const [user] = await db
@@ -454,6 +456,7 @@ describe("POST /api/payments/callback — signature verification", () => {
   });
 
   afterAll(async () => {
+    delete process.env.REFUND_DOWNGRADE_DELAY_MS;
     await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId));
     await db.delete(usersTable).where(eq(usersTable.id, userId));
   });
@@ -629,6 +632,10 @@ describe("POST /api/payments/callback — signature verification", () => {
 
     expect(payment.status).toBe("refunded");
 
+    // With REFUND_DOWNGRADE_DELAY_MS=0 the setTimeout fires on the next event-loop tick;
+    // give the async DB update inside the callback a moment to complete.
+    await new Promise((r) => setTimeout(r, 300));
+
     const [user] = await db
       .select({ subscriptionStatus: usersTable.subscriptionStatus, subscriptionExpiresAt: usersTable.subscriptionExpiresAt })
       .from(usersTable)
@@ -769,6 +776,10 @@ describe("POST /api/payments/callback — signature verification", () => {
 
     expect(payment.status).toBe("refunded");
 
+    // With REFUND_DOWNGRADE_DELAY_MS=0 the setTimeout fires on the next event-loop tick;
+    // give the async DB update inside the callback a moment to complete.
+    await new Promise((r) => setTimeout(r, 300));
+
     const [user] = await db
       .select({ subscriptionStatus: usersTable.subscriptionStatus, subscriptionExpiresAt: usersTable.subscriptionExpiresAt })
       .from(usersTable)
@@ -777,4 +788,60 @@ describe("POST /api/payments/callback — signature verification", () => {
     expect(user.subscriptionStatus).toBe("free");
     expect(user.subscriptionExpiresAt).toBeNull();
   });
+
+  it.each([
+    { tbankStatus: "REFUNDED",         expectedSubscription: "free",   expectExpiresNull: true  },
+    { tbankStatus: "REVERSED",         expectedSubscription: "free",   expectExpiresNull: true  },
+    { tbankStatus: "PARTIAL_REFUNDED", expectedSubscription: "active", expectExpiresNull: false },
+  ])(
+    "refund status routing: $tbankStatus → subscriptionStatus $expectedSubscription",
+    async ({ tbankStatus, expectedSubscription, expectExpiresNull }) => {
+      const orderId = `order_refund_routing_${tbankStatus}_${Date.now()}`;
+      await db.insert(paymentsTable).values({
+        userId,
+        orderId,
+        amount: 29900,
+        currency: "RUB",
+        status: "success",
+      });
+
+      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      await db
+        .update(usersTable)
+        .set({ subscriptionStatus: "active", subscriptionExpiresAt: expiresAt })
+        .where(eq(usersTable.id, userId));
+
+      const body = makeCallbackBody(orderId, tbankStatus, true, SECRET_KEY, TERMINAL_KEY);
+      const res = await request(app).post("/api/payments/callback").send(body);
+
+      expect(res.status).toBe(200);
+      expect(res.body.ok).toBe(true);
+
+      const [payment] = await db
+        .select({ status: paymentsTable.status })
+        .from(paymentsTable)
+        .where(eq(paymentsTable.orderId, orderId));
+
+      expect(payment.status).toBe("refunded");
+
+      // REFUNDED/REVERSED schedule a deferred downgrade via setTimeout (set to 0 ms in tests
+      // via REFUND_DOWNGRADE_DELAY_MS). Give the async DB work inside the callback time to land.
+      await new Promise((r) => setTimeout(r, 300));
+
+      const [user] = await db
+        .select({
+          subscriptionStatus: usersTable.subscriptionStatus,
+          subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+        })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId));
+
+      expect(user.subscriptionStatus).toBe(expectedSubscription);
+      if (expectExpiresNull) {
+        expect(user.subscriptionExpiresAt).toBeNull();
+      } else {
+        expect(user.subscriptionExpiresAt).not.toBeNull();
+      }
+    },
+  );
 });

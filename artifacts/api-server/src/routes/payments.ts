@@ -349,6 +349,10 @@ router.post("/payments/callback", async (req, res) => {
   if (isFullRefund) {
     res.json({ ok: true });
 
+    const downgradeDelayMs = process.env.REFUND_DOWNGRADE_DELAY_MS !== undefined
+      ? parseInt(process.env.REFUND_DOWNGRADE_DELAY_MS, 10)
+      : 5_000;
+
     setTimeout(
       async () => {
         try {
@@ -377,7 +381,7 @@ router.post("/payments/callback", async (req, res) => {
           req.log.error({ err, orderId: data.OrderId }, "Deferred refund downgrade failed");
         }
       },
-      5_000,
+      downgradeDelayMs,
     );
     return;
   }
