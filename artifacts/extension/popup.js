@@ -139,7 +139,13 @@ document.getElementById('btnResend').addEventListener('click', async () => {
     btn.disabled = false;
     btn.textContent = 'Отправить письмо повторно';
     status.style.color = '#f87171';
-    status.textContent = result.error === 'network_error' ? 'Нет соединения' : 'Ошибка отправки';
+    if (result.error === 'network_error') {
+      status.textContent = 'Нет соединения';
+    } else if (result.error && result.error !== 'server_error') {
+      status.textContent = result.error;
+    } else {
+      status.textContent = 'Ошибка отправки';
+    }
   }
 });
 
