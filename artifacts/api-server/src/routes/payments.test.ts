@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { db } from "@workspace/db";
 import { paymentsTable, usersTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import app from "../app.js";
 import { _testHooks } from "../routes/payments.js";
 
@@ -577,6 +577,102 @@ describe("POST /api/payments/init — pending with stored URL (dedup invalidatio
     for (const ci of cancelIndices) {
       expect(ci).toBeLessThan(initIndex);
     }
+  });
+
+  it("mixed stale rows (one with tBankPaymentId, one without) — both marked fail, exactly one Cancel, Init succeeds", async () => {
+    const stalePaymentId = "pay-stale-mixed-with-id";
+    const orderWithId = `order_mixed_with_id_${Date.now()}`;
+    const orderWithoutId = `order_mixed_no_id_${Date.now()}`;
+
+    await db.insert(paymentsTable).values([
+      {
+        userId,
+        orderId: orderWithId,
+        amount: 29900,
+        currency: "RUB",
+        status: "pending",
+        paymentUrl: "https://securepay.tinkoff.ru/pay/stale-mixed-has-id",
+        tBankPaymentId: stalePaymentId,
+      },
+      {
+        userId,
+        orderId: orderWithoutId,
+        amount: 29900,
+        currency: "RUB",
+        status: "pending",
+        paymentUrl: "https://securepay.tinkoff.ru/pay/stale-mixed-no-id",
+        tBankPaymentId: null,
+      },
+    ]);
+
+    const callLog: { url: string; body: Record<string, unknown> }[] = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, opts?: RequestInit) => {
+        const body = JSON.parse((opts?.body as string) ?? "{}") as Record<string, unknown>;
+        callLog.push({ url, body });
+        return {
+          json: async () => ({
+            Success: true,
+            PaymentURL: "https://securepay.tinkoff.ru/pay/new-after-mixed",
+            PaymentId: "pay-new-after-mixed",
+          }),
+        };
+      }),
+    );
+
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    vi.unstubAllGlobals();
+
+    expect(res.status).toBe(200);
+
+    // Exactly two fetch calls: one Cancel (for the row that has a PaymentId) + one Init.
+    // The null-PaymentId row must NOT trigger a Cancel call.
+    expect(callLog).toHaveLength(2);
+
+    const cancelCalls = callLog.filter(c => c.url.includes("/Cancel"));
+    const initCalls = callLog.filter(c => c.url.includes("/Init"));
+
+    expect(cancelCalls).toHaveLength(1);
+    expect(initCalls).toHaveLength(1);
+
+    // The single Cancel must carry the stale row's PaymentId, not the null one.
+    expect(cancelCalls[0].body.PaymentId).toBe(stalePaymentId);
+
+    // Cancel must precede Init.
+    const cancelIndex = callLog.findIndex(c => c.url.includes("/Cancel"));
+    const initIndex = callLog.findIndex(c => c.url.includes("/Init"));
+    expect(cancelIndex).toBeLessThan(initIndex);
+
+    // Both stale rows must be marked fail.
+    const staleRows = await db
+      .select({ orderId: paymentsTable.orderId, status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(
+        and(
+          eq(paymentsTable.userId, userId),
+          inArray(paymentsTable.orderId, [orderWithId, orderWithoutId]),
+        ),
+      );
+
+    expect(staleRows).toHaveLength(2);
+    for (const row of staleRows) {
+      expect(row.status).toBe("fail");
+    }
+
+    // The fresh payment row is the only pending one.
+    const allRows = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.userId, userId));
+
+    const pendingRows = allRows.filter(r => r.status === "pending");
+    expect(pendingRows).toHaveLength(1);
   });
 });
 
