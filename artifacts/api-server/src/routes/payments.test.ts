@@ -1138,6 +1138,96 @@ describe("POST /api/payments/callback — signature verification", () => {
     expect(expiresMs).toBeLessThanOrEqual(Date.now()       + 31 * 24 * 60 * 60 * 1000);
   });
 
+  it("cross-user isolation: CONFIRMED for user1's already-refunded payment is blocked even when user2 has a newer success payment", async () => {
+    // User 1: payment A is already in "refunded" state in the DB (REFUNDED callback arrived earlier)
+    const user1OrderId = `order_cross_user_u1_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: user1OrderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "refunded",
+    });
+
+    // User 2: a separate user whose success payment is newer than user1's refunded payment.
+    // This row must NOT influence the guard that applies to user1.
+    const user2Email = `cross-user-u2-${Date.now()}@example.com`;
+    const [user2Row] = await db
+      .insert(usersTable)
+      .values({ email: user2Email, passwordHash: "irrelevant" })
+      .returning({ id: usersTable.id });
+    const userId2 = user2Row.id;
+
+    try {
+      // Small delay so user2's payment createdAt is strictly after user1's refunded row.
+      await new Promise((r) => setTimeout(r, 10));
+
+      const user2OrderId = `order_cross_user_u2_${Date.now()}`;
+      await db.insert(paymentsTable).values({
+        userId: userId2,
+        orderId: user2OrderId,
+        amount: 29900,
+        currency: "RUB",
+        status: "success",
+      });
+
+      await db
+        .update(usersTable)
+        .set({
+          subscriptionStatus: "active",
+          subscriptionExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        })
+        .where(eq(usersTable.id, userId2));
+
+      // Send CONFIRMED for user1's already-refunded payment.
+      // The guard at `newStatus === "success" && payment.status === "refunded"` must fire and
+      // return early — user2's newer success row must not bypass or affect this per-payment check.
+      const confirmedBody = makeCallbackBody(
+        user1OrderId,
+        "CONFIRMED",
+        true,
+        SECRET_KEY,
+        TERMINAL_KEY,
+        "pay-cross-user-confirm",
+      );
+      const res = await request(app).post("/api/payments/callback").send(confirmedBody);
+
+      expect(res.status).toBe(200);
+      expect(res.body.ok).toBe(true);
+
+      // User1's payment must remain "refunded" — not flipped back to "success".
+      const [user1Payment] = await db
+        .select({ status: paymentsTable.status })
+        .from(paymentsTable)
+        .where(eq(paymentsTable.orderId, user1OrderId));
+
+      expect(user1Payment.status).toBe("refunded");
+
+      // User1's subscription must remain free — the guard blocked the CONFIRMED.
+      const [user1] = await db
+        .select({
+          subscriptionStatus: usersTable.subscriptionStatus,
+          subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+        })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId));
+
+      expect(user1.subscriptionStatus).toBe("free");
+      expect(user1.subscriptionExpiresAt).toBeNull();
+
+      // User2 must be entirely unaffected by the callback that targeted user1.
+      const [user2] = await db
+        .select({ subscriptionStatus: usersTable.subscriptionStatus })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId2));
+
+      expect(user2.subscriptionStatus).toBe("active");
+    } finally {
+      await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId2));
+      await db.delete(usersTable).where(eq(usersTable.id, userId2));
+    }
+  });
+
   it.each([
     { tbankStatus: "REFUNDED",         expectedSubscription: "free",   expectExpiresNull: true  },
     { tbankStatus: "REVERSED",         expectedSubscription: "free",   expectExpiresNull: true  },
