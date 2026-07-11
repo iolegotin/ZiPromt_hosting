@@ -452,6 +452,53 @@ describe("POST /api/payments/init — T-Bank Init returns Success=false", () => 
     expect(pendingRows).toHaveLength(1);
   });
 
+  it("two parallel /payments/init calls where first T-Bank fetch is delayed 200ms create exactly one pending row", async () => {
+    let callCount = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        callCount++;
+        const n = callCount;
+        if (n === 1) {
+          await new Promise<void>(resolve => setTimeout(resolve, 200));
+        }
+        return {
+          json: async () => ({
+            Success: true,
+            PaymentURL: `https://securepay.tinkoff.ru/pay/delayed-${n}`,
+            PaymentId: `pay-delayed-${n}`,
+          }),
+        };
+      }),
+    );
+
+    const [res1, res2] = await Promise.all([
+      request(app)
+        .post("/api/payments/init")
+        .set("Authorization", `Bearer ${authToken}`)
+        .send(),
+      request(app)
+        .post("/api/payments/init")
+        .set("Authorization", `Bearer ${authToken}`)
+        .send(),
+    ]);
+
+    vi.unstubAllGlobals();
+
+    const statuses = [res1.status, res2.status];
+    for (const s of statuses) {
+      expect([200, 409]).toContain(s);
+    }
+    expect(statuses).toContain(200);
+
+    const payments = await db
+      .select({ id: paymentsTable.id, status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.userId, userId));
+
+    expect(payments.length).toBe(1);
+  });
+
   it("after Success=false the unique in-flight index allows an immediate retry", async () => {
     vi.stubGlobal(
       "fetch",
