@@ -1762,3 +1762,91 @@ describe("POST /api/payments/callback — signature verification", () => {
     },
   );
 });
+
+describe("POST /api/payments/init — finally block safety net", () => {
+  let userId: string;
+  let authToken: string;
+
+  beforeAll(async () => {
+    process.env.SESSION_SECRET = TEST_SECRET;
+    process.env.TBANK_TERMINAL_KEY = "test-terminal-key";
+    process.env.TBANK_SECRET_KEY = TEST_SECRET;
+    process.env.TBANK_API_URL = "https://test-tbank.invalid";
+
+    const email = `safety-net-finally-${Date.now()}@example.com`;
+    userId = await createTestUser(email);
+    authToken = makeAuthToken(userId, email);
+  });
+
+  afterAll(async () => {
+    await deleteUserAndPayments(userId);
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    _testHooks.preFetchHook = null;
+    await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId));
+  });
+
+  it("finally block marks row fail and user can retry when T-Bank fetch throws and catch-block db.update also throws", async () => {
+    // Arrange: T-Bank fetch always throws (network failure)
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("simulated network failure"); }));
+
+    // Spy on db.update:
+    //   call #1 — inside the catch block — returns a fake chain that rejects when awaited
+    //   call #2 — inside the finally safety-net — delegates to the real implementation
+    let dbUpdateCallCount = 0;
+    const realUpdate = db.update.bind(db);
+    vi.spyOn(db, "update").mockImplementation((...args: Parameters<typeof db.update>) => {
+      dbUpdateCallCount++;
+      if (dbUpdateCallCount === 1) {
+        const failChain = {
+          set: () => failChain,
+          where: () => Promise.reject(new Error("simulated catch-block DB error")),
+        } as unknown as ReturnType<typeof db.update>;
+        return failChain;
+      }
+      return realUpdate(...args);
+    });
+
+    // Act
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    // The route must return 502 (connection error message)
+    expect(res.status).toBe(502);
+    expect(res.body.error).toMatch(/платёжн/i);
+
+    // Give the fire-and-forget finally block time to land its DB write
+    await new Promise(r => setTimeout(r, 200));
+
+    // The payment row must now be "fail" — rescued by the finally safety-net
+    const rows = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.userId, userId));
+
+    expect(rows.length).toBe(1);
+    expect(rows[0].status).toBe("fail");
+
+    // db.update was called exactly twice: once in catch (threw), once in finally (succeeded)
+    expect(dbUpdateCallCount).toBe(2);
+
+    // Restore spies and set up a successful T-Bank mock for the retry
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    mockFetch();
+
+    // A subsequent /payments/init must succeed — the user is NOT locked in the stale in-flight window
+    const retryRes = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    expect(retryRes.status).toBe(200);
+    expect(retryRes.body).toHaveProperty("paymentUrl");
+  });
+});
