@@ -843,6 +843,82 @@ describe("POST /api/payments/callback — signature verification", () => {
     expect(user.subscriptionExpiresAt).toBeNull();
   });
 
+  it("renew after refund: subscriptionExpiresAt is ~30 days from now, not from old expiry", async () => {
+    const orderIdA = `order_renew_after_refund_a_${Date.now()}`;
+    const orderIdB = `order_renew_after_refund_b_${Date.now()}`;
+
+    // Payment A: succeeded 20 days ago, old expiry was 10 days in the future
+    const twentyDaysAgo = new Date(Date.now() - 20 * 24 * 60 * 60 * 1000);
+    const oldExpiry = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: orderIdA,
+      amount: 29900,
+      currency: "RUB",
+      status: "success",
+      createdAt: twentyDaysAgo,
+    });
+
+    await db
+      .update(usersTable)
+      .set({ subscriptionStatus: "active", subscriptionExpiresAt: oldExpiry })
+      .where(eq(usersTable.id, userId));
+
+    // Step 1: Refund payment A → deferred downgrade fires, user becomes free
+    const refundBody = makeCallbackBody(orderIdA, "REFUNDED", true, SECRET_KEY, TERMINAL_KEY);
+    const refundRes = await request(app).post("/api/payments/callback").send(refundBody);
+    expect(refundRes.status).toBe(200);
+
+    await new Promise((r) => setTimeout(r, 300));
+
+    const [afterRefund] = await db
+      .select({ subscriptionStatus: usersTable.subscriptionStatus, subscriptionExpiresAt: usersTable.subscriptionExpiresAt })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+    expect(afterRefund.subscriptionStatus).toBe("free");
+    expect(afterRefund.subscriptionExpiresAt).toBeNull();
+
+    // Step 2: User re-subscribes — insert a new pending payment B
+    const beforeConfirm = Date.now();
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: orderIdB,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+    });
+
+    // Step 3: CONFIRMED callback for payment B
+    const confirmBody = makeCallbackBody(orderIdB, "CONFIRMED", true, SECRET_KEY, TERMINAL_KEY, "pay-renew-b");
+    const confirmRes = await request(app).post("/api/payments/callback").send(confirmBody);
+    expect(confirmRes.status).toBe(200);
+    expect(confirmRes.body.ok).toBe(true);
+
+    // Step 4: Verify expiry is ~30 days from now, NOT from the old expiry
+    const [afterRenew] = await db
+      .select({
+        subscriptionStatus: usersTable.subscriptionStatus,
+        subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(afterRenew.subscriptionStatus).toBe("active");
+    expect(afterRenew.subscriptionExpiresAt).not.toBeNull();
+
+    const expiresMs = afterRenew.subscriptionExpiresAt!.getTime();
+    const expectedMin = beforeConfirm + 29 * 24 * 60 * 60 * 1000;
+    const expectedMax = Date.now() + 31 * 24 * 60 * 60 * 1000;
+
+    expect(expiresMs).toBeGreaterThanOrEqual(expectedMin);
+    expect(expiresMs).toBeLessThanOrEqual(expectedMax);
+
+    // Must NOT be close to the old expiry (which was only 10 days out)
+    const fifteenDaysFromNow = Date.now() + 15 * 24 * 60 * 60 * 1000;
+    expect(expiresMs).toBeGreaterThan(fifteenDaysFromNow);
+  });
+
   it.each([
     { tbankStatus: "REFUNDED",         expectedSubscription: "free",   expectExpiresNull: true  },
     { tbankStatus: "REVERSED",         expectedSubscription: "free",   expectExpiresNull: true  },
