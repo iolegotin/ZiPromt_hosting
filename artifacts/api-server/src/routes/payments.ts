@@ -2,7 +2,7 @@ import { Router } from "express";
 import crypto from "crypto";
 import { db } from "@workspace/db";
 import { paymentsTable, usersTable } from "@workspace/db/schema";
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/jwtMiddleware.js";
 import { getSetting } from "../lib/settings.js";
 import { z } from "zod/v4";
@@ -338,13 +338,27 @@ router.post("/payments/callback", async (req, res) => {
       })
       .where(eq(usersTable.id, payment.userId));
   } else if (newStatus === "refunded") {
-    await db
-      .update(usersTable)
-      .set({
-        subscriptionStatus: "free",
-        subscriptionExpiresAt: null,
-      })
-      .where(eq(usersTable.id, payment.userId));
+    const [newerSuccess] = await db
+      .select({ id: paymentsTable.id })
+      .from(paymentsTable)
+      .where(
+        and(
+          eq(paymentsTable.userId, payment.userId),
+          eq(paymentsTable.status, "success"),
+          gt(paymentsTable.createdAt, payment.createdAt),
+        ),
+      )
+      .limit(1);
+
+    if (!newerSuccess) {
+      await db
+        .update(usersTable)
+        .set({
+          subscriptionStatus: "free",
+          subscriptionExpiresAt: null,
+        })
+        .where(eq(usersTable.id, payment.userId));
+    }
   }
 
   res.json({ ok: true });

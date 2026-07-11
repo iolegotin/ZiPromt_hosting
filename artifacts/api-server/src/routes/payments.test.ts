@@ -638,6 +638,59 @@ describe("POST /api/payments/callback — signature verification", () => {
     expect(user.subscriptionExpiresAt).toBeNull();
   });
 
+  it("REFUNDED callback for old order does not clobber a newer active subscription", async () => {
+    const oldOrderId = `order_cb_refunded_old_${Date.now()}`;
+    const newOrderId = `order_cb_success_new_${Date.now()}`;
+
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: oldOrderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "success",
+    });
+
+    await new Promise((r) => setTimeout(r, 5));
+
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: newOrderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "success",
+    });
+
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    await db
+      .update(usersTable)
+      .set({ subscriptionStatus: "active", subscriptionExpiresAt: expiresAt })
+      .where(eq(usersTable.id, userId));
+
+    const body = makeCallbackBody(oldOrderId, "REFUNDED", true, SECRET_KEY, TERMINAL_KEY);
+
+    const res = await request(app)
+      .post("/api/payments/callback")
+      .send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+
+    const [oldPayment] = await db
+      .select({ status: paymentsTable.status })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.orderId, oldOrderId));
+
+    expect(oldPayment.status).toBe("refunded");
+
+    const [user] = await db
+      .select({ subscriptionStatus: usersTable.subscriptionStatus, subscriptionExpiresAt: usersTable.subscriptionExpiresAt })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(user.subscriptionStatus).toBe("active");
+    expect(user.subscriptionExpiresAt).not.toBeNull();
+  });
+
   it("valid REVERSED callback → payment set to refunded, subscriptionStatus downgraded to free", async () => {
     const orderId = `order_cb_reversed_${Date.now()}`;
     await db.insert(paymentsTable).values({
