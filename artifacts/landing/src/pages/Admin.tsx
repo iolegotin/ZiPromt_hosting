@@ -2,7 +2,11 @@ import { useState, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
-import { Zap, Search, Users, CreditCard, TrendingUp, Calendar, ChevronLeft, ChevronRight, X, Check, LogOut } from "lucide-react";
+import {
+  Zap, Search, Users, CreditCard, TrendingUp, Calendar,
+  ChevronLeft, ChevronRight, X, Check, LogOut, Settings,
+  CheckCircle2, XCircle,
+} from "lucide-react";
 
 interface AdminUser {
   id: string;
@@ -15,6 +19,21 @@ interface AdminUser {
   isAdmin: boolean;
   emailVerified: boolean;
   createdAt: string;
+  lastPaymentAmount: number | null;
+  lastPaymentDate: string | null;
+}
+
+interface Payment {
+  id: string;
+  orderId: string;
+  amount: number;
+  currency: string;
+  status: "pending" | "success" | "fail" | "refunded";
+  tBankPaymentId: string | null;
+  createdAt: string;
+  userId: string;
+  userEmail: string | null;
+  subscriptionStatus: string | null;
 }
 
 interface Stats {
@@ -33,9 +52,29 @@ interface EditState {
   emailVerified: boolean;
 }
 
+interface AppSettings {
+  subscription_price_rub: string;
+  subscription_days: string;
+  shop_name: string;
+  [key: string]: string;
+}
+
+interface TBankStatus {
+  TBANK_TERMINAL_KEY: boolean;
+  TBANK_SECRET_KEY: boolean;
+  TBANK_API_URL: boolean;
+}
+
+type Tab = "users" | "payments" | "settings";
+
 function formatDate(iso: string | null) {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+function formatAmount(kopecks: number | null) {
+  if (kopecks == null) return "—";
+  return `${(kopecks / 100).toLocaleString("ru-RU")} ₽`;
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -52,10 +91,27 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+function PaymentStatusBadge({ status }: { status: string }) {
+  const map: Record<string, { cls: string; label: string }> = {
+    pending: { cls: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20", label: "Ожидание" },
+    success: { cls: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20", label: "Успешно" },
+    fail: { cls: "bg-red-500/10 text-red-400 border-red-500/20", label: "Ошибка" },
+    refunded: { cls: "bg-blue-500/10 text-blue-400 border-blue-500/20", label: "Возврат" },
+  };
+  const { cls, label } = map[status] ?? map.pending;
+  return (
+    <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${cls}`}>
+      {label}
+    </span>
+  );
+}
+
 export default function Admin() {
   const { user, isLoading, logout } = useAuth();
   const [, setLocation] = useLocation();
+  const [activeTab, setActiveTab] = useState<Tab>("users");
 
+  // Users tab state
   const [stats, setStats] = useState<Stats | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [total, setTotal] = useState(0);
@@ -64,11 +120,30 @@ export default function Admin() {
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [listLoading, setListLoading] = useState(false);
-
   const [editing, setEditing] = useState<AdminUser | null>(null);
   const [editState, setEditState] = useState<EditState | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+
+  // Payments tab state
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [paymentsTotal, setPaymentsTotal] = useState(0);
+  const [paymentsPage, setPaymentsPage] = useState(1);
+  const [paymentsPages, setPaymentsPages] = useState(1);
+  const [paymentsStatusFilter, setPaymentsStatusFilter] = useState("");
+  const [paymentsLoading, setPaymentsLoading] = useState(false);
+  const [activatingUserId, setActivatingUserId] = useState<string | null>(null);
+
+  // Settings tab state
+  const [settingsForm, setSettingsForm] = useState<AppSettings>({
+    subscription_price_rub: "299",
+    subscription_days: "30",
+    shop_name: "OneClickGPT",
+  });
+  const [tBankStatus, setTBankStatus] = useState<TBankStatus | null>(null);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [settingsSaved, setSettingsSaved] = useState(false);
+  const [settingsError, setSettingsError] = useState("");
 
   const LIMIT = 25;
 
@@ -94,6 +169,37 @@ export default function Admin() {
     }
   }, [page, search]);
 
+  const loadPayments = useCallback(async () => {
+    setPaymentsLoading(true);
+    try {
+      const params = new URLSearchParams({ page: String(paymentsPage), limit: String(LIMIT) });
+      if (paymentsStatusFilter) params.set("status", paymentsStatusFilter);
+      const res = await apiFetch(`/admin/payments?${params}`);
+      if (res.ok) {
+        const data = await res.json();
+        setPayments(data.payments);
+        setPaymentsTotal(data.total);
+        setPaymentsPages(data.pages);
+      }
+    } finally {
+      setPaymentsLoading(false);
+    }
+  }, [paymentsPage, paymentsStatusFilter]);
+
+  const loadSettings = useCallback(async () => {
+    const [settingsRes, statusRes] = await Promise.all([
+      apiFetch("/admin/settings"),
+      apiFetch("/admin/settings/tbank-status"),
+    ]);
+    if (settingsRes.ok) {
+      const data = await settingsRes.json();
+      setSettingsForm((prev) => ({ ...prev, ...data.settings }));
+    }
+    if (statusRes.ok) {
+      setTBankStatus(await statusRes.json());
+    }
+  }, []);
+
   useEffect(() => {
     if (!isLoading) {
       if (!user) { setLocation("/login"); return; }
@@ -105,6 +211,14 @@ export default function Admin() {
   useEffect(() => {
     if (user?.isAdmin) loadUsers();
   }, [user, loadUsers]);
+
+  useEffect(() => {
+    if (user?.isAdmin && activeTab === "payments") loadPayments();
+  }, [user, activeTab, loadPayments]);
+
+  useEffect(() => {
+    if (user?.isAdmin && activeTab === "settings") loadSettings();
+  }, [user, activeTab, loadSettings]);
 
   function openEdit(u: AdminUser) {
     setEditing(u);
@@ -140,12 +254,58 @@ export default function Admin() {
       });
       const data = await res.json();
       if (!res.ok) { setSaveError(data.error ?? "Ошибка"); return; }
-      setUsers((prev) => prev.map((u) => (u.id === editing.id ? data.user : u)));
+      setUsers((prev) => prev.map((u) => (u.id === editing.id ? { ...u, ...data.user } : u)));
       setEditing(null);
       setEditState(null);
       loadStats();
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function activateSubscription(userId: string) {
+    setActivatingUserId(userId);
+    try {
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 30);
+      const res = await apiFetch(`/admin/users/${userId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          subscriptionStatus: "active",
+          subscriptionExpiresAt: expiresAt.toISOString().slice(0, 10),
+        }),
+      });
+      if (res.ok) {
+        loadPayments();
+        loadStats();
+      }
+    } finally {
+      setActivatingUserId(null);
+    }
+  }
+
+  async function saveSettings() {
+    setSettingsSaving(true);
+    setSettingsError("");
+    setSettingsSaved(false);
+    try {
+      const res = await apiFetch("/admin/settings", {
+        method: "PATCH",
+        body: JSON.stringify({
+          subscription_price_rub: settingsForm.subscription_price_rub,
+          subscription_days: settingsForm.subscription_days,
+          shop_name: settingsForm.shop_name,
+        }),
+      });
+      if (res.ok) {
+        setSettingsSaved(true);
+        setTimeout(() => setSettingsSaved(false), 3000);
+      } else {
+        const data = await res.json();
+        setSettingsError(data.error ?? "Ошибка сохранения");
+      }
+    } finally {
+      setSettingsSaving(false);
     }
   }
 
@@ -164,6 +324,12 @@ export default function Admin() {
   }
 
   if (!user?.isAdmin) return null;
+
+  const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
+    { id: "users", label: "Пользователи", icon: <Users className="w-4 h-4" /> },
+    { id: "payments", label: "Платежи", icon: <CreditCard className="w-4 h-4" /> },
+    { id: "settings", label: "Настройки", icon: <Settings className="w-4 h-4" /> },
+  ];
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -209,124 +375,381 @@ export default function Admin() {
           </div>
         )}
 
-        {/* Search */}
-        <form onSubmit={handleSearch} className="flex gap-2">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <input
-              type="text"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Поиск по email или имени..."
-              className="w-full bg-card border border-white/10 rounded-lg pl-9 pr-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
-            />
-          </div>
-          <button
-            type="submit"
-            className="px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-lg hover:bg-primary/90 transition-colors"
-          >
-            Найти
-          </button>
-          {search && (
+        {/* Tabs */}
+        <div className="flex gap-1 border-b border-white/5">
+          {tabs.map((tab) => (
             <button
-              type="button"
-              onClick={() => { setSearch(""); setSearchInput(""); setPage(1); }}
-              className="px-3 py-2 bg-white/5 text-muted-foreground text-sm rounded-lg hover:bg-white/10 transition-colors"
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px ${
+                activeTab === tab.id
+                  ? "text-foreground border-primary"
+                  : "text-muted-foreground border-transparent hover:text-foreground"
+              }`}
             >
-              Сбросить
+              {tab.icon}
+              {tab.label}
             </button>
-          )}
-        </form>
-
-        {/* Table */}
-        <div className="bg-card border border-white/5 rounded-xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">
-              {total > 0 ? `${total} пользователей` : "Нет пользователей"}
-            </span>
-            <span className="text-sm text-muted-foreground">
-              Страница {page} из {pages}
-            </span>
-          </div>
-
-          {listLoading ? (
-            <div className="flex items-center justify-center py-16">
-              <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-            </div>
-          ) : users.length === 0 ? (
-            <div className="text-center py-16 text-muted-foreground text-sm">Ничего не найдено</div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-muted-foreground border-b border-white/5">
-                    <th className="px-4 py-2.5 font-medium">Пользователь</th>
-                    <th className="px-4 py-2.5 font-medium">Статус</th>
-                    <th className="px-4 py-2.5 font-medium">Переводы</th>
-                    <th className="px-4 py-2.5 font-medium">Подписка до</th>
-                    <th className="px-4 py-2.5 font-medium">Зарегистрирован</th>
-                    <th className="px-4 py-2.5" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((u) => (
-                    <tr key={u.id} className="border-b border-white/5 last:border-0 hover:bg-white/2 transition-colors">
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-foreground">{u.email}</div>
-                        <div className="text-xs text-muted-foreground mt-0.5">
-                          {u.firstName || "—"}
-                          {u.isAdmin && <span className="ml-1.5 text-primary">Admin</span>}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge status={u.subscriptionStatus} />
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={u.translationsUsed >= u.translationsLimit ? "text-red-400" : ""}>
-                          {u.translationsUsed}
-                        </span>
-                        <span className="text-muted-foreground"> / {u.translationsLimit}</span>
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">{formatDate(u.subscriptionExpiresAt)}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{formatDate(u.createdAt)}</td>
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          onClick={() => openEdit(u)}
-                          className="text-xs text-primary hover:text-primary/80 transition-colors"
-                        >
-                          Изменить
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {/* Pagination */}
-          {pages > 1 && (
-            <div className="flex items-center justify-center gap-2 px-4 py-3 border-t border-white/5">
-              <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1}
-                className="p-1.5 rounded hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="text-sm text-muted-foreground">
-                {page} / {pages}
-              </span>
-              <button
-                onClick={() => setPage((p) => Math.min(pages, p + 1))}
-                disabled={page === pages}
-                className="p-1.5 rounded hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
+          ))}
         </div>
+
+        {/* Users tab */}
+        {activeTab === "users" && (
+          <>
+            <form onSubmit={handleSearch} className="flex gap-2">
+              <div className="relative flex-1 max-w-sm">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Поиск по email или имени..."
+                  className="w-full bg-card border border-white/10 rounded-lg pl-9 pr-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-lg hover:bg-primary/90 transition-colors"
+              >
+                Найти
+              </button>
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => { setSearch(""); setSearchInput(""); setPage(1); }}
+                  className="px-3 py-2 bg-white/5 text-muted-foreground text-sm rounded-lg hover:bg-white/10 transition-colors"
+                >
+                  Сбросить
+                </button>
+              )}
+            </form>
+
+            <div className="bg-card border border-white/5 rounded-xl overflow-hidden">
+              <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">
+                  {total > 0 ? `${total} пользователей` : "Нет пользователей"}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  Страница {page} из {pages}
+                </span>
+              </div>
+
+              {listLoading ? (
+                <div className="flex items-center justify-center py-16">
+                  <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                </div>
+              ) : users.length === 0 ? (
+                <div className="text-center py-16 text-muted-foreground text-sm">Ничего не найдено</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-muted-foreground border-b border-white/5">
+                        <th className="px-4 py-2.5 font-medium">Пользователь</th>
+                        <th className="px-4 py-2.5 font-medium">Статус</th>
+                        <th className="px-4 py-2.5 font-medium">Переводы</th>
+                        <th className="px-4 py-2.5 font-medium">Подписка до</th>
+                        <th className="px-4 py-2.5 font-medium">Последний платёж</th>
+                        <th className="px-4 py-2.5 font-medium">Зарегистрирован</th>
+                        <th className="px-4 py-2.5" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {users.map((u) => (
+                        <tr key={u.id} className="border-b border-white/5 last:border-0 hover:bg-white/2 transition-colors">
+                          <td className="px-4 py-3">
+                            <div className="font-medium text-foreground">{u.email}</div>
+                            <div className="text-xs text-muted-foreground mt-0.5">
+                              {u.firstName || "—"}
+                              {u.isAdmin && <span className="ml-1.5 text-primary">Admin</span>}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <StatusBadge status={u.subscriptionStatus} />
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className={u.translationsUsed >= u.translationsLimit ? "text-red-400" : ""}>
+                              {u.translationsUsed}
+                            </span>
+                            <span className="text-muted-foreground"> / {u.translationsLimit}</span>
+                          </td>
+                          <td className="px-4 py-3 text-muted-foreground">{formatDate(u.subscriptionExpiresAt)}</td>
+                          <td className="px-4 py-3 text-muted-foreground">
+                            {u.lastPaymentAmount != null ? (
+                              <div>
+                                <div className="text-foreground">{formatAmount(u.lastPaymentAmount)}</div>
+                                <div className="text-xs">{formatDate(u.lastPaymentDate)}</div>
+                              </div>
+                            ) : "—"}
+                          </td>
+                          <td className="px-4 py-3 text-muted-foreground">{formatDate(u.createdAt)}</td>
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              onClick={() => openEdit(u)}
+                              className="text-xs text-primary hover:text-primary/80 transition-colors"
+                            >
+                              Изменить
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {pages > 1 && (
+                <div className="flex items-center justify-center gap-2 px-4 py-3 border-t border-white/5">
+                  <button
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page === 1}
+                    className="p-1.5 rounded hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="text-sm text-muted-foreground">
+                    {page} / {pages}
+                  </span>
+                  <button
+                    onClick={() => setPage((p) => Math.min(pages, p + 1))}
+                    disabled={page === pages}
+                    className="p-1.5 rounded hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* Payments tab */}
+        {activeTab === "payments" && (
+          <>
+            <div className="flex gap-2 flex-wrap">
+              {[
+                { value: "", label: "Все" },
+                { value: "pending", label: "Ожидание" },
+                { value: "success", label: "Успешно" },
+                { value: "fail", label: "Ошибка" },
+                { value: "refunded", label: "Возврат" },
+              ].map(({ value, label }) => (
+                <button
+                  key={value}
+                  onClick={() => { setPaymentsStatusFilter(value); setPaymentsPage(1); }}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border ${
+                    paymentsStatusFilter === value
+                      ? "bg-primary/20 border-primary text-primary"
+                      : "bg-white/5 border-white/10 text-muted-foreground hover:border-white/20"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="bg-card border border-white/5 rounded-xl overflow-hidden">
+              <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">
+                  {paymentsTotal > 0 ? `${paymentsTotal} транзакций` : "Нет транзакций"}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  Страница {paymentsPage} из {paymentsPages}
+                </span>
+              </div>
+
+              {paymentsLoading ? (
+                <div className="flex items-center justify-center py-16">
+                  <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                </div>
+              ) : payments.length === 0 ? (
+                <div className="text-center py-16 text-muted-foreground text-sm">Нет транзакций</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-muted-foreground border-b border-white/5">
+                        <th className="px-4 py-2.5 font-medium">Заказ</th>
+                        <th className="px-4 py-2.5 font-medium">Пользователь</th>
+                        <th className="px-4 py-2.5 font-medium">Сумма</th>
+                        <th className="px-4 py-2.5 font-medium">Статус</th>
+                        <th className="px-4 py-2.5 font-medium">Подписка</th>
+                        <th className="px-4 py-2.5 font-medium">Дата</th>
+                        <th className="px-4 py-2.5" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {payments.map((p) => (
+                        <tr key={p.id} className="border-b border-white/5 last:border-0 hover:bg-white/2 transition-colors">
+                          <td className="px-4 py-3">
+                            <div className="font-mono text-xs text-muted-foreground">{p.orderId}</div>
+                            {p.tBankPaymentId && (
+                              <div className="text-xs text-muted-foreground/60 mt-0.5">TBank: {p.tBankPaymentId}</div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-foreground">{p.userEmail ?? "—"}</td>
+                          <td className="px-4 py-3 font-medium">{formatAmount(p.amount)}</td>
+                          <td className="px-4 py-3"><PaymentStatusBadge status={p.status} /></td>
+                          <td className="px-4 py-3">
+                            {p.subscriptionStatus ? <StatusBadge status={p.subscriptionStatus} /> : "—"}
+                          </td>
+                          <td className="px-4 py-3 text-muted-foreground">{formatDate(p.createdAt)}</td>
+                          <td className="px-4 py-3 text-right">
+                            {p.status === "success" && p.subscriptionStatus !== "active" && (
+                              <button
+                                onClick={() => activateSubscription(p.userId)}
+                                disabled={activatingUserId === p.userId}
+                                className="text-xs text-emerald-400 hover:text-emerald-300 transition-colors disabled:opacity-50"
+                              >
+                                {activatingUserId === p.userId ? "..." : "Активировать"}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {paymentsPages > 1 && (
+                <div className="flex items-center justify-center gap-2 px-4 py-3 border-t border-white/5">
+                  <button
+                    onClick={() => setPaymentsPage((p) => Math.max(1, p - 1))}
+                    disabled={paymentsPage === 1}
+                    className="p-1.5 rounded hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="text-sm text-muted-foreground">
+                    {paymentsPage} / {paymentsPages}
+                  </span>
+                  <button
+                    onClick={() => setPaymentsPage((p) => Math.min(paymentsPages, p + 1))}
+                    disabled={paymentsPage === paymentsPages}
+                    className="p-1.5 rounded hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* Settings tab */}
+        {activeTab === "settings" && (
+          <div className="space-y-6 max-w-xl">
+            {/* Payment settings form */}
+            <div className="bg-card border border-white/5 rounded-xl p-6 space-y-4">
+              <h2 className="font-semibold text-sm">Параметры подписки</h2>
+
+              <div>
+                <label className="block text-sm font-medium text-muted-foreground mb-1.5">
+                  Цена подписки (₽)
+                </label>
+                <input
+                  type="text"
+                  value={settingsForm.subscription_price_rub}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, subscription_price_rub: e.target.value }))}
+                  className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
+                  placeholder="299"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-muted-foreground mb-1.5">
+                  Период подписки (дней)
+                </label>
+                <input
+                  type="text"
+                  value={settingsForm.subscription_days}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, subscription_days: e.target.value }))}
+                  className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
+                  placeholder="30"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-muted-foreground mb-1.5">
+                  Название магазина
+                </label>
+                <input
+                  type="text"
+                  value={settingsForm.shop_name}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, shop_name: e.target.value }))}
+                  className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
+                  placeholder="OneClickGPT"
+                />
+              </div>
+
+              {settingsError && <div className="text-sm text-red-400">{settingsError}</div>}
+
+              <button
+                onClick={saveSettings}
+                disabled={settingsSaving}
+                className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-lg hover:bg-primary/90 disabled:opacity-50 transition-colors"
+              >
+                {settingsSaving ? (
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : settingsSaved ? (
+                  <><Check className="w-4 h-4" /> Сохранено</>
+                ) : (
+                  "Сохранить"
+                )}
+              </button>
+            </div>
+
+            {/* TBank integration checklist */}
+            <div className="bg-card border border-white/5 rounded-xl p-6 space-y-4">
+              <h2 className="font-semibold text-sm">Интеграция Т-Банк Эквайринг</h2>
+              <p className="text-xs text-muted-foreground">
+                Добавьте переменные окружения в настройках Replit, чтобы активировать приём платежей.
+              </p>
+
+              {tBankStatus ? (
+                <div className="space-y-2">
+                  {([
+                    { key: "TBANK_TERMINAL_KEY" as const, label: "Terminal Key" },
+                    { key: "TBANK_SECRET_KEY" as const, label: "Secret Key" },
+                    { key: "TBANK_API_URL" as const, label: "API URL" },
+                  ] as const).map(({ key, label }) => (
+                    <div key={key} className="flex items-center gap-3">
+                      {tBankStatus[key] ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      ) : (
+                        <XCircle className="w-4 h-4 text-red-400 shrink-0" />
+                      )}
+                      <div>
+                        <span className="text-sm font-mono">{key}</span>
+                        <span className="text-xs text-muted-foreground ml-2">({label})</span>
+                      </div>
+                      <span className={`ml-auto text-xs font-medium ${tBankStatus[key] ? "text-emerald-400" : "text-red-400"}`}>
+                        {tBankStatus[key] ? "добавлена" : "не добавлена"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center justify-center py-4">
+                  <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                </div>
+              )}
+
+              {tBankStatus && (
+                <div className={`text-xs px-3 py-2 rounded-lg ${
+                  Object.values(tBankStatus).every(Boolean)
+                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                    : "bg-yellow-500/10 text-yellow-400 border border-yellow-500/20"
+                }`}>
+                  {Object.values(tBankStatus).every(Boolean)
+                    ? "Эквайринг настроен — приём платежей активен"
+                    : "Добавьте все три переменные, чтобы включить оплату"}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </main>
 
       {/* Edit modal */}
@@ -352,7 +775,6 @@ export default function Admin() {
             </div>
 
             <div className="px-6 py-5 space-y-4">
-              {/* Subscription status */}
               <div>
                 <label className="block text-sm font-medium text-muted-foreground mb-1.5">Статус подписки</label>
                 <div className="flex gap-2">
@@ -372,7 +794,6 @@ export default function Admin() {
                 </div>
               </div>
 
-              {/* Subscription expires */}
               <div>
                 <label className="block text-sm font-medium text-muted-foreground mb-1.5">Подписка действует до</label>
                 <input
@@ -384,7 +805,6 @@ export default function Admin() {
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                {/* Translations used */}
                 <div>
                   <label className="block text-sm font-medium text-muted-foreground mb-1.5">Использовано</label>
                   <input
@@ -395,8 +815,6 @@ export default function Admin() {
                     className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
                   />
                 </div>
-
-                {/* Translations limit */}
                 <div>
                   <label className="block text-sm font-medium text-muted-foreground mb-1.5">Лимит переводов</label>
                   <input
@@ -409,7 +827,6 @@ export default function Admin() {
                 </div>
               </div>
 
-              {/* emailVerified toggle */}
               <label className="flex items-center gap-3 cursor-pointer select-none">
                 <div
                   onClick={() => setEditState((p) => p ? { ...p, emailVerified: !p.emailVerified } : p)}
@@ -420,7 +837,6 @@ export default function Admin() {
                 <span className="text-sm text-muted-foreground">Email подтверждён</span>
               </label>
 
-              {/* isAdmin toggle */}
               <label className="flex items-center gap-3 cursor-pointer select-none">
                 <div
                   onClick={() => setEditState((p) => p ? { ...p, isAdmin: !p.isAdmin } : p)}
@@ -431,9 +847,7 @@ export default function Admin() {
                 <span className="text-sm text-muted-foreground">Права администратора</span>
               </label>
 
-              {saveError && (
-                <div className="text-sm text-red-400">{saveError}</div>
-              )}
+              {saveError && <div className="text-sm text-red-400">{saveError}</div>}
             </div>
 
             <div className="px-6 pb-5 flex gap-3">

@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { usersTable } from "@workspace/db/schema";
+import { usersTable, paymentsTable, appSettingsTable } from "@workspace/db/schema";
 import { eq, ilike, or, desc, count, sql } from "drizzle-orm";
 import { requireAdmin } from "../middlewares/jwtMiddleware.js";
+import { getSettings, setSetting } from "../lib/settings.js";
 import { z } from "zod/v4";
 
 const router = Router();
@@ -48,6 +49,17 @@ router.get("/admin/users", async (req, res) => {
       )
     : undefined;
 
+  const lastPaymentSubq = db
+    .selectDistinctOn([paymentsTable.userId], {
+      userId: paymentsTable.userId,
+      amount: paymentsTable.amount,
+      createdAt: paymentsTable.createdAt,
+    })
+    .from(paymentsTable)
+    .where(eq(paymentsTable.status, "success"))
+    .orderBy(paymentsTable.userId, desc(paymentsTable.createdAt))
+    .as("last_payment");
+
   const [users, [{ total }]] = await Promise.all([
     db
       .select({
@@ -61,8 +73,11 @@ router.get("/admin/users", async (req, res) => {
         isAdmin: usersTable.isAdmin,
         emailVerified: usersTable.emailVerified,
         createdAt: usersTable.createdAt,
+        lastPaymentAmount: lastPaymentSubq.amount,
+        lastPaymentDate: lastPaymentSubq.createdAt,
       })
       .from(usersTable)
+      .leftJoin(lastPaymentSubq, eq(usersTable.id, lastPaymentSubq.userId))
       .where(where)
       .orderBy(desc(usersTable.createdAt))
       .limit(limit)
@@ -131,6 +146,82 @@ router.patch("/admin/users/:id", async (req, res) => {
   }
 
   res.json({ user });
+});
+
+// ── Payments list ─────────────────────────────────────────────────────────
+
+router.get("/admin/payments", async (req, res) => {
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 25));
+  const statusFilter = req.query.status ? String(req.query.status) : null;
+  const offset = (page - 1) * limit;
+
+  const where = statusFilter
+    ? eq(paymentsTable.status, statusFilter as "pending" | "success" | "fail" | "refunded")
+    : undefined;
+
+  const [payments, [{ total }]] = await Promise.all([
+    db
+      .select({
+        id: paymentsTable.id,
+        orderId: paymentsTable.orderId,
+        amount: paymentsTable.amount,
+        currency: paymentsTable.currency,
+        status: paymentsTable.status,
+        tBankPaymentId: paymentsTable.tBankPaymentId,
+        createdAt: paymentsTable.createdAt,
+        userId: paymentsTable.userId,
+        userEmail: usersTable.email,
+        subscriptionStatus: usersTable.subscriptionStatus,
+      })
+      .from(paymentsTable)
+      .leftJoin(usersTable, eq(paymentsTable.userId, usersTable.id))
+      .where(where)
+      .orderBy(desc(paymentsTable.createdAt))
+      .limit(limit)
+      .offset(offset),
+    db.select({ total: count() }).from(paymentsTable).where(where),
+  ]);
+
+  res.json({ payments, total, page, limit, pages: Math.ceil(Number(total) / limit) });
+});
+
+// ── Settings ──────────────────────────────────────────────────────────────
+
+router.get("/admin/settings", async (_req, res) => {
+  const settings = await getSettings();
+  res.json({ settings });
+});
+
+const settingsUpdateSchema = z.object({
+  subscription_price_rub: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+  subscription_days: z.string().regex(/^\d+$/).optional(),
+  shop_name: z.string().min(1).max(100).optional(),
+});
+
+router.patch("/admin/settings", async (req, res) => {
+  const parsed = settingsUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Ошибка валидации" });
+    return;
+  }
+
+  for (const [key, value] of Object.entries(parsed.data)) {
+    if (value !== undefined) {
+      await setSetting(key, value);
+    }
+  }
+
+  const settings = await getSettings();
+  res.json({ settings });
+});
+
+router.get("/admin/settings/tbank-status", (_req, res) => {
+  res.json({
+    TBANK_TERMINAL_KEY: !!process.env.TBANK_TERMINAL_KEY,
+    TBANK_SECRET_KEY: !!process.env.TBANK_SECRET_KEY,
+    TBANK_API_URL: !!process.env.TBANK_API_URL,
+  });
 });
 
 export default router;

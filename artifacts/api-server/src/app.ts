@@ -3,6 +3,7 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { initDefaultSettings } from "./lib/settings.js";
 
 const app: Express = express();
 
@@ -35,5 +36,9 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
+
+initDefaultSettings().catch((err: unknown) => {
+  logger.error({ err }, "Failed to initialize default settings");
+});
 
 export default app;

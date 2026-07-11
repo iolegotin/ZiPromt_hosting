@@ -1,0 +1,216 @@
+import { Router } from "express";
+import crypto from "crypto";
+import { db } from "@workspace/db";
+import { paymentsTable, usersTable } from "@workspace/db/schema";
+import { eq } from "drizzle-orm";
+import { requireAuth } from "../middlewares/jwtMiddleware.js";
+import { getSetting } from "../lib/settings.js";
+import { z } from "zod/v4";
+
+const router = Router();
+
+function tbankConfigured(): boolean {
+  return !!(
+    process.env.TBANK_TERMINAL_KEY &&
+    process.env.TBANK_SECRET_KEY &&
+    process.env.TBANK_API_URL
+  );
+}
+
+function generateOrderId(): string {
+  return `order_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
+}
+
+/**
+ * T-Bank token algorithm (official spec):
+ * 1. Take all flat scalar params (string/number/boolean), exclude objects/arrays
+ * 2. Add Password = secretKey into the param set
+ * 3. Sort all params by key alphabetically
+ * 4. Concatenate values (not keys) in sorted order
+ * 5. SHA-256 the concatenated string (hex output)
+ */
+function tbankToken(params: Record<string, unknown>, secretKey: string): string {
+  const signable: Record<string, unknown> = { ...params, Password: secretKey };
+  const sorted = Object.entries(signable)
+    .filter(([, v]) => typeof v === "string" || typeof v === "number" || typeof v === "boolean")
+    .sort(([a], [b]) => a.localeCompare(b));
+  const concatenated = sorted.map(([, v]) => String(v)).join("");
+  return crypto.createHash("sha256").update(concatenated).digest("hex");
+}
+
+/**
+ * Verify T-Bank callback signature:
+ * Remove Token from body, add Password = secretKey, sort by key, concat values, SHA-256.
+ */
+function verifyTBankSignature(body: Record<string, unknown>, secretKey: string): boolean {
+  const { Token: receivedToken, ...rest } = body;
+  const expected = tbankToken(rest, secretKey);
+  return expected === receivedToken;
+}
+
+router.post("/payments/init", requireAuth, async (req, res) => {
+  if (!tbankConfigured()) {
+    res.status(503).json({ error: "Эквайринг не настроен. Пожалуйста, добавьте TBANK_TERMINAL_KEY, TBANK_SECRET_KEY и TBANK_API_URL." });
+    return;
+  }
+
+  const userId = req.jwtUser!.userId;
+  const [user] = await db
+    .select({ id: usersTable.id, email: usersTable.email, subscriptionStatus: usersTable.subscriptionStatus })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+
+  if (!user) {
+    res.status(404).json({ error: "Пользователь не найден" });
+    return;
+  }
+
+  if (user.subscriptionStatus === "active") {
+    res.status(400).json({ error: "Подписка уже активна" });
+    return;
+  }
+
+  const priceStr = await getSetting("subscription_price_rub");
+  const amountKopecks = Math.round(parseFloat(priceStr) * 100);
+  const shopName = await getSetting("shop_name");
+  const orderId = generateOrderId();
+
+  const [payment] = await db
+    .insert(paymentsTable)
+    .values({
+      userId,
+      orderId,
+      amount: amountKopecks,
+      currency: "RUB",
+      status: "pending",
+    })
+    .returning({ id: paymentsTable.id, orderId: paymentsTable.orderId });
+
+  const terminalKey = process.env.TBANK_TERMINAL_KEY!;
+  const secretKey = process.env.TBANK_SECRET_KEY!;
+  const apiUrl = process.env.TBANK_API_URL!;
+
+  const signable: Record<string, unknown> = {
+    TerminalKey: terminalKey,
+    Amount: amountKopecks,
+    OrderId: orderId,
+    Description: `Подписка ${shopName}`,
+  };
+
+  const token = tbankToken(signable, secretKey);
+
+  const payload = {
+    ...signable,
+    EMAIL: user.email,
+    Token: token,
+  };
+
+  try {
+    const tbankRes = await fetch(`${apiUrl}/Init`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const tbankData = await tbankRes.json() as Record<string, unknown>;
+
+    if (!tbankData.Success || !tbankData.PaymentURL) {
+      req.log.error({ tbankData }, "TBank Init failed");
+      await db.update(paymentsTable).set({ status: "fail" }).where(eq(paymentsTable.id, payment.id));
+      res.status(502).json({ error: "Ошибка инициализации платежа" });
+      return;
+    }
+
+    await db
+      .update(paymentsTable)
+      .set({ tBankPaymentId: String(tbankData.PaymentId) })
+      .where(eq(paymentsTable.id, payment.id));
+
+    res.json({ paymentUrl: tbankData.PaymentURL, orderId });
+  } catch (err) {
+    req.log.error({ err }, "TBank Init request failed");
+    await db.update(paymentsTable).set({ status: "fail" }).where(eq(paymentsTable.id, payment.id));
+    res.status(502).json({ error: "Ошибка соединения с платёжным шлюзом" });
+  }
+});
+
+const callbackBodySchema = z.object({
+  TerminalKey: z.string(),
+  OrderId: z.string(),
+  Success: z.boolean(),
+  Status: z.string(),
+  PaymentId: z.union([z.string(), z.number()]),
+  Token: z.string().optional(),
+}).passthrough();
+
+router.post("/payments/callback", async (req, res) => {
+  if (!tbankConfigured()) {
+    res.status(503).json({ error: "Эквайринг не настроен. Пожалуйста, добавьте TBANK_TERMINAL_KEY, TBANK_SECRET_KEY и TBANK_API_URL." });
+    return;
+  }
+
+  const parsed = callbackBodySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Некорректный запрос" });
+    return;
+  }
+
+  const data = parsed.data;
+
+  const valid = verifyTBankSignature(req.body as Record<string, unknown>, process.env.TBANK_SECRET_KEY!);
+  if (!valid) {
+    req.log.warn({ orderId: data.OrderId }, "TBank callback signature mismatch");
+    res.status(400).json({ error: "Неверная подпись" });
+    return;
+  }
+
+  const [payment] = await db
+    .select()
+    .from(paymentsTable)
+    .where(eq(paymentsTable.orderId, data.OrderId))
+    .limit(1);
+
+  if (!payment) {
+    req.log.warn({ orderId: data.OrderId }, "Payment not found for callback");
+    res.status(404).json({ error: "Платёж не найден" });
+    return;
+  }
+
+  const tbankStatus = data.Status.toUpperCase();
+  let newStatus: "pending" | "success" | "fail" | "refunded" = "pending";
+
+  if (tbankStatus === "CONFIRMED" || tbankStatus === "AUTHORIZED") {
+    newStatus = "success";
+  } else if (tbankStatus === "REJECTED" || tbankStatus === "CANCELED" || tbankStatus === "DEADLINE_EXPIRED") {
+    newStatus = "fail";
+  } else if (tbankStatus === "REFUNDED" || tbankStatus === "PARTIAL_REFUNDED" || tbankStatus === "REVERSED") {
+    newStatus = "refunded";
+  }
+
+  await db
+    .update(paymentsTable)
+    .set({
+      status: newStatus,
+      tBankPaymentId: String(data.PaymentId),
+    })
+    .where(eq(paymentsTable.orderId, data.OrderId));
+
+  if (newStatus === "success") {
+    const subscriptionDaysStr = await getSetting("subscription_days");
+    const days = parseInt(subscriptionDaysStr, 10) || 30;
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + days);
+
+    await db
+      .update(usersTable)
+      .set({
+        subscriptionStatus: "active",
+        subscriptionExpiresAt: expiresAt,
+      })
+      .where(eq(usersTable.id, payment.userId));
+  }
+
+  res.json({ ok: true });
+});
+
+export default router;

@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
-import { Zap, LogOut, CheckCircle, Clock, ShieldCheck, MailWarning } from "lucide-react";
+import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, ExternalLink } from "lucide-react";
 
 export default function Dashboard() {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
   const [, setLocation] = useLocation();
   const [resendStatus, setResendStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [payStatus, setPayStatus] = useState<"idle" | "loading" | "error" | "unavailable">("idle");
+  const [payError, setPayError] = useState("");
 
   async function handleResendVerification() {
     setResendStatus("sending");
@@ -16,6 +18,28 @@ export default function Dashboard() {
       setResendStatus(res.ok ? "sent" : "error");
     } catch {
       setResendStatus("error");
+    }
+  }
+
+  async function handlePay() {
+    setPayStatus("loading");
+    setPayError("");
+    try {
+      const res = await apiFetch("/payments/init", { method: "POST" });
+      if (res.status === 503) {
+        setPayStatus("unavailable");
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        setPayError(data.error ?? "Ошибка инициализации платежа");
+        setPayStatus("error");
+        return;
+      }
+      window.location.href = data.paymentUrl;
+    } catch {
+      setPayError("Ошибка соединения. Попробуйте позже.");
+      setPayStatus("error");
     }
   }
 
@@ -167,17 +191,44 @@ export default function Dashboard() {
                   Неограниченное количество переводов во всех сервисах
                 </p>
               </div>
-              <Clock className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+              <ExternalLink className="w-5 h-5 text-primary shrink-0 mt-0.5" />
             </div>
-            <button
-              disabled
-              className="mt-5 w-full h-11 rounded-lg bg-primary text-primary-foreground font-semibold text-sm opacity-60 cursor-not-allowed"
-            >
-              Оплата скоро будет доступна
-            </button>
-            <p className="text-center text-xs text-muted-foreground mt-3">
-              Подключаем Т-Банк Эквайринг — скоро откроем оплату
-            </p>
+
+            {payStatus === "unavailable" ? (
+              <>
+                <button
+                  disabled
+                  className="mt-5 w-full h-11 rounded-lg bg-primary text-primary-foreground font-semibold text-sm opacity-60 cursor-not-allowed"
+                >
+                  Оплата скоро будет доступна
+                </button>
+                <p className="text-center text-xs text-muted-foreground mt-3">
+                  Подключаем Т-Банк Эквайринг — скоро откроем оплату
+                </p>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={handlePay}
+                  disabled={payStatus === "loading"}
+                  className="mt-5 w-full h-11 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 disabled:opacity-70 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+                >
+                  {payStatus === "loading" ? (
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    "Оплатить 299 ₽/мес"
+                  )}
+                </button>
+                {payStatus === "error" && (
+                  <p className="text-center text-xs text-red-400 mt-2">{payError}</p>
+                )}
+                {payStatus === "idle" && (
+                  <p className="text-center text-xs text-muted-foreground mt-3">
+                    Безопасная оплата через Т-Банк Эквайринг
+                  </p>
+                )}
+              </>
+            )}
           </div>
         )}
 
