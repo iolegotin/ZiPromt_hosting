@@ -789,6 +789,74 @@ describe("POST /api/payments/callback — signature verification", () => {
     expect(user.subscriptionExpiresAt).toBeNull();
   });
 
+  it("stale CONFIRMED for older pending payment arrives after newer refund downgraded user → subscription stays free", async () => {
+    const olderOrderId = `order_older_pending_${Date.now()}`;
+    const newerOrderId = `order_newer_refunded_${Date.now()}`;
+
+    // Insert older payment A in "pending" state (never marked refunded in the DB)
+    const olderTime = new Date(Date.now() - 10_000);
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: olderOrderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+      createdAt: olderTime,
+    });
+
+    // A small gap to ensure createdAt ordering is unambiguous
+    await new Promise((r) => setTimeout(r, 5));
+
+    // Insert newer payment B as "success" (it was confirmed)
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: newerOrderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "success",
+    });
+
+    // Set user as active (as if the CONFIRMED for B already ran)
+    await db
+      .update(usersTable)
+      .set({
+        subscriptionStatus: "active",
+        subscriptionExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      })
+      .where(eq(usersTable.id, userId));
+
+    // Refund payment B → deferred downgrade fires → user becomes free
+    const refundBody = makeCallbackBody(newerOrderId, "REFUNDED", true, SECRET_KEY, TERMINAL_KEY, "pay-newer-refunded");
+    const refundRes = await request(app).post("/api/payments/callback").send(refundBody);
+    expect(refundRes.status).toBe(200);
+    expect(refundRes.body.ok).toBe(true);
+
+    // Wait for the deferred downgrade (REFUND_DOWNGRADE_DELAY_MS=0)
+    await new Promise((r) => setTimeout(r, 300));
+
+    const [afterRefund] = await db
+      .select({ subscriptionStatus: usersTable.subscriptionStatus })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+    expect(afterRefund.subscriptionStatus).toBe("free");
+
+    // Now a stale CONFIRMED callback arrives for older payment A (still "pending" in DB)
+    const staleConfirmedBody = makeCallbackBody(olderOrderId, "CONFIRMED", true, SECRET_KEY, TERMINAL_KEY, "pay-older-stale");
+    const staleRes = await request(app).post("/api/payments/callback").send(staleConfirmedBody);
+
+    expect(staleRes.status).toBe(200);
+    expect(staleRes.body.ok).toBe(true);
+
+    // Subscription must stay "free" — the stale callback must NOT re-activate it
+    const [user] = await db
+      .select({ subscriptionStatus: usersTable.subscriptionStatus, subscriptionExpiresAt: usersTable.subscriptionExpiresAt })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(user.subscriptionStatus).toBe("free");
+    expect(user.subscriptionExpiresAt).toBeNull();
+  });
+
   it("out-of-order callbacks: REFUNDED arrives first then CONFIRMED → subscription stays free", async () => {
     const orderId = `order_out_of_order_${Date.now()}`;
     await db.insert(paymentsTable).values({

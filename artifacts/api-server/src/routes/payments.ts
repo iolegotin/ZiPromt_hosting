@@ -338,6 +338,45 @@ router.post("/payments/callback", async (req, res) => {
     .where(eq(paymentsTable.orderId, data.OrderId));
 
   if (newStatus === "success") {
+    // Guard against a stale CONFIRMED for an older payment re-activating a subscription
+    // that was already downgraded by a newer refund. Check whether a newer "refunded"
+    // payment exists AND no even-newer "success" payment supersedes it.
+    const [newerRefund] = await db
+      .select({ id: paymentsTable.id, createdAt: paymentsTable.createdAt })
+      .from(paymentsTable)
+      .where(
+        and(
+          eq(paymentsTable.userId, payment.userId),
+          eq(paymentsTable.status, "refunded"),
+          gt(paymentsTable.createdAt, payment.createdAt),
+        ),
+      )
+      .orderBy(desc(paymentsTable.createdAt))
+      .limit(1);
+
+    if (newerRefund) {
+      const [newerSuccessAfterRefund] = await db
+        .select({ id: paymentsTable.id })
+        .from(paymentsTable)
+        .where(
+          and(
+            eq(paymentsTable.userId, payment.userId),
+            eq(paymentsTable.status, "success"),
+            gt(paymentsTable.createdAt, newerRefund.createdAt),
+          ),
+        )
+        .limit(1);
+
+      if (!newerSuccessAfterRefund) {
+        req.log.warn(
+          { orderId: data.OrderId, newerRefundId: newerRefund.id },
+          "CONFIRMED/AUTHORIZED callback ignored — newer refund already downgraded the subscription",
+        );
+        res.json({ ok: true });
+        return;
+      }
+    }
+
     const subscriptionDaysStr = await getSetting("subscription_days");
     const days = parseInt(subscriptionDaysStr, 10) || 30;
     const expiresAt = new Date();
