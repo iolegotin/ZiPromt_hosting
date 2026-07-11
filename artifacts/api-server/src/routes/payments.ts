@@ -2,7 +2,7 @@ import { Router } from "express";
 import crypto from "crypto";
 import { db } from "@workspace/db";
 import { paymentsTable, usersTable } from "@workspace/db/schema";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/jwtMiddleware.js";
 import { getSetting } from "../lib/settings.js";
 import { z } from "zod/v4";
@@ -143,9 +143,10 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     const withUrl = pendingRows.filter(r => r.paymentUrl != null);
     const tBankIdsToCancel: string[] = [];
     if (withUrl.length > 0) {
-      await tx.execute(
-        sql`UPDATE ${paymentsTable} SET status = 'fail' WHERE id = ANY(${withUrl.map(r => r.id)})`,
-      );
+      await tx
+        .update(paymentsTable)
+        .set({ status: "fail" })
+        .where(inArray(paymentsTable.id, withUrl.map(r => r.id)));
       // Collect T-Bank payment IDs so we can cancel them after the transaction commits
       for (const r of withUrl) {
         if (r.tBankPaymentId) tBankIdsToCancel.push(r.tBankPaymentId);
@@ -159,9 +160,10 @@ router.post("/payments/init", requireAuth, async (req, res) => {
 
     const staleIds = pendingRows.filter(r => r.paymentUrl == null && r.createdAt < inFlightCutoff).map(r => r.id);
     if (staleIds.length > 0) {
-      await tx.execute(
-        sql`UPDATE ${paymentsTable} SET status = 'fail' WHERE id = ANY(${staleIds})`,
-      );
+      await tx
+        .update(paymentsTable)
+        .set({ status: "fail" })
+        .where(inArray(paymentsTable.id, staleIds));
     }
 
     const orderId = generateOrderId();
