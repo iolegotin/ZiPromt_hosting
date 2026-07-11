@@ -341,28 +341,45 @@ router.post("/payments/callback", async (req, res) => {
         subscriptionExpiresAt: expiresAt,
       })
       .where(eq(usersTable.id, payment.userId));
-  } else if (isFullRefund) {
-    const [newerSuccess] = await db
-      .select({ id: paymentsTable.id })
-      .from(paymentsTable)
-      .where(
-        and(
-          eq(paymentsTable.userId, payment.userId),
-          eq(paymentsTable.status, "success"),
-          gt(paymentsTable.createdAt, payment.createdAt),
-        ),
-      )
-      .limit(1);
 
-    if (!newerSuccess) {
-      await db
-        .update(usersTable)
-        .set({
-          subscriptionStatus: "free",
-          subscriptionExpiresAt: null,
-        })
-        .where(eq(usersTable.id, payment.userId));
-    }
+    res.json({ ok: true });
+    return;
+  }
+
+  if (isFullRefund) {
+    res.json({ ok: true });
+
+    setTimeout(
+      async () => {
+        try {
+          const [newerSuccess] = await db
+            .select({ id: paymentsTable.id })
+            .from(paymentsTable)
+            .where(
+              and(
+                eq(paymentsTable.userId, payment.userId),
+                eq(paymentsTable.status, "success"),
+                gt(paymentsTable.createdAt, payment.createdAt),
+              ),
+            )
+            .limit(1);
+
+          if (!newerSuccess) {
+            await db
+              .update(usersTable)
+              .set({
+                subscriptionStatus: "free",
+                subscriptionExpiresAt: null,
+              })
+              .where(eq(usersTable.id, payment.userId));
+          }
+        } catch (err) {
+          req.log.error({ err, orderId: data.OrderId }, "Deferred refund downgrade failed");
+        }
+      },
+      5_000,
+    );
+    return;
   }
 
   res.json({ ok: true });
