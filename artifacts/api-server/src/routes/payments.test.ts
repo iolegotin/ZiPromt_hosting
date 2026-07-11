@@ -834,6 +834,68 @@ describe("POST /api/payments/init — pending with stored URL (dedup invalidatio
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
+
+  it("Cancel Success=false response — req.log.error is called with tBankPaymentId and data", async () => {
+    const stalePaymentId = "pay-stale-cancel-success-false";
+    const oldOrderId = `order_cancel_success_false_${Date.now()}`;
+
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: oldOrderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+      paymentUrl: "https://securepay.tinkoff.ru/pay/stale-success-false",
+      tBankPaymentId: stalePaymentId,
+    });
+
+    const cancelResponseData = { Success: false, ErrorCode: "9999", Message: "Simulated failure" };
+
+    // Capture the child logger that pino-http attaches to req.log so we can
+    // verify that its error method is called when the Cancel response has Success=false.
+    let errorSpy: ReturnType<typeof vi.spyOn> | null = null;
+    const origChild = logger.child.bind(logger);
+    vi.spyOn(logger, "child").mockImplementation((bindings, options?) => {
+      const child = origChild(bindings, options as Parameters<typeof logger.child>[1]);
+      errorSpy = vi.spyOn(child, "error");
+      return child;
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/Cancel")) {
+          return { json: async () => cancelResponseData };
+        }
+        return {
+          json: async () => ({
+            Success: true,
+            PaymentURL: "https://securepay.tinkoff.ru/pay/new-after-success-false",
+            PaymentId: "pay-new-after-success-false",
+          }),
+        };
+      }),
+    );
+
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    // Wait for the fire-and-forget cancel to settle before asserting on the logger.
+    await Promise.all(_testHooks.lastCancelPromises);
+
+    // Assert before restoring mocks so spy call records are still intact.
+    expect(res.status).toBe(200);
+    expect(errorSpy).not.toBeNull();
+    expect(errorSpy!).toHaveBeenCalledWith(
+      { tBankPaymentId: stalePaymentId, data: cancelResponseData },
+      "TBank Cancel returned failure",
+    );
+
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 });
 
 describe("POST /api/payments/init — T-Bank Init returns Success=false", () => {
