@@ -31,7 +31,7 @@ export async function sendVerificationEmail(email: string, token: string): Promi
             <table cellpadding="0" cellspacing="0">
               <tr>
                 <td style="vertical-align:middle;padding-right:10px">
-                  <div style="width:36px;height:36px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:8px;text-align:center;line-height:36px;font-size:18px;font-weight:700;color:#fff">O</div>
+                  <img src="${BASE_URL}/logo-email.png" width="36" height="36" alt="OneClickGPT" style="display:block;border-radius:8px">
                 </td>
                 <td style="vertical-align:middle">
                   <span style="font-size:16px;font-weight:700;color:#e0e0ff;letter-spacing:-0.3px">OneClickGPT</span>
