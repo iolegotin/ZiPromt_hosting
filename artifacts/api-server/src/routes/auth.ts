@@ -119,6 +119,7 @@ router.get("/auth/me", requireAuth, async (req, res) => {
     translationsLimit: usersTable.translationsLimit,
     subscriptionStatus: usersTable.subscriptionStatus,
     subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+    autoRenew: usersTable.autoRenew,
     isAdmin: usersTable.isAdmin,
     emailVerified: usersTable.emailVerified,
     createdAt: usersTable.createdAt,
@@ -218,6 +219,19 @@ router.post("/auth/resend-verification", requireAuth, async (req, res) => {
   }
 
   res.json({ success: true });
+});
+
+// Toggle auto-renewal
+router.patch("/auth/auto-renew", requireAuth, async (req, res) => {
+  const parsed = z.object({ autoRenew: z.boolean() }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Некорректные данные" });
+    return;
+  }
+  await db.update(usersTable)
+    .set({ autoRenew: parsed.data.autoRenew })
+    .where(eq(usersTable.id, req.jwtUser!.userId));
+  res.json({ success: true, autoRenew: parsed.data.autoRenew });
 });
 
 router.post("/auth/logout", (_req, res) => {

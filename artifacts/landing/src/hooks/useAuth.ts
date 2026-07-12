@@ -10,6 +10,7 @@ export interface AuthUser {
   translationsLimit: number;
   subscriptionStatus: "free" | "active" | "expired";
   subscriptionExpiresAt: string | null;
+  autoRenew: boolean;
   isAdmin?: boolean;
   emailVerified?: boolean;
 }

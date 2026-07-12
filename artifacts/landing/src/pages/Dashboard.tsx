@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
-import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, ExternalLink } from "lucide-react";
+import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, ExternalLink, RefreshCw } from "lucide-react";
 
 export default function Dashboard() {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
@@ -10,6 +10,12 @@ export default function Dashboard() {
   const [resendStatus, setResendStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [payStatus, setPayStatus] = useState<"idle" | "loading" | "error" | "unavailable">("idle");
   const [payError, setPayError] = useState("");
+  const [autoRenew, setAutoRenew] = useState(false);
+  const [togglingAutoRenew, setTogglingAutoRenew] = useState(false);
+
+  useEffect(() => {
+    if (user) setAutoRenew(user.autoRenew ?? false);
+  }, [user]);
 
   async function handleResendVerification() {
     setResendStatus("sending");
@@ -71,6 +77,19 @@ export default function Dashboard() {
   const remaining = limit - used;
   const percent = Math.min((used / limit) * 100, 100);
   const isUnlimited = user.subscriptionStatus === "active";
+
+  async function toggleAutoRenew(value: boolean) {
+    setTogglingAutoRenew(true);
+    try {
+      const res = await apiFetch("/auth/auto-renew", {
+        method: "PATCH",
+        body: JSON.stringify({ autoRenew: value }),
+      });
+      if (res.ok) setAutoRenew(value);
+    } finally {
+      setTogglingAutoRenew(false);
+    }
+  }
 
   function handleLogout() {
     logout();
@@ -146,21 +165,51 @@ export default function Dashboard() {
           </div>
 
           {isUnlimited ? (
-            <div className="space-y-1">
-              <div className="flex items-center gap-3 text-primary">
-                <CheckCircle className="w-5 h-5" />
-                <span className="font-medium">Неограниченное количество переводов</span>
+            <div className="space-y-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-3 text-primary">
+                  <CheckCircle className="w-5 h-5" />
+                  <span className="font-medium">Неограниченное количество переводов</span>
+                </div>
+                {user.subscriptionExpiresAt && (
+                  <p className="text-xs text-muted-foreground pl-8">
+                    Активна до{" "}
+                    <span className="text-foreground font-medium">
+                      {new Date(user.subscriptionExpiresAt).toLocaleDateString("ru-RU", {
+                        day: "2-digit", month: "2-digit", year: "2-digit",
+                      })}
+                    </span>
+                  </p>
+                )}
               </div>
-              {user.subscriptionExpiresAt && (
-                <p className="text-xs text-muted-foreground pl-8">
-                  Активна до{" "}
-                  <span className="text-foreground font-medium">
-                    {new Date(user.subscriptionExpiresAt).toLocaleDateString("ru-RU", {
-                      day: "2-digit", month: "2-digit", year: "2-digit",
-                    })}
-                  </span>
-                </p>
-              )}
+
+              <div className="border-t border-white/5 pt-4">
+                <label className="flex items-center justify-between gap-4 cursor-pointer select-none">
+                  <div className="flex items-center gap-2.5">
+                    <RefreshCw className={`w-4 h-4 shrink-0 ${autoRenew ? "text-primary" : "text-muted-foreground"}`} />
+                    <div>
+                      <div className="text-sm font-medium">Автопродление</div>
+                      <div className="text-xs text-muted-foreground mt-0.5">
+                        {autoRenew
+                          ? "Подписка продлится автоматически. Отключите, чтобы не списывать деньги."
+                          : "Включите, чтобы подписка продлялась автоматически каждый месяц."}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => !togglingAutoRenew && toggleAutoRenew(!autoRenew)}
+                    disabled={togglingAutoRenew}
+                    className={`relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-50 ${
+                      autoRenew ? "bg-primary" : "bg-white/10"
+                    }`}
+                    aria-label="Переключить автопродление"
+                  >
+                    <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${
+                      autoRenew ? "left-6" : "left-1"
+                    }`} />
+                  </button>
+                </label>
+              </div>
             </div>
           ) : (
             <>
