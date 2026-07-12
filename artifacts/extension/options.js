@@ -146,19 +146,10 @@ async function initAccountSection() {
 
 initAccountSection();
 
-// Login/register tabs
-document.getElementById('tabLogin').addEventListener('click', () => {
-  document.getElementById('tabLogin').classList.add('active');
-  document.getElementById('tabRegister').classList.remove('active');
-  document.getElementById('panelLogin').classList.remove('hidden');
-  document.getElementById('panelRegister').classList.add('hidden');
-});
-
-document.getElementById('tabRegister').addEventListener('click', () => {
-  document.getElementById('tabRegister').classList.add('active');
-  document.getElementById('tabLogin').classList.remove('active');
-  document.getElementById('panelRegister').classList.remove('hidden');
-  document.getElementById('panelLogin').classList.add('hidden');
+// Register link — open site
+document.getElementById('registerLink').addEventListener('click', (e) => {
+  e.preventDefault();
+  chrome.tabs.create({ url: 'https://oneclickgpt.ru/register' });
 });
 
 // Login
@@ -186,33 +177,6 @@ document.getElementById('loginBtn').addEventListener('click', async () => {
   }
 });
 
-// Register
-document.getElementById('registerBtn').addEventListener('click', async () => {
-  const firstName = document.getElementById('regName').value.trim();
-  const email = document.getElementById('regEmail').value.trim();
-  const password = document.getElementById('regPassword').value;
-  const errorEl = document.getElementById('regError');
-  const btn = document.getElementById('registerBtn');
-
-  if (!email || !password) { errorEl.textContent = 'Введите email и пароль'; return; }
-  if (password.length < 8) { errorEl.textContent = 'Пароль слишком короткий (минимум 8 символов)'; return; }
-
-  btn.disabled = true;
-  btn.textContent = 'Создаём аккаунт...';
-  errorEl.textContent = '';
-
-  const result = await chrome.runtime.sendMessage({ action: 'register', email, password, firstName });
-
-  if (result.success) {
-    const quota = await chrome.runtime.sendMessage({ action: 'getQuota' });
-    renderAccountSection(result.user, quota);
-  } else {
-    errorEl.textContent = result.error || 'Ошибка регистрации';
-    btn.disabled = false;
-    btn.textContent = 'Создать аккаунт';
-  }
-});
-
 // Logout
 document.getElementById('acctLogoutBtn').addEventListener('click', async () => {
   await chrome.runtime.sendMessage({ action: 'logout' });
@@ -223,6 +187,7 @@ document.getElementById('acctLogoutBtn').addEventListener('click', async () => {
   document.getElementById('loginEmail').value = '';
   document.getElementById('loginPassword').value = '';
   document.getElementById('loginError').textContent = '';
+
 });
 
 // Dashboard

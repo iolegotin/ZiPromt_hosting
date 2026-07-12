@@ -297,32 +297,16 @@
 
     <!-- Logged out -->
     <div id="acctLoggedOut">
-      <div class="tab-btns">
-        <div class="tab-btn active" id="tabLogin">Войти</div>
-        <div class="tab-btn" id="tabRegister">Зарегистрироваться</div>
-      </div>
-
-      <!-- Login tab -->
-      <div id="panelLogin" class="login-block">
-        <input type="email" id="loginEmail" placeholder="Email">
-        <input type="password" id="loginPassword" placeholder="Пароль">
+      <div class="login-block">
+        <input type="email" id="loginEmail" placeholder="Email" autocomplete="email">
+        <input type="password" id="loginPassword" placeholder="Пароль" autocomplete="current-password">
         <div class="form-error" id="loginError"></div>
         <button class="btn-block btn-primary" id="loginBtn">Войти</button>
-        <div style="font-size:11px;color:#5050a0;text-align:center">
-          150 бесплатных переводов после регистрации
-        </div>
       </div>
-
-      <!-- Register tab -->
-      <div id="panelRegister" class="login-block hidden">
-        <input type="text" id="regName" placeholder="Имя (необязательно)">
-        <input type="email" id="regEmail" placeholder="Email">
-        <input type="password" id="regPassword" placeholder="Пароль (минимум 8 символов)">
-        <div class="form-error" id="regError"></div>
-        <button class="btn-block btn-primary" id="registerBtn">Создать аккаунт</button>
-        <div style="font-size:11px;color:#5050a0;text-align:center">
-          150 бесплатных переводов, затем 299 ₽/месяц
-        </div>
+      <div style="font-size:12px;color:#5050a0;text-align:center;margin-top:12px">
+        Нет аккаунта?
+        <a id="registerLink" href="https://oneclickgpt.ru/register" target="_blank"
+           style="color:#6366f1;text-decoration:none;cursor:pointer">Зарегистрироваться</a>
       </div>
     </div>
 
