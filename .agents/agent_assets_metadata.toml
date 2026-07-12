@@ -17,3 +17,9 @@ id = "q_kIuy_9XOLKf1X2Cdock"
 uri = "file://artifacts/extension/ai-prompt-translator-v2.zip"
 type = "unspecified"
 title = "AI Prompt Translator v2 — с уведомлением о верификации email"
+
+[[outputs]]
+id = "QGyhqhYibi8i3_xIQu8wt"
+uri = "file://oneclickgpt-deploy.zip"
+type = "unspecified"
+title = "OneClickGPT — архив для деплоя (4.3 МБ)"
