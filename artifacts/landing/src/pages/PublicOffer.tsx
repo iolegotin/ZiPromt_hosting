@@ -78,7 +78,7 @@ const SECTIONS = [
       "Плательщик налога на профессиональный доход (самозанятый)",
       "ИНН: 771817358053",
       "Сайт: https://oneclickgpt.ru",
-      "Поддержка: https://t.me/promttranslate",
+      "Поддержка: https://t.me/oneclickgpt?direct",
     ],
   },
 ];
