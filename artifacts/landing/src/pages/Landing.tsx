@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Link } from "wouter";
 import {
@@ -32,6 +33,15 @@ const PLATFORMS = [
 ];
 
 export default function Landing() {
+  const [price, setPrice] = useState("299");
+
+  useEffect(() => {
+    fetch("/api/settings/public")
+      .then((r) => r.json())
+      .then((d) => { if (d.subscriptionPriceRub) setPrice(d.subscriptionPriceRub); })
+      .catch(() => {});
+  }, []);
+
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden selection:bg-primary/30 selection:text-primary">
 
@@ -364,7 +374,7 @@ export default function Landing() {
             </div>
 
             <div className="flex items-end gap-2 mb-2">
-              <span className="text-6xl font-bold">299</span>
+              <span className="text-6xl font-bold">{price}</span>
               <span className="text-2xl font-bold text-muted-foreground mb-2">₽</span>
               <span className="text-muted-foreground mb-2">/месяц</span>
             </div>
