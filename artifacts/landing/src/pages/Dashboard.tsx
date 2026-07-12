@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
-import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, ExternalLink, RefreshCw } from "lucide-react";
+import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, ExternalLink, RefreshCw, MessageCircle } from "lucide-react";
 
 export default function Dashboard() {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
@@ -107,13 +107,24 @@ export default function Dashboard() {
             </div>
             <span className="font-bold tracking-tight">OneClickGPT</span>
           </a>
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <LogOut className="w-4 h-4" />
-            Выйти
-          </button>
+          <div className="flex items-center gap-4">
+            <a
+              href="https://t.me/oneclickgpt?direct"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <MessageCircle className="w-4 h-4" />
+              Поддержка
+            </a>
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+              Выйти
+            </button>
+          </div>
         </div>
       </nav>
 
@@ -304,6 +315,23 @@ export default function Dashboard() {
             <span className="text-muted-foreground text-sm group-hover:text-foreground transition-colors">→</span>
           </a>
         )}
+
+        {/* Support */}
+        <a
+          href="https://t.me/oneclickgpt?direct"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-3 bg-card border border-white/5 rounded-2xl p-5 hover:border-white/15 transition-colors group"
+        >
+          <div className="w-9 h-9 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+            <MessageCircle className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
+          </div>
+          <div className="flex-1">
+            <div className="font-semibold text-sm">Поддержка</div>
+            <div className="text-xs text-muted-foreground mt-0.5">Написать в Telegram — ответим быстро</div>
+          </div>
+          <span className="text-muted-foreground text-sm group-hover:text-foreground transition-colors">→</span>
+        </a>
 
         {/* Extension install hint */}
         <div className="bg-card border border-white/5 rounded-2xl p-6">

@@ -51,6 +51,7 @@ export default function Landing() {
             <a href="#how-it-works" className="hover:text-foreground transition-colors whitespace-nowrap">Как работает</a>
             <a href="#features" className="hover:text-foreground transition-colors whitespace-nowrap">Возможности</a>
             <a href="#pricing" className="hover:text-foreground transition-colors whitespace-nowrap">Цены</a>
+            <a href="https://t.me/oneclickgpt?direct" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors whitespace-nowrap">Поддержка</a>
           </div>
 
           {/* CTA buttons */}
