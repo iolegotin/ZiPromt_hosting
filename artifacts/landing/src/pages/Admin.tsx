@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import {
   Zap, Search, Users, CreditCard, TrendingUp, Calendar,
   ChevronLeft, ChevronRight, X, Check, LogOut, Settings,
-  CheckCircle2, XCircle,
+  CheckCircle2, XCircle, Trash2,
 } from "lucide-react";
 
 interface AdminUser {
@@ -124,6 +124,9 @@ export default function Admin() {
   const [editState, setEditState] = useState<EditState | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   // Payments tab state
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -223,6 +226,8 @@ export default function Admin() {
   function openEdit(u: AdminUser) {
     setEditing(u);
     setSaveError("");
+    setDeleteConfirm(false);
+    setDeleteError("");
     setEditState({
       subscriptionStatus: u.subscriptionStatus,
       translationsLimit: String(u.translationsLimit),
@@ -281,6 +286,24 @@ export default function Admin() {
       }
     } finally {
       setActivatingUserId(null);
+    }
+  }
+
+  async function deleteUser() {
+    if (!editing) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const res = await apiFetch(`/admin/users/${editing.id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) { setDeleteError(data.error ?? "Ошибка удаления"); return; }
+      setUsers((prev) => prev.filter((u) => u.id !== editing.id));
+      setTotal((prev) => prev - 1);
+      setEditing(null);
+      setEditState(null);
+      loadStats();
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -848,6 +871,44 @@ export default function Admin() {
               </label>
 
               {saveError && <div className="text-sm text-red-400">{saveError}</div>}
+
+              <div className="border-t border-white/5 pt-4">
+                {!deleteConfirm ? (
+                  <button
+                    onClick={() => setDeleteConfirm(true)}
+                    className="flex items-center gap-2 text-sm text-red-400/70 hover:text-red-400 transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Удалить аккаунт
+                  </button>
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-xs text-red-400 leading-relaxed">
+                      Удаление необратимо — все данные пользователя и его платежи будут удалены безвозвратно.
+                    </p>
+                    {deleteError && <p className="text-xs text-red-400">{deleteError}</p>}
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => { setDeleteConfirm(false); setDeleteError(""); }}
+                        className="flex-1 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-muted-foreground hover:bg-white/10 transition-colors"
+                      >
+                        Отмена
+                      </button>
+                      <button
+                        onClick={deleteUser}
+                        disabled={deleting}
+                        className="flex-1 py-1.5 rounded-lg bg-red-500/20 border border-red-500/40 text-xs text-red-400 font-semibold hover:bg-red-500/30 disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5"
+                      >
+                        {deleting ? (
+                          <div className="w-3.5 h-3.5 border-2 border-red-400 border-t-transparent rounded-full animate-spin" />
+                        ) : (
+                          <><Trash2 className="w-3.5 h-3.5" /> Подтвердить удаление</>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="px-6 pb-5 flex gap-3">

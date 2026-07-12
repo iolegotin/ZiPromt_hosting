@@ -148,6 +148,31 @@ router.patch("/admin/users/:id", async (req, res) => {
   res.json({ user });
 });
 
+// ── Delete user ───────────────────────────────────────────────────────────
+
+router.delete("/admin/users/:id", async (req, res) => {
+  if (req.jwtUser!.userId === req.params.id) {
+    res.status(400).json({ error: "Нельзя удалить собственную учётную запись" });
+    return;
+  }
+
+  const [user] = await db
+    .select({ id: usersTable.id, email: usersTable.email })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.params.id))
+    .limit(1);
+
+  if (!user) {
+    res.status(404).json({ error: "Пользователь не найден" });
+    return;
+  }
+
+  await db.delete(usersTable).where(eq(usersTable.id, req.params.id));
+
+  req.log.info({ deletedUserId: req.params.id, email: user.email }, "admin deleted user");
+  res.json({ success: true, deletedEmail: user.email });
+});
+
 // ── Payments list ─────────────────────────────────────────────────────────
 
 router.get("/admin/payments", async (req, res) => {
