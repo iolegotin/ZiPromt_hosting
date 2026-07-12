@@ -31,9 +31,9 @@ export default function Requisites() {
         <div className="rounded-2xl border border-white/5 bg-card overflow-hidden">
           <dl>
             {[
-              { label: "Статус", value: "Плательщик налога на профессиональный доход (самозанятый)" },
-              { label: "ФИО", value: "Коршунова Полина Александровна" },
-              { label: "ИНН", value: "771817358053" },
+              { label: "Статус", value: "Индивидуальный предприниматель" },
+              { label: "ФИО", value: "Леготин Илья Олегович" },
+              { label: "ИНН", value: "431209660057" },
             ].map((item, i) => (
               <div
                 key={item.label}
@@ -51,8 +51,7 @@ export default function Requisites() {
         </div>
 
         <p className="text-sm text-muted-foreground mt-8 leading-relaxed">
-          Деятельность осуществляется в рамках специального налогового режима «Налог на профессиональный доход»
-          в соответствии с Федеральным законом от 27.11.2018 № 422-ФЗ.
+          Индивидуальный предприниматель, зарегистрированный в соответствии с законодательством Российской Федерации.
         </p>
       </main>
     </div>

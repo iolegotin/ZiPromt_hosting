@@ -54,7 +54,7 @@
 
 - Russian language throughout all UI
 - No emojis in UI
-- Owner: Коршунова Полина Александровна, ИНН 771817358053 (самозанятый)
+- Owner: ИП Леготин Илья Олегович, ИНН 431209660057
 - Payment via Т-Банк Эквайринг (not yet integrated — awaiting merchant account keys)
 
 ## Gotchas
