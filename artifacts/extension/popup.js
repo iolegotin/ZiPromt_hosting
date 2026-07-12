@@ -151,8 +151,38 @@ document.getElementById('btnResend').addEventListener('click', async () => {
 
 // ── Login form ────────────────────────────────────────────────────────────
 
-document.getElementById('btnOpenLogin').addEventListener('click', () => {
-  chrome.runtime.sendMessage({ action: 'openOptions' });
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('btnLogin');
+  const errorEl = document.getElementById('loginError');
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+
+  errorEl.textContent = '';
+  btn.disabled = true;
+  btn.textContent = 'Входим...';
+
+  const result = await chrome.runtime.sendMessage({ action: 'login', email, password });
+
+  if (result.success) {
+    const [fresh, quota] = await Promise.all([
+      chrome.runtime.sendMessage({ action: 'fetchMe' }),
+      chrome.runtime.sendMessage({ action: 'getQuota' }),
+    ]);
+    renderLoggedIn(fresh.user || result.user, quota);
+  } else {
+    const msg = result.error === 'Неверный email или пароль'
+      ? 'Неверный email или пароль'
+      : (result.error || 'Ошибка входа');
+    errorEl.textContent = msg;
+    btn.disabled = false;
+    btn.textContent = 'Войти';
+  }
+});
+
+document.getElementById('btnRegister').addEventListener('click', (e) => {
+  e.preventDefault();
+  chrome.tabs.create({ url: 'https://oneclickgpt.ru/register' });
   window.close();
 });
 

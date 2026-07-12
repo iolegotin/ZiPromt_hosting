@@ -316,12 +316,30 @@
 
       <!-- Logged out state -->
       <div id="authLoggedOut" class="hidden">
-        <div style="text-align:center;padding:6px 0 4px">
-          <div style="font-size:12px;color:#6060a0;margin-bottom:12px;line-height:1.5">
-            Войдите в аккаунт, чтобы использовать расширение.<br>
-            Первые <strong style="color:#a0a0d0">150 переводов бесплатно</strong>.
-          </div>
-          <button class="btn-login" id="btnOpenLogin">Войти / Зарегистрироваться</button>
+        <form class="login-form" id="loginForm" autocomplete="on">
+          <input
+            class="form-input"
+            type="email"
+            id="loginEmail"
+            name="email"
+            placeholder="Email"
+            autocomplete="email"
+            required
+          />
+          <input
+            class="form-input"
+            type="password"
+            id="loginPassword"
+            name="password"
+            placeholder="Пароль"
+            autocomplete="current-password"
+            required
+          />
+          <div class="form-error" id="loginError"></div>
+          <button class="btn-login" type="submit" id="btnLogin">Войти</button>
+        </form>
+        <div class="btn-register-link" style="margin-top:10px">
+          <a href="https://oneclickgpt.ru/register" target="_blank" id="btnRegister">Зарегистрироваться</a>
         </div>
       </div>
     </div>
