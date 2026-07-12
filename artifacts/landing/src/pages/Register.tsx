@@ -9,11 +9,16 @@ export default function Register() {
   const [firstName, setFirstName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!agreedToTerms) {
+      setError("Необходимо принять условия использования для продолжения.");
+      return;
+    }
     setError("");
     setLoading(true);
     try {
@@ -80,14 +85,38 @@ export default function Register() {
               />
             </div>
 
+            <label className="flex items-start gap-3 cursor-pointer select-none pt-1">
+              <input
+                type="checkbox"
+                checked={agreedToTerms}
+                onChange={e => setAgreedToTerms(e.target.checked)}
+                className="mt-0.5 w-4 h-4 shrink-0 cursor-pointer accent-primary"
+                data-testid="checkbox-terms"
+              />
+              <span className="text-xs text-muted-foreground leading-relaxed">
+                Я прочитал(-а) и соглашаюсь с{" "}
+                <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                  политикой конфиденциальности
+                </a>
+                ,{" "}
+                <a href="/offer" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                  публичной офертой
+                </a>{" "}
+                и{" "}
+                <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                  пользовательским соглашением
+                </a>
+              </span>
+            </label>
+
             {error && (
               <p className="text-sm text-red-400 bg-red-400/10 border border-red-400/20 rounded-lg px-4 py-2.5">{error}</p>
             )}
 
             <button
               type="submit"
-              disabled={loading}
-              className="w-full h-11 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={loading || !agreedToTerms}
+              className="w-full h-11 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:brightness-110 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {loading ? "Создаём аккаунт..." : "Создать аккаунт"}
             </button>
@@ -98,10 +127,6 @@ export default function Register() {
             <a href="/login" className="text-primary hover:underline font-medium">
               Войти
             </a>
-          </p>
-          <p className="text-center text-xs text-muted-foreground mt-3">
-            Регистрируясь, вы принимаете{" "}
-            <a href="/privacy" className="hover:underline">политику конфиденциальности</a>
           </p>
         </div>
       </div>

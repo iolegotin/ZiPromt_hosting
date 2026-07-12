@@ -18,6 +18,21 @@
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://oneclickgpt.ru/offer</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://oneclickgpt.ru/terms</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://oneclickgpt.ru/refund</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
     <loc>https://oneclickgpt.ru/privacy</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>

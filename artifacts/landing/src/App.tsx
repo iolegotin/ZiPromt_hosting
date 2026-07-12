@@ -2,9 +2,13 @@ import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import CookieBanner from "@/components/CookieBanner";
 import Landing from "@/pages/Landing";
 import Requisites from "@/pages/Requisites";
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
+import PublicOffer from "@/pages/PublicOffer";
+import Terms from "@/pages/Terms";
+import Refund from "@/pages/Refund";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import Dashboard from "@/pages/Dashboard";
@@ -27,6 +31,9 @@ function Router() {
       <Route path="/verify-email" component={VerifyEmail} />
       <Route path="/requisites" component={Requisites} />
       <Route path="/privacy" component={PrivacyPolicy} />
+      <Route path="/offer" component={PublicOffer} />
+      <Route path="/terms" component={Terms} />
+      <Route path="/refund" component={Refund} />
       <Route path="/payment/success" component={PaymentSuccess} />
       <Route path="/payment/fail" component={PaymentFail} />
       <Route component={NotFound} />
@@ -40,6 +47,7 @@ function App() {
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
           <Router />
+          <CookieBanner />
         </WouterRouter>
         <Toaster />
       </TooltipProvider>

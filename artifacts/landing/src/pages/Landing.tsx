@@ -409,10 +409,13 @@ export default function Landing() {
             </div>
             <span className="font-bold tracking-tight text-muted-foreground">OneClickGPT</span>
           </div>
-          <div className="flex gap-6 text-sm text-muted-foreground">
+          <div className="flex flex-wrap justify-center md:justify-end gap-x-6 gap-y-2 text-sm text-muted-foreground">
             <a href="https://t.me/promttranslate" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-telegram">Telegram</a>
-            <Link href="/requisites" className="hover:text-foreground transition-colors" data-testid="link-requisites">Реквизиты</Link>
+            <Link href="/offer" className="hover:text-foreground transition-colors" data-testid="link-offer">Оферта</Link>
+            <Link href="/terms" className="hover:text-foreground transition-colors" data-testid="link-terms">Соглашение</Link>
+            <Link href="/refund" className="hover:text-foreground transition-colors" data-testid="link-refund">Возврат</Link>
             <Link href="/privacy" className="hover:text-foreground transition-colors" data-testid="link-privacy">Конфиденциальность</Link>
+            <Link href="/requisites" className="hover:text-foreground transition-colors" data-testid="link-requisites">Реквизиты</Link>
           </div>
         </div>
       </footer>
