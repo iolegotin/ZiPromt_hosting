@@ -99,9 +99,9 @@ export default function Landing() {
               variants={FADE_UP}
               className="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tighter leading-[1.1] mb-6"
             >
-              Пиши по-русски.
+              <span className="text-gradient">Экономь до 70% токенов</span>
               <br />
-              <span className="text-gradient">Экономь токены.</span>
+              при вводе промта
             </motion.h1>
 
             <motion.p
