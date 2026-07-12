@@ -427,6 +427,7 @@ router.post("/payments/callback", async (req, res) => {
       .set({
         subscriptionStatus: "active",
         subscriptionExpiresAt: expiresAt,
+        autoRenew: true,
       })
       .where(eq(usersTable.id, payment.userId));
 

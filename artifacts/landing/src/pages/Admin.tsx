@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import {
   Zap, Search, Users, CreditCard, TrendingUp, Calendar,
   ChevronLeft, ChevronRight, X, Check, LogOut, Settings,
-  CheckCircle2, XCircle, Trash2,
+  CheckCircle2, XCircle, Trash2, RefreshCw,
 } from "lucide-react";
 
 interface AdminUser {
@@ -16,6 +16,7 @@ interface AdminUser {
   translationsLimit: number;
   subscriptionStatus: "free" | "active" | "expired";
   subscriptionExpiresAt: string | null;
+  autoRenew: boolean;
   isAdmin: boolean;
   emailVerified: boolean;
   createdAt: string;
@@ -470,6 +471,7 @@ export default function Admin() {
                       <tr className="text-left text-xs text-muted-foreground border-b border-white/5">
                         <th className="px-4 py-2.5 font-medium">Пользователь</th>
                         <th className="px-4 py-2.5 font-medium">Статус</th>
+                        <th className="px-4 py-2.5 font-medium">Автопродл.</th>
                         <th className="px-4 py-2.5 font-medium">Переводы</th>
                         <th className="px-4 py-2.5 font-medium">Подписка до</th>
                         <th className="px-4 py-2.5 font-medium">Последний платёж</th>
@@ -489,6 +491,16 @@ export default function Admin() {
                           </td>
                           <td className="px-4 py-3">
                             <StatusBadge status={u.subscriptionStatus} />
+                          </td>
+                          <td className="px-4 py-3">
+                            {u.autoRenew ? (
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400">
+                                <RefreshCw className="w-3 h-3" />
+                                Вкл
+                              </span>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
                           </td>
                           <td className="px-4 py-3">
                             <span className={u.translationsUsed >= u.translationsLimit ? "text-red-400" : ""}>
