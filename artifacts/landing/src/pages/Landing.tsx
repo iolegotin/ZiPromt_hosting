@@ -277,6 +277,88 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* Translation Providers */}
+      <section className="py-24 md:py-32 px-6 bg-background border-y border-white/5">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-16">
+            <h2 className="text-3xl md:text-5xl font-bold mb-4">
+              Любой провайдер перевода
+            </h2>
+            <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
+              Выбирай движок под свои задачи: от бесплатного Google до DeepL и нейросетей. Переключается в настройках расширения.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-6 mb-10">
+            {[
+              {
+                badge: "Бесплатно",
+                badgeClass: "text-emerald-400 bg-emerald-400/10 border border-emerald-400/20",
+                name: "Google Translate",
+                desc: "Работает без регистрации и API-ключей. Подходит для большинства повседневных задач.",
+                points: [
+                  "Не требует ключей или аккаунта",
+                  "Мгновенный перевод",
+                  "Бесплатно без ограничений",
+                ],
+                glow: "",
+              },
+              {
+                badge: "Высокое качество",
+                badgeClass: "text-primary bg-primary/10 border border-primary/20",
+                name: "DeepL",
+                desc: "Лучший нейронный переводчик: сохраняет контекст, тон и структуру промта лучше любого классического переводчика.",
+                points: [
+                  "500 000 символов/мес бесплатно",
+                  "Точность выше Google Translate",
+                  "Нужен API-ключ DeepL",
+                ],
+                glow: "shadow-[0_0_40px_-15px_rgba(0,240,255,0.15)] border-primary/30",
+              },
+              {
+                badge: "Максимум",
+                badgeClass: "text-violet-400 bg-violet-400/10 border border-violet-400/20",
+                name: "AI-нейросети",
+                desc: "GPT, Claude, Gemini — максимальное понимание смысла. Идеально для сложных технических или творческих промтов.",
+                points: [
+                  "Лучшее понимание контекста",
+                  "Сохраняет стиль и намерение",
+                  "Нужен API-ключ модели",
+                ],
+                glow: "",
+              },
+            ].map((p, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.1 }}
+                className={`p-8 rounded-2xl bg-card border border-white/5 hover:border-white/10 transition-colors flex flex-col ${p.glow}`}
+              >
+                <span className={`self-start text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full mb-5 ${p.badgeClass}`}>
+                  {p.badge}
+                </span>
+                <h3 className="text-xl font-bold mb-3">{p.name}</h3>
+                <p className="text-muted-foreground text-sm leading-relaxed mb-6">{p.desc}</p>
+                <ul className="space-y-2.5 mt-auto">
+                  {p.points.map((pt, j) => (
+                    <li key={j} className="flex items-start gap-2.5 text-sm">
+                      <Check className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                      <span className="text-muted-foreground">{pt}</span>
+                    </li>
+                  ))}
+                </ul>
+              </motion.div>
+            ))}
+          </div>
+
+          <p className="text-center text-sm text-muted-foreground">
+            Провайдер настраивается в опциях расширения — нажмите на иконку OneClickGPT и откройте настройки.
+          </p>
+        </div>
+      </section>
+
       {/* Mid-page CTA */}
       <section className="relative h-[360px] border-b border-white/5 overflow-hidden flex items-center justify-center">
         <img src="/models-bg.png" alt="" className="absolute inset-0 w-full h-full object-cover opacity-20" />
