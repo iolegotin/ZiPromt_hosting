@@ -8,7 +8,6 @@ import {
   Zap,
   Check,
   ChevronRight,
-  Globe,
   Clock,
   Coins,
   Copy,
@@ -29,8 +28,17 @@ const STAGGER: Variants = {
 };
 
 const PLATFORMS = [
-  "ChatGPT", "Claude", "Gemini", "Perplexity", "Mistral",
-  "Grok", "DeepSeek", "Copilot", "Poe", "You.com", "Replit AI"
+  { name: "ChatGPT",    domain: "chatgpt.com" },
+  { name: "Claude",     domain: "claude.ai" },
+  { name: "Gemini",     domain: "gemini.google.com" },
+  { name: "Perplexity", domain: "perplexity.ai" },
+  { name: "Mistral",    domain: "chat.mistral.ai" },
+  { name: "Grok",       domain: "x.ai" },
+  { name: "DeepSeek",   domain: "chat.deepseek.com" },
+  { name: "Copilot",    domain: "copilot.microsoft.com" },
+  { name: "Poe",        domain: "poe.com" },
+  { name: "You.com",    domain: "you.com" },
+  { name: "Replit AI",  domain: "replit.com" },
 ];
 
 export default function Landing() {
@@ -148,13 +156,22 @@ export default function Landing() {
             Работает в этих сервисах
           </p>
           <div className="flex flex-wrap justify-center gap-x-8 gap-y-4">
-            {PLATFORMS.map((name) => (
+            {PLATFORMS.map((p) => (
               <div
-                key={name}
-                className="flex items-center gap-1.5 font-semibold text-base text-foreground/50 hover:text-foreground transition-colors duration-300"
+                key={p.name}
+                className="flex items-center gap-2 font-semibold text-base text-foreground/50 hover:text-foreground transition-colors duration-300"
               >
-                <Globe className="w-4 h-4" />
-                {name}
+                <img
+                  src={`https://www.google.com/s2/favicons?sz=32&domain=${p.domain}`}
+                  alt={p.name}
+                  width={18}
+                  height={18}
+                  className="rounded-sm opacity-70 group-hover:opacity-100"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = "none";
+                  }}
+                />
+                {p.name}
               </div>
             ))}
           </div>
