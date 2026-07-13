@@ -185,16 +185,31 @@ export default function Dashboard() {
                   <CheckCircle className="w-5 h-5" />
                   <span className="font-medium">Неограниченное количество переводов</span>
                 </div>
-                {user.subscriptionExpiresAt && (
-                  <p className="text-xs text-muted-foreground pl-8">
-                    Активна до{" "}
-                    <span className="text-foreground font-medium">
-                      {new Date(user.subscriptionExpiresAt).toLocaleDateString("ru-RU", {
-                        day: "2-digit", month: "2-digit", year: "2-digit",
-                      })}
-                    </span>
-                  </p>
-                )}
+                {user.subscriptionExpiresAt && (() => {
+                  const expires = new Date(user.subscriptionExpiresAt);
+                  const today = new Date();
+                  today.setHours(0, 0, 0, 0);
+                  expires.setHours(0, 0, 0, 0);
+                  const daysLeft = Math.ceil((expires.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+                  return (
+                    <p className="text-xs text-muted-foreground pl-8">
+                      Активна до{" "}
+                      <span className="text-foreground font-medium">
+                        {new Date(user.subscriptionExpiresAt).toLocaleDateString("ru-RU", {
+                          day: "2-digit", month: "2-digit", year: "2-digit",
+                        })}
+                      </span>
+                      {daysLeft > 0 && (
+                        <span className="ml-2 text-muted-foreground">
+                          — ещё {daysLeft} {daysLeft === 1 ? "день" : daysLeft >= 2 && daysLeft <= 4 ? "дня" : "дней"}
+                        </span>
+                      )}
+                      {daysLeft === 0 && (
+                        <span className="ml-2 text-yellow-500">— истекает сегодня</span>
+                      )}
+                    </p>
+                  );
+                })()}
               </div>
 
               <div className="border-t border-white/5 pt-4">
