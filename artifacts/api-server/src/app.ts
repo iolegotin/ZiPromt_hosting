@@ -2,6 +2,7 @@ import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import path from "path";
+import { existsSync } from "fs";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { initDefaultSettings } from "./lib/settings.js";
@@ -38,9 +39,11 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
 
-// Production: раздаём собранный фронтенд и SPA-fallback
-if (process.env.NODE_ENV === "production") {
-  const clientPath = path.join(__dirname, "client");
+// Standalone-деплой: раздаём собранный фронтенд и SPA-fallback.
+// Активируется только если рядом с бандлом есть папка client/ —
+// на Replit её нет, поэтому там этот блок не выполняется.
+const clientPath = path.join(__dirname, "client");
+if (existsSync(clientPath)) {
   app.use(express.static(clientPath));
   app.get("*", (_req, res) => {
     res.sendFile(path.join(clientPath, "index.html"));
