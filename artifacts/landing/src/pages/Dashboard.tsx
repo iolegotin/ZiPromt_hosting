@@ -252,9 +252,8 @@ export default function Dashboard() {
         </div>
 
         {/* Subscription plans */}
-        {!isUnlimited && (
-          <div className="space-y-3">
-            <h2 className="font-semibold">Выберите тариф</h2>
+        <div className="space-y-3">
+            <h2 className="font-semibold">{isUnlimited ? "Продлить подписку сейчас" : "Выберите тариф"}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
               {/* Monthly */}
@@ -324,8 +323,7 @@ export default function Dashboard() {
                 Подключаем Т-Банк Эквайринг — скоро откроем оплату
               </p>
             )}
-          </div>
-        )}
+        </div>
 
         {/* Admin panel link */}
         {user.isAdmin && (
