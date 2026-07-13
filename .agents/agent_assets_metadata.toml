@@ -29,3 +29,9 @@ id = "Gel2q0bLVQcdxEfFNv4Y_"
 uri = "file://zipromt-source.zip"
 type = "unspecified"
 title = "ZiPromt — исходники проекта"
+
+[[outputs]]
+id = "qMRmFjH7_wxWKfCVU2fIL"
+uri = "file://zipromt-sources.zip"
+type = "unspecified"
+title = "zipromt-sources.zip — исходники проекта"
