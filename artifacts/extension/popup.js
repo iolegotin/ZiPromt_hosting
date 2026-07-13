@@ -15,10 +15,9 @@ function renderLoggedIn(user, quota) {
   document.getElementById('authLoggedOut').classList.add('hidden');
   document.getElementById('authLoggedIn').classList.remove('hidden');
 
-  // Show email and avatar
+  // Show email
   const email = user.email || '';
   document.getElementById('userEmailDisplay').textContent = email;
-  document.getElementById('userAvatar').textContent = email ? email[0].toUpperCase() : '?';
 
   // Show email verification banner if needed
   const verifyBanner = document.getElementById('verifyBanner');
@@ -31,9 +30,20 @@ function renderLoggedIn(user, quota) {
   if (isPaid) {
     const exp = user.subscriptionExpiresAt;
     if (exp) {
-      const d = new Date(exp);
-      const label = d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
-      subBadge.textContent = `Подписка активна до ${label}`;
+      const expires = new Date(exp);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      expires.setHours(0, 0, 0, 0);
+      const daysLeft = Math.ceil((expires.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      const dateLabel = new Date(exp).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
+      let daysText = '';
+      if (daysLeft > 0) {
+        const form = daysLeft === 1 ? 'день' : daysLeft >= 2 && daysLeft <= 4 ? 'дня' : 'дней';
+        daysText = ` — ещё ${daysLeft} ${form}`;
+      } else if (daysLeft === 0) {
+        daysText = ' — истекает сегодня';
+      }
+      subBadge.textContent = `до ${dateLabel}${daysText}`;
     } else {
       subBadge.textContent = 'Подписка активна';
     }
