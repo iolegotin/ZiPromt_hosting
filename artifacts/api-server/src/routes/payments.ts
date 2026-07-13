@@ -44,6 +44,7 @@ function isUniqueViolation(err: unknown): boolean {
 }
 
 const initBodySchema = z.object({
+  plan: z.enum(["monthly", "annual"]).default("monthly"),
   successUrl: z.string().url().optional(),
   failUrl: z.string().url().optional(),
 });
@@ -55,6 +56,7 @@ router.post("/payments/init", requireAuth, async (req, res) => {
   }
 
   const parsedBody = initBodySchema.safeParse(req.body);
+  const plan: "monthly" | "annual" = parsedBody.success ? parsedBody.data.plan : "monthly";
   const successUrl = parsedBody.success ? parsedBody.data.successUrl : undefined;
   const failUrl = parsedBody.success ? parsedBody.data.failUrl : undefined;
 
@@ -76,8 +78,10 @@ router.post("/payments/init", requireAuth, async (req, res) => {
   }
 
   const priceStr = await getSetting("subscription_price_rub");
-  const amountKopecks = Math.round(parseFloat(priceStr) * 100);
+  const monthlyKopecks = Math.round(parseFloat(priceStr) * 100);
+  const amountKopecks = plan === "annual" ? monthlyKopecks * 10 : monthlyKopecks;
   const shopName = await getSetting("shop_name");
+  const planLabel = plan === "annual" ? "на год" : "на месяц";
 
   const DEDUP_WINDOW_MS = 30 * 60 * 1000;
   const IN_FLIGHT_TIMEOUT_MS = 2 * 60 * 1000;
@@ -136,7 +140,7 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     const orderId = generateOrderId();
     const [newPayment] = await tx
       .insert(paymentsTable)
-      .values({ userId, orderId, amount: amountKopecks, currency: "RUB", status: "pending" })
+      .values({ userId, orderId, amount: amountKopecks, currency: "RUB", status: "pending", plan })
       .returning({ id: paymentsTable.id, orderId: paymentsTable.orderId });
 
     return { kind: "new", paymentId: newPayment.id, orderId: newPayment.orderId, tBankIdsToCancel };
@@ -173,7 +177,7 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     TerminalKey: terminalKey,
     Amount: amountKopecks,
     OrderId: orderId,
-    Description: `Подписка ${shopName}`,
+    Description: `Подписка ${shopName} ${planLabel}`,
     Recurrent: "Y",
     ...(successUrl ? { SuccessURL: successUrl } : {}),
     ...(failUrl ? { FailURL: failUrl } : {}),
@@ -357,13 +361,15 @@ router.post("/payments/callback", async (req, res) => {
     }
 
     const subscriptionDaysStr = await getSetting("subscription_days");
-    const days = parseInt(subscriptionDaysStr, 10) || 30;
+    const monthlyDays = parseInt(subscriptionDaysStr, 10) || 30;
+    const days = payment.plan === "annual" ? 365 : monthlyDays;
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + days);
 
     const updateFields: Partial<typeof usersTable.$inferInsert> = {
       subscriptionStatus: "active",
       subscriptionExpiresAt: expiresAt,
+      subscriptionPlan: payment.plan ?? "monthly",
       autoRenew: true,
     };
 

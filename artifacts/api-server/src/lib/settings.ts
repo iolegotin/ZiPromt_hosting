@@ -3,7 +3,7 @@ import { appSettingsTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 
 export const DEFAULT_SETTINGS: Record<string, string> = {
-  subscription_price_rub: "299",
+  subscription_price_rub: "290",
   subscription_days: "30",
   shop_name: "ZiPromt",
 };

@@ -68,6 +68,7 @@ export async function chargeAutoRenewals(): Promise<void> {
     email: string;
     rebillKey: string | null;
     subscriptionExpiresAt: Date | null;
+    subscriptionPlan: "monthly" | "annual" | null;
   }>;
 
   try {
@@ -77,6 +78,7 @@ export async function chargeAutoRenewals(): Promise<void> {
         email: usersTable.email,
         rebillKey: usersTable.rebillKey,
         subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+        subscriptionPlan: usersTable.subscriptionPlan,
       })
       .from(usersTable)
       .where(
@@ -106,6 +108,7 @@ async function chargeUser(user: {
   email: string;
   rebillKey: string | null;
   subscriptionExpiresAt: Date | null;
+  subscriptionPlan: "monthly" | "annual" | null;
 }): Promise<void> {
   if (!user.rebillKey || !user.subscriptionExpiresAt) return;
 
@@ -158,8 +161,11 @@ async function chargeUser(user: {
     return;
   }
 
-  const amountKopecks = Math.round(parseFloat(priceStr) * 100);
-  const days = parseInt(subscriptionDaysStr, 10) || 30;
+  const plan = user.subscriptionPlan ?? "monthly";
+  const monthlyKopecks = Math.round(parseFloat(priceStr) * 100);
+  const amountKopecks = plan === "annual" ? monthlyKopecks * 10 : monthlyKopecks;
+  const monthlyDays = parseInt(subscriptionDaysStr, 10) || 30;
+  const days = plan === "annual" ? 365 : monthlyDays;
   const orderId = generateOrderId();
 
   let paymentRowId: string;
@@ -167,7 +173,7 @@ async function chargeUser(user: {
   try {
     const [row] = await db
       .insert(paymentsTable)
-      .values({ userId: user.id, orderId, amount: amountKopecks, currency: "RUB", status: "pending" })
+      .values({ userId: user.id, orderId, amount: amountKopecks, currency: "RUB", status: "pending", plan })
       .returning({ id: paymentsTable.id });
     paymentRowId = row.id;
   } catch (err) {

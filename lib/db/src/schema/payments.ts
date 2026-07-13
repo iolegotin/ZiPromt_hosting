@@ -22,6 +22,7 @@ export const paymentsTable = pgTable(
     amount: integer("amount").notNull(),
     currency: varchar("currency").notNull().default("RUB"),
     status: paymentStatusEnum("status").notNull().default("pending"),
+    plan: varchar("plan").$type<"monthly" | "annual">().notNull().default("monthly"),
     tBankPaymentId: varchar("tbank_payment_id"),
     paymentUrl: text("payment_url"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

@@ -8,8 +8,9 @@ export default function Dashboard() {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
   const [, setLocation] = useLocation();
   const [resendStatus, setResendStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
-  const [payStatus, setPayStatus] = useState<"idle" | "loading" | "error" | "unavailable">("idle");
+  const [payingPlan, setPayingPlan] = useState<"monthly" | "annual" | null>(null);
   const [payError, setPayError] = useState("");
+  const [payUnavailable, setPayUnavailable] = useState(false);
   const [autoRenew, setAutoRenew] = useState(false);
   const [togglingAutoRenew, setTogglingAutoRenew] = useState(false);
 
@@ -27,32 +28,34 @@ export default function Dashboard() {
     }
   }
 
-  async function handlePay() {
-    setPayStatus("loading");
+  async function handlePay(plan: "monthly" | "annual") {
+    setPayingPlan(plan);
     setPayError("");
     try {
       const base = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
       const res = await apiFetch("/payments/init", {
         method: "POST",
         body: JSON.stringify({
+          plan,
           successUrl: `${base}/payment/success`,
           failUrl: `${base}/payment/fail`,
         }),
       });
       if (res.status === 503) {
-        setPayStatus("unavailable");
+        setPayUnavailable(true);
+        setPayingPlan(null);
         return;
       }
       const data = await res.json();
       if (!res.ok) {
         setPayError(data.error ?? "Ошибка инициализации платежа");
-        setPayStatus("error");
+        setPayingPlan(null);
         return;
       }
       window.location.href = data.paymentUrl;
     } catch {
       setPayError("Ошибка соединения. Попробуйте позже.");
-      setPayStatus("error");
+      setPayingPlan(null);
     }
   }
 
@@ -248,53 +251,78 @@ export default function Dashboard() {
           )}
         </div>
 
-        {/* Subscription */}
+        {/* Subscription plans */}
         {!isUnlimited && (
-          <div className="bg-[#0A0A0F] border border-primary/30 rounded-2xl p-6 shadow-[0_0_40px_-15px_rgba(0,240,255,0.15)]">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="font-semibold mb-1">Подписка — 299 ₽/мес</h2>
-                <p className="text-sm text-muted-foreground">
-                  Неограниченное количество переводов во всех сервисах
-                </p>
+          <div className="space-y-3">
+            <h2 className="font-semibold">Выберите тариф</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+              {/* Monthly */}
+              <div className="bg-[#0A0A0F] border border-white/10 rounded-2xl p-5 flex flex-col gap-4">
+                <div>
+                  <div className="text-sm text-muted-foreground mb-1">На месяц</div>
+                  <div className="text-2xl font-bold">290 <span className="text-base font-normal text-muted-foreground">₽</span></div>
+                  <div className="text-xs text-muted-foreground mt-0.5">290 ₽/мес · без обязательств</div>
+                </div>
+                {payUnavailable ? (
+                  <button disabled className="h-10 rounded-lg bg-white/5 text-sm font-medium opacity-60 cursor-not-allowed">
+                    Скоро
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => handlePay("monthly")}
+                    disabled={payingPlan !== null}
+                    className="h-10 rounded-lg bg-white/10 border border-white/15 text-sm font-semibold hover:bg-white/15 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+                  >
+                    {payingPlan === "monthly" ? (
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : "Оплатить"}
+                  </button>
+                )}
               </div>
-              <ExternalLink className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+
+              {/* Annual */}
+              <div className="bg-[#0A0A0F] border border-primary/40 rounded-2xl p-5 flex flex-col gap-4 shadow-[0_0_30px_-10px_rgba(0,240,255,0.12)]">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="text-sm text-muted-foreground">На год</div>
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/25">
+                      2 месяца бесплатно
+                    </span>
+                  </div>
+                  <div className="text-2xl font-bold">2 900 <span className="text-base font-normal text-muted-foreground">₽</span></div>
+                  <div className="text-xs text-muted-foreground mt-0.5">241 ₽/мес · вместо 3 480 ₽</div>
+                </div>
+                {payUnavailable ? (
+                  <button disabled className="h-10 rounded-lg bg-primary/40 text-primary-foreground text-sm font-medium opacity-60 cursor-not-allowed">
+                    Скоро
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => handlePay("annual")}
+                    disabled={payingPlan !== null}
+                    className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+                  >
+                    {payingPlan === "annual" ? (
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : "Оплатить"}
+                  </button>
+                )}
+              </div>
             </div>
 
-            {payStatus === "unavailable" ? (
-              <>
-                <button
-                  disabled
-                  className="mt-5 w-full h-11 rounded-lg bg-primary text-primary-foreground font-semibold text-sm opacity-60 cursor-not-allowed"
-                >
-                  Оплата скоро будет доступна
-                </button>
-                <p className="text-center text-xs text-muted-foreground mt-3">
-                  Подключаем Т-Банк Эквайринг — скоро откроем оплату
-                </p>
-              </>
-            ) : (
-              <>
-                <button
-                  onClick={handlePay}
-                  disabled={payStatus === "loading"}
-                  className="mt-5 w-full h-11 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 disabled:opacity-70 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
-                >
-                  {payStatus === "loading" ? (
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    "Оплатить 299 ₽/мес"
-                  )}
-                </button>
-                {payStatus === "error" && (
-                  <p className="text-center text-xs text-red-400 mt-2">{payError}</p>
-                )}
-                {payStatus === "idle" && (
-                  <p className="text-center text-xs text-muted-foreground mt-3">
-                    Безопасная оплата через Т-Банк Эквайринг
-                  </p>
-                )}
-              </>
+            {payError && (
+              <p className="text-center text-xs text-red-400">{payError}</p>
+            )}
+            {!payUnavailable && !payError && (
+              <p className="text-center text-xs text-muted-foreground">
+                Безопасная оплата через Т-Банк Эквайринг
+              </p>
+            )}
+            {payUnavailable && (
+              <p className="text-center text-xs text-muted-foreground">
+                Подключаем Т-Банк Эквайринг — скоро откроем оплату
+              </p>
             )}
           </div>
         )}
