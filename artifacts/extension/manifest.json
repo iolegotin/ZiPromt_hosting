@@ -9,15 +9,11 @@
     "tabs"
   ],
   "host_permissions": [
+    "https://zipromt.ru/*",
     "https://translate.googleapis.com/*",
     "https://translation.googleapis.com/*",
     "https://api.deepl.com/*",
-    "https://api-free.deepl.com/*",
-    "https://api.openai.com/*",
-    "https://api.anthropic.com/*",
-    "https://dashscope.aliyuncs.com/*",
-    "https://*.replit.app/*",
-    "https://*/*"
+    "https://api-free.deepl.com/*"
   ],
   "background": {
     "service_worker": "background.js"
