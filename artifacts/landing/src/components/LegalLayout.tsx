@@ -1,5 +1,6 @@
 import { Link } from "wouter";
 import { ArrowLeft, ArrowLeftRight } from "lucide-react";
+import type { ReactNode } from "react";
 
 interface Section {
   title: string;
@@ -10,6 +11,27 @@ interface LegalLayoutProps {
   title: string;
   updatedAt: string;
   sections: Section[];
+}
+
+const URL_REGEX = /(https?:\/\/[^\s,;]+)/g;
+
+function renderWithLinks(text: string): ReactNode {
+  const parts = text.split(URL_REGEX);
+  return parts.map((part, i) =>
+    part.startsWith("http://") || part.startsWith("https://") ? (
+      <a
+        key={i}
+        href={part}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-primary hover:underline break-all"
+      >
+        {part}
+      </a>
+    ) : (
+      part
+    ),
+  );
 }
 
 export default function LegalLayout({ title, updatedAt, sections }: LegalLayoutProps) {
@@ -47,7 +69,7 @@ export default function LegalLayout({ title, updatedAt, sections }: LegalLayoutP
               <div className="space-y-3">
                 {section.body.map((paragraph, i) => (
                   <p key={i} className="text-muted-foreground leading-relaxed">
-                    {paragraph}
+                    {renderWithLinks(paragraph)}
                   </p>
                 ))}
               </div>

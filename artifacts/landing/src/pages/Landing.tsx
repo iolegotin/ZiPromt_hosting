@@ -63,7 +63,7 @@ export default function Landing() {
             <div className="w-8 h-8 rounded bg-primary/20 flex items-center justify-center border border-primary/30">
               <ArrowLeftRight className="w-4 h-4 text-primary" />
             </div>
-            <span className="font-bold tracking-tight text-lg hidden sm:inline">ZiPromt</span>
+            <span className="font-bold tracking-tight text-lg">ZiPromt</span>
           </div>
 
           {/* Desktop nav links — only at lg+ */}
@@ -311,7 +311,7 @@ export default function Landing() {
           <div className="grid md:grid-cols-3 gap-6 mb-10">
             {[
               {
-                badge: "Бесплатно",
+                badge: "Быстрый старт",
                 badgeClass: "text-emerald-400 bg-emerald-400/10 border border-emerald-400/20",
                 name: "Google Translate",
                 desc: "Работает без регистрации и API-ключей. Подходит для большинства повседневных задач.",
@@ -431,7 +431,7 @@ export default function Landing() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1 }}
-                className="p-8 rounded-2xl bg-card border border-white/5"
+                className="p-8 rounded-2xl bg-card border border-white/5 flex flex-col"
               >
                 <div className="flex text-primary mb-4 gap-1">
                   {[...Array(5)].map((_, j) => (
@@ -440,9 +440,9 @@ export default function Landing() {
                     </svg>
                   ))}
                 </div>
-                <p className="text-muted-foreground mb-6 leading-relaxed">«{t.text}»</p>
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center font-bold text-primary">
+                <p className="text-muted-foreground leading-relaxed flex-1">«{t.text}»</p>
+                <div className="flex items-center gap-3 mt-6">
+                  <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center font-bold text-primary shrink-0">
                     {t.author[0]}
                   </div>
                   <div>
