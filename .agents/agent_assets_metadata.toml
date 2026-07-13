@@ -23,3 +23,9 @@ id = "QGyhqhYibi8i3_xIQu8wt"
 uri = "file://oneclickgpt-deploy.zip"
 type = "unspecified"
 title = "OneClickGPT — архив для деплоя (4.3 МБ)"
+
+[[outputs]]
+id = "Gel2q0bLVQcdxEfFNv4Y_"
+uri = "file://zipromt-source.zip"
+type = "unspecified"
+title = "ZiPromt — исходники проекта"
