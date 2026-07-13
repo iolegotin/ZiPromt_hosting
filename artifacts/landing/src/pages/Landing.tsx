@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
 import { motion } from "framer-motion";
 import { Link } from "wouter";
 import {
@@ -33,6 +34,7 @@ const PLATFORMS = [
 ];
 
 export default function Landing() {
+  const { isAuthenticated } = useAuth();
   const [price, setPrice] = useState("299");
 
   useEffect(() => {
@@ -67,10 +69,10 @@ export default function Landing() {
           {/* CTA buttons */}
           <div className="flex items-center gap-2 lg:gap-3 shrink-0">
             <a
-              href="/login"
+              href={isAuthenticated ? "/dashboard" : "/login"}
               className="h-9 px-3 lg:px-4 rounded text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors flex items-center whitespace-nowrap"
             >
-              Войти
+              {isAuthenticated ? "Личный кабинет" : "Войти"}
             </a>
             <a
               href="/register"
