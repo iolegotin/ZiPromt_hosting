@@ -12,7 +12,7 @@ export default function PaymentFail() {
             <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center">
               <Zap className="w-3.5 h-3.5 text-primary" />
             </div>
-            <span className="font-bold tracking-tight">OneClickGPT</span>
+            <span className="font-bold tracking-tight">ZiPromt</span>
           </a>
         </div>
       </nav>

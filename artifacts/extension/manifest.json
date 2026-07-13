@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "OneClickGPT",
+  "name": "ZiPromt",
   "version": "2.1.0",
   "description": "Переводит русский текст на английский в AI-интерфейсах одним нажатием. Требуется аккаунт.",
   "permissions": [

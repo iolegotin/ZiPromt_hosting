@@ -43,7 +43,7 @@ export default function VerifyEmail() {
           <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center">
             <Zap className="w-4 h-4 text-primary" />
           </div>
-          <span className="font-bold tracking-tight text-lg">OneClickGPT</span>
+          <span className="font-bold tracking-tight text-lg">ZiPromt</span>
         </a>
 
         <div className="bg-card border border-white/5 rounded-2xl p-8 text-center">

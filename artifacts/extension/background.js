@@ -1,5 +1,5 @@
 // ── Config ────────────────────────────────────────────────────────────────
-const DEFAULT_API_BASE = 'https://oneclickgpt.ru';
+const DEFAULT_API_BASE = 'https://zipromt.ru';
 
 function getApiBase() {
   return Promise.resolve(DEFAULT_API_BASE);

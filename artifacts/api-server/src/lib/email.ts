@@ -1,8 +1,8 @@
 import { Resend } from "resend";
 import { logger } from "./logger.js";
 
-const FROM = "OneClickGPT <noreply@oneclickgpt.ru>";
-const BASE_URL = process.env.APP_URL ?? "https://oneclickgpt.ru";
+const FROM = "ZiPromt <noreply@zipromt.ru>";
+const BASE_URL = process.env.APP_URL ?? "https://zipromt.ru";
 
 function getResend(): Resend {
   const key = process.env.RESEND_API_KEY;
@@ -16,7 +16,7 @@ export async function sendVerificationEmail(email: string, token: string): Promi
   const { data, error } = await getResend().emails.send({
     from: FROM,
     to: email,
-    subject: "Подтвердите email — OneClickGPT",
+    subject: "Подтвердите email — ZiPromt",
     html: `<!DOCTYPE html>
 <html lang="ru">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -31,10 +31,10 @@ export async function sendVerificationEmail(email: string, token: string): Promi
             <table cellpadding="0" cellspacing="0">
               <tr>
                 <td style="vertical-align:middle;padding-right:10px">
-                  <img src="${BASE_URL}/logo-email.png" width="36" height="36" alt="OneClickGPT" style="display:block;border-radius:8px">
+                  <img src="${BASE_URL}/logo-email.png" width="36" height="36" alt="ZiPromt" style="display:block;border-radius:8px">
                 </td>
                 <td style="vertical-align:middle">
-                  <span style="font-size:16px;font-weight:700;color:#e0e0ff;letter-spacing:-0.3px">OneClickGPT</span>
+                  <span style="font-size:16px;font-weight:700;color:#e0e0ff;letter-spacing:-0.3px">ZiPromt</span>
                 </td>
               </tr>
             </table>

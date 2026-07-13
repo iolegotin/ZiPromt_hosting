@@ -249,7 +249,7 @@
 
   // ── Limit-reached toast ───────────────────────────────────────────────────
 
-  const LIMIT_MSG = 'Упс! Бесплатные переводы закончились. Если вам нравится расширение, оформите подписку в личном кабинете и получите безлимитный доступ к переводам ваших промтов! Переходите: https://oneclickgpt.ru/dashboard';
+  const LIMIT_MSG = 'Упс! Бесплатные переводы закончились. Если вам нравится расширение, оформите подписку в личном кабинете и получите безлимитный доступ к переводам ваших промтов! Переходите: https://zipromt.ru/dashboard';
 
   function showEmailNotVerifiedToast() {
     const existing = document.getElementById('ai-pt-verify-toast');
@@ -273,7 +273,7 @@
         'Проверьте почту и перейдите по ссылке из письма.' +
       '</div>' +
       '<div style="display:flex;gap:8px;align-items:center">' +
-        '<a id="ai-pt-verify-link" href="https://oneclickgpt.ru/dashboard" target="_blank" ' +
+        '<a id="ai-pt-verify-link" href="https://zipromt.ru/dashboard" target="_blank" ' +
           'style="flex:1;display:block;text-align:center;padding:9px;' +
           'background:linear-gradient(135deg,#b45309,#d97706);color:#fff;' +
           'border-radius:8px;font-size:12px;font-weight:700;text-decoration:none">Личный кабинет →</a>' +
@@ -303,7 +303,7 @@
         'Бесплатный лимит исчерпан. Оформите подписку и получите безлимитный доступ к переводам ваших промтов.' +
       '</div>' +
       '<div style="display:flex;gap:8px;align-items:center">' +
-        '<a id="ai-pt-limit-link" href="https://oneclickgpt.ru/dashboard" target="_blank" ' +
+        '<a id="ai-pt-limit-link" href="https://zipromt.ru/dashboard" target="_blank" ' +
           'style="flex:1;display:block;text-align:center;padding:8px;' +
           'background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;' +
           'border-radius:8px;font-size:12px;font-weight:700;text-decoration:none">Личный кабинет →</a>' +
@@ -373,7 +373,7 @@
       card.innerHTML = `
         <h2 style="font-size:20px;font-weight:700;margin-bottom:8px">Требуется вход в аккаунт</h2>
         <p style="color:#7070a0;font-size:13px;line-height:1.6;margin-bottom:20px">
-          Войдите в аккаунт OneClickGPT, чтобы использовать расширение.<br>
+          Войдите в аккаунт ZiPromt, чтобы использовать расширение.<br>
           Первые <strong style="color:#e0e0ff">${FREE_TRANSLATIONS_LIMIT} переводов бесплатно</strong>.
         </p>
         <button id="ai-pw-login" style="width:100%;padding:12px;background:linear-gradient(135deg,#6366f1,#8b5cf6);

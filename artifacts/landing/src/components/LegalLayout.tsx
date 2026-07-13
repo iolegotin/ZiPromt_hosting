@@ -21,7 +21,7 @@ export default function LegalLayout({ title, updatedAt, sections }: LegalLayoutP
             <div className="w-8 h-8 rounded bg-primary/20 flex items-center justify-center border border-primary/30">
               <ArrowLeftRight className="w-4 h-4 text-primary" />
             </div>
-            <span className="font-bold tracking-tight text-lg">OneClickGPT</span>
+            <span className="font-bold tracking-tight text-lg">ZiPromt</span>
           </Link>
           <Link
             href="/"

@@ -142,7 +142,7 @@ export default function Admin() {
   const [settingsForm, setSettingsForm] = useState<AppSettings>({
     subscription_price_rub: "299",
     subscription_days: "30",
-    shop_name: "OneClickGPT",
+    shop_name: "ZiPromt",
   });
   const [tBankStatus, setTBankStatus] = useState<TBankStatus | null>(null);
   const [settingsSaving, setSettingsSaving] = useState(false);
@@ -363,7 +363,7 @@ export default function Admin() {
             <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center">
               <Zap className="w-3.5 h-3.5 text-primary" />
             </div>
-            <span className="font-bold tracking-tight">OneClickGPT</span>
+            <span className="font-bold tracking-tight">ZiPromt</span>
             <span className="text-xs text-muted-foreground ml-1">/ Администратор</span>
           </a>
           <button
@@ -714,7 +714,7 @@ export default function Admin() {
                   value={settingsForm.shop_name}
                   onChange={(e) => setSettingsForm((p) => ({ ...p, shop_name: e.target.value }))}
                   className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
-                  placeholder="OneClickGPT"
+                  placeholder="ZiPromt"
                 />
               </div>
 

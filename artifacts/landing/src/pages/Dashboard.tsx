@@ -105,11 +105,11 @@ export default function Dashboard() {
             <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center">
               <Zap className="w-3.5 h-3.5 text-primary" />
             </div>
-            <span className="font-bold tracking-tight">OneClickGPT</span>
+            <span className="font-bold tracking-tight">ZiPromt</span>
           </a>
           <div className="flex items-center gap-4">
             <a
-              href="https://t.me/oneclickgpt?direct"
+              href="https://t.me/zipromt?direct"
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
@@ -318,7 +318,7 @@ export default function Dashboard() {
 
         {/* Support */}
         <a
-          href="https://t.me/oneclickgpt?direct"
+          href="https://t.me/zipromt?direct"
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-3 bg-card border border-white/5 rounded-2xl p-5 hover:border-white/15 transition-colors group"

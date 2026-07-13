@@ -53,7 +53,7 @@ export default function Landing() {
             <div className="w-8 h-8 rounded bg-primary/20 flex items-center justify-center border border-primary/30">
               <ArrowLeftRight className="w-4 h-4 text-primary" />
             </div>
-            <span className="font-bold tracking-tight text-lg hidden sm:inline">OneClickGPT</span>
+            <span className="font-bold tracking-tight text-lg hidden sm:inline">ZiPromt</span>
           </div>
 
           {/* Desktop nav links — only at lg+ */}
@@ -61,7 +61,7 @@ export default function Landing() {
             <a href="#how-it-works" className="hover:text-foreground transition-colors whitespace-nowrap">Как работает</a>
             <a href="#features" className="hover:text-foreground transition-colors whitespace-nowrap">Возможности</a>
             <a href="#pricing" className="hover:text-foreground transition-colors whitespace-nowrap">Цены</a>
-            <a href="https://t.me/oneclickgpt?direct" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors whitespace-nowrap">Поддержка</a>
+            <a href="https://t.me/zipromt?direct" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors whitespace-nowrap">Поддержка</a>
           </div>
 
           {/* CTA buttons */}
@@ -354,7 +354,7 @@ export default function Landing() {
           </div>
 
           <p className="text-center text-sm text-muted-foreground">
-            Провайдер настраивается в опциях расширения — нажмите на иконку OneClickGPT и откройте настройки.
+            Провайдер настраивается в опциях расширения — нажмите на иконку ZiPromt и откройте настройки.
           </p>
         </div>
       </section>
@@ -500,10 +500,10 @@ export default function Landing() {
             <div className="w-6 h-6 rounded bg-primary/20 flex items-center justify-center border border-primary/30">
               <ArrowLeftRight className="w-3 h-3 text-primary" />
             </div>
-            <span className="font-bold tracking-tight text-muted-foreground">OneClickGPT</span>
+            <span className="font-bold tracking-tight text-muted-foreground">ZiPromt</span>
           </div>
           <div className="flex flex-wrap justify-center md:justify-end gap-x-6 gap-y-2 text-sm text-muted-foreground">
-            <a href="https://t.me/oneclickgpt" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-telegram">Telegram</a>
+            <a href="https://t.me/zipromt" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-telegram">Telegram</a>
             <Link href="/offer" className="hover:text-foreground transition-colors" data-testid="link-offer">Оферта</Link>
             <Link href="/terms" className="hover:text-foreground transition-colors" data-testid="link-terms">Соглашение</Link>
             <Link href="/refund" className="hover:text-foreground transition-colors" data-testid="link-refund">Возврат</Link>

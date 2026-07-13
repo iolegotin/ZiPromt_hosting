@@ -1,5 +1,5 @@
 const FREE_TRANSLATIONS_LIMIT = 150;
-const DEFAULT_API_BASE = 'https://oneclickgpt.ru';
+const DEFAULT_API_BASE = 'https://zipromt.ru';
 
 const DEFAULT_SETTINGS = {
   shortcutKey: 'Enter',
@@ -149,7 +149,7 @@ initAccountSection();
 // Register link — open site
 document.getElementById('registerLink').addEventListener('click', (e) => {
   e.preventDefault();
-  chrome.tabs.create({ url: 'https://oneclickgpt.ru/register' });
+  chrome.tabs.create({ url: 'https://zipromt.ru/register' });
 });
 
 // Login

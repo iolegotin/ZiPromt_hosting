@@ -182,7 +182,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
 
 document.getElementById('btnRegister').addEventListener('click', (e) => {
   e.preventDefault();
-  chrome.tabs.create({ url: 'https://oneclickgpt.ru/register' });
+  chrome.tabs.create({ url: 'https://zipromt.ru/register' });
   window.close();
 });
 

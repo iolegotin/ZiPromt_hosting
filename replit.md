@@ -1,4 +1,4 @@
-# OneClickGPT
+# ZiPromt
 
 Сервис и браузерное расширение для перевода русских промптов на английский прямо в AI-интерфейсах. 150 бесплатных переводов, затем 299 ₽/месяц.
 
@@ -47,7 +47,7 @@
 
 ## Extension API base URL
 
-- Default: `https://oneclickgpt.ru` (custom domain подключён)
+- Default: `https://zipromt.ru` (custom domain подключён)
 - Configurable in extension Options → Server → URL бэкенда
 
 ## User preferences
