@@ -261,7 +261,7 @@ export default function Dashboard() {
                 <div>
                   <div className="text-sm text-muted-foreground mb-1">На месяц</div>
                   <div className="text-2xl font-bold">290 <span className="text-base font-normal text-muted-foreground">₽</span></div>
-                  <div className="text-xs text-muted-foreground mt-0.5">290 ₽/мес · без обязательств</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">290 ₽/мес</div>
                 </div>
                 {payUnavailable ? (
                   <button disabled className="h-10 rounded-lg bg-white/5 text-sm font-medium opacity-60 cursor-not-allowed">
