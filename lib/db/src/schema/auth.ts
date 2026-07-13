@@ -37,9 +37,6 @@ export const usersTable = pgTable("users", {
   rebillKey: varchar("rebill_key"),
   emailVerificationToken: varchar("email_verification_token"),
   emailVerificationExpires: timestamp("email_verification_expires", { withTimezone: true }),
-  referralCode: varchar("referral_code").unique(),
-  referredBy: varchar("referred_by"),
-  pointsBalance: integer("points_balance").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

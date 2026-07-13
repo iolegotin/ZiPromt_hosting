@@ -23,7 +23,6 @@ export const paymentsTable = pgTable(
     currency: varchar("currency").notNull().default("RUB"),
     status: paymentStatusEnum("status").notNull().default("pending"),
     plan: varchar("plan").$type<"monthly" | "annual">().notNull().default("monthly"),
-    pointsUsed: integer("points_used").notNull().default(0),
     tBankPaymentId: varchar("tbank_payment_id"),
     paymentUrl: text("payment_url"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -45,29 +44,6 @@ export const appSettingsTable = pgTable("app_settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
 
-export const pointsTransactionTypeEnum = pgEnum("points_transaction_type", [
-  "earned",
-  "spent",
-]);
-
-export const pointsTransactionsTable = pgTable(
-  "points_transactions",
-  {
-    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-    userId: varchar("user_id")
-      .notNull()
-      .references(() => usersTable.id, { onDelete: "cascade" }),
-    amount: integer("amount").notNull(),
-    type: pointsTransactionTypeEnum("type").notNull(),
-    description: text("description").notNull(),
-    relatedPaymentId: varchar("related_payment_id"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [
-    index("IDX_points_transactions_user_id").on(table.userId),
-  ],
-);
-
 export const insertPaymentSchema = createInsertSchema(paymentsTable).omit({
   id: true,
   createdAt: true,
@@ -80,4 +56,3 @@ export type InsertPayment = z.infer<typeof insertPaymentSchema>;
 export type Payment = typeof paymentsTable.$inferSelect;
 
 export type AppSetting = typeof appSettingsTable.$inferSelect;
-export type PointsTransaction = typeof pointsTransactionsTable.$inferSelect;

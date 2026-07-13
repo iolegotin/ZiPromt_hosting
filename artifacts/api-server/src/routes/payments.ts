@@ -1,7 +1,7 @@
 import { Router } from "express";
 import crypto from "crypto";
 import { db } from "@workspace/db";
-import { paymentsTable, pointsTransactionsTable, usersTable } from "@workspace/db/schema";
+import { paymentsTable, usersTable } from "@workspace/db/schema";
 import { and, desc, eq, gt, gte, inArray, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/jwtMiddleware.js";
 import { getSetting } from "../lib/settings.js";
@@ -45,7 +45,6 @@ function isUniqueViolation(err: unknown): boolean {
 
 const initBodySchema = z.object({
   plan: z.enum(["monthly", "annual"]).default("monthly"),
-  pointsToUse: z.number().int().min(0).default(0),
   successUrl: z.string().url().optional(),
   failUrl: z.string().url().optional(),
 });
@@ -60,11 +59,10 @@ router.post("/payments/init", requireAuth, async (req, res) => {
   const plan: "monthly" | "annual" = parsedBody.success ? parsedBody.data.plan : "monthly";
   const successUrl = parsedBody.success ? parsedBody.data.successUrl : undefined;
   const failUrl = parsedBody.success ? parsedBody.data.failUrl : undefined;
-  const pointsToUse = parsedBody.success ? parsedBody.data.pointsToUse : 0;
 
   const userId = req.jwtUser!.userId;
   const [user] = await db
-    .select({ id: usersTable.id, email: usersTable.email, pointsBalance: usersTable.pointsBalance })
+    .select({ id: usersTable.id, email: usersTable.email, subscriptionStatus: usersTable.subscriptionStatus })
     .from(usersTable)
     .where(eq(usersTable.id, userId))
     .limit(1);
@@ -74,22 +72,14 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     return;
   }
 
+  if (user.subscriptionStatus === "active") {
+    res.status(400).json({ error: "Подписка уже активна" });
+    return;
+  }
+
   const priceStr = await getSetting("subscription_price_rub");
   const monthlyKopecks = Math.round(parseFloat(priceStr) * 100);
-  const fullAmountKopecks = plan === "annual" ? monthlyKopecks * 10 : monthlyKopecks;
-  const planCostRub = fullAmountKopecks / 100;
-
-  // Validate pointsToUse
-  if (pointsToUse > user.pointsBalance) {
-    res.status(400).json({ error: "Недостаточно баллов" });
-    return;
-  }
-  if (pointsToUse >= planCostRub) {
-    res.status(400).json({ error: "Для полной оплаты баллами используйте /payments/activate-with-points" });
-    return;
-  }
-
-  const amountKopecks = fullAmountKopecks - pointsToUse * 100;
+  const amountKopecks = plan === "annual" ? monthlyKopecks * 10 : monthlyKopecks;
   const shopName = await getSetting("shop_name");
   const planLabel = plan === "annual" ? "на год" : "на месяц";
 
@@ -118,6 +108,9 @@ router.post("/payments/init", requireAuth, async (req, res) => {
       )
       .orderBy(desc(paymentsTable.createdAt));
 
+    // Always invalidate previously stored payment URLs: they may have been created without
+    // SuccessURL/FailURL, so reusing them would break the post-payment redirect. Mark all
+    // existing pending rows with a URL as failed and create a fresh T-Bank Init call.
     const withUrl = pendingRows.filter(r => r.paymentUrl != null);
     const tBankIdsToCancel: string[] = [];
     if (withUrl.length > 0) {
@@ -125,6 +118,7 @@ router.post("/payments/init", requireAuth, async (req, res) => {
         .update(paymentsTable)
         .set({ status: "fail" })
         .where(inArray(paymentsTable.id, withUrl.map(r => r.id)));
+      // Collect T-Bank payment IDs so we can cancel them after the transaction commits
       for (const r of withUrl) {
         if (r.tBankPaymentId) tBankIdsToCancel.push(r.tBankPaymentId);
       }
@@ -146,7 +140,7 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     const orderId = generateOrderId();
     const [newPayment] = await tx
       .insert(paymentsTable)
-      .values({ userId, orderId, amount: amountKopecks, currency: "RUB", status: "pending", plan, pointsUsed: pointsToUse })
+      .values({ userId, orderId, amount: amountKopecks, currency: "RUB", status: "pending", plan })
       .returning({ id: paymentsTable.id, orderId: paymentsTable.orderId });
 
     return { kind: "new", paymentId: newPayment.id, orderId: newPayment.orderId, tBankIdsToCancel };
@@ -162,12 +156,16 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     return;
   }
 
+  // Cancel invalidated T-Bank sessions after the transaction commits.
+  // Fire-and-forget: errors are logged but do not block the new payment.
   _testHooks.lastCancelPromises = [];
   for (const tBankPaymentId of txResult.tBankIdsToCancel) {
     const p = cancelTBankPayment(tBankPaymentId, req.log).catch(() => {});
     _testHooks.lastCancelPromises.push(p);
   }
 
+  // Test hook: pause here so tests can observe DB state after the transaction
+  // commits but before the T-Bank fetch is dispatched. Always a no-op in production.
   if (_testHooks.preFetchHook) await _testHooks.preFetchHook();
 
   const { paymentId, orderId } = txResult;
@@ -175,15 +173,11 @@ router.post("/payments/init", requireAuth, async (req, res) => {
   const secretKey = process.env.TBANK_SECRET_KEY!;
   const apiUrl = process.env.TBANK_API_URL!;
 
-  const description = pointsToUse > 0
-    ? `Подписка ${shopName} ${planLabel} (-${pointsToUse} баллов)`
-    : `Подписка ${shopName} ${planLabel}`;
-
   const signable: Record<string, unknown> = {
     TerminalKey: terminalKey,
     Amount: amountKopecks,
     OrderId: orderId,
-    Description: description,
+    Description: `Подписка ${shopName} ${planLabel}`,
     Recurrent: "Y",
     ...(successUrl ? { SuccessURL: successUrl } : {}),
     ...(failUrl ? { FailURL: failUrl } : {}),
@@ -197,6 +191,11 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     Token: token,
   };
 
+  // Track whether the payment row was resolved (success or fail) by normal code paths.
+  // The finally block uses this as a safety net: if something throws between the INSERT
+  // and the status UPDATE (e.g. the db.update inside catch itself throws), we make one
+  // last best-effort attempt to mark the row fail so it doesn't block the user for the
+  // full 2-minute stale in-flight window.
   let rowResolved = false;
 
   try {
@@ -234,6 +233,8 @@ router.post("/payments/init", requireAuth, async (req, res) => {
       res.status(502).json({ error: "Ошибка соединения с платёжным шлюзом" });
     }
   } finally {
+    // Safety net for any path that left the row unresolved (e.g. db.update in catch threw).
+    // Fire-and-forget: if this also fails, the 2-minute stale in-flight cleanup will recover.
     if (!rowResolved) {
       db.update(paymentsTable)
         .set({ status: "fail" })
@@ -243,124 +244,6 @@ router.post("/payments/init", requireAuth, async (req, res) => {
         });
     }
   }
-});
-
-// GET /payments/points — balance + referral stats for current user
-router.get("/payments/points", requireAuth, async (req, res) => {
-  const userId = req.jwtUser!.userId;
-
-  const [user] = await db
-    .select({ pointsBalance: usersTable.pointsBalance })
-    .from(usersTable)
-    .where(eq(usersTable.id, userId))
-    .limit(1);
-
-  if (!user) {
-    res.status(404).json({ error: "Пользователь не найден" });
-    return;
-  }
-
-  const [countRow] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(usersTable)
-    .where(eq(usersTable.referredBy, userId));
-
-  const [earnedRow] = await db
-    .select({ total: sql<number>`coalesce(sum(${pointsTransactionsTable.amount}), 0)::int` })
-    .from(pointsTransactionsTable)
-    .where(
-      and(
-        eq(pointsTransactionsTable.userId, userId),
-        eq(pointsTransactionsTable.type, "earned"),
-      ),
-    );
-
-  res.json({
-    balance: user.pointsBalance,
-    totalEarned: earnedRow?.total ?? 0,
-    referralCount: countRow?.count ?? 0,
-  });
-});
-
-// POST /payments/activate-with-points — full subscription activation using points only
-router.post("/payments/activate-with-points", requireAuth, async (req, res) => {
-  const parsed = z.object({ plan: z.enum(["monthly", "annual"]) }).safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Некорректные данные" });
-    return;
-  }
-  const { plan } = parsed.data;
-  const userId = req.jwtUser!.userId;
-
-  const priceStr = await getSetting("subscription_price_rub");
-  const subscriptionDaysStr = await getSetting("subscription_days");
-  const monthlyRub = Math.round(parseFloat(priceStr));
-  const planCost = plan === "annual" ? monthlyRub * 10 : monthlyRub;
-  const monthlyDays = parseInt(subscriptionDaysStr, 10) || 30;
-  const days = plan === "annual" ? 365 : monthlyDays;
-
-  const [user] = await db
-    .select({ id: usersTable.id, pointsBalance: usersTable.pointsBalance, referredBy: usersTable.referredBy, subscriptionExpiresAt: usersTable.subscriptionExpiresAt })
-    .from(usersTable)
-    .where(eq(usersTable.id, userId))
-    .limit(1);
-
-  if (!user) {
-    res.status(404).json({ error: "Пользователь не найден" });
-    return;
-  }
-
-  if (user.pointsBalance < planCost) {
-    res.status(400).json({ error: "Недостаточно баллов для оплаты подписки" });
-    return;
-  }
-
-  // Calculate new expiry: extend from current expiry if active, otherwise from now
-  const baseDate = user.subscriptionExpiresAt && user.subscriptionExpiresAt > new Date()
-    ? new Date(user.subscriptionExpiresAt)
-    : new Date();
-  const expiresAt = new Date(baseDate);
-  expiresAt.setDate(expiresAt.getDate() + days);
-
-  await db.transaction(async (tx) => {
-    await tx
-      .update(usersTable)
-      .set({
-        pointsBalance: sql`GREATEST(0, ${usersTable.pointsBalance} - ${planCost})`,
-        subscriptionStatus: "active",
-        subscriptionExpiresAt: expiresAt,
-        subscriptionPlan: plan,
-        autoRenew: true,
-      })
-      .where(eq(usersTable.id, userId));
-
-    await tx.insert(pointsTransactionsTable).values({
-      userId,
-      amount: planCost,
-      type: "spent",
-      description: `Оплата подписки баллами (${plan === "annual" ? "на год" : "на месяц"})`,
-    });
-
-    // Credit referrer 20% of plan cost
-    if (user.referredBy) {
-      const reward = Math.floor(planCost * 0.20);
-      if (reward > 0) {
-        await tx
-          .update(usersTable)
-          .set({ pointsBalance: sql`${usersTable.pointsBalance} + ${reward}` })
-          .where(eq(usersTable.id, user.referredBy));
-
-        await tx.insert(pointsTransactionsTable).values({
-          userId: user.referredBy,
-          amount: reward,
-          type: "earned",
-          description: `Реферальный бонус 20% за оплату подписки баллами`,
-        });
-      }
-    }
-  });
-
-  res.json({ success: true, expiresAt });
 });
 
 const callbackBodySchema = z.object({
@@ -438,6 +321,9 @@ router.post("/payments/callback", async (req, res) => {
     .where(eq(paymentsTable.orderId, data.OrderId));
 
   if (newStatus === "success") {
+    // Guard against a stale CONFIRMED for an older payment re-activating a subscription
+    // that was already downgraded by a newer refund. Check whether a newer "refunded"
+    // payment exists AND no even-newer "success" payment supersedes it.
     const [newerRefund] = await db
       .select({ id: paymentsTable.id, createdAt: paymentsTable.createdAt })
       .from(paymentsTable)
@@ -477,18 +363,7 @@ router.post("/payments/callback", async (req, res) => {
     const subscriptionDaysStr = await getSetting("subscription_days");
     const monthlyDays = parseInt(subscriptionDaysStr, 10) || 30;
     const days = payment.plan === "annual" ? 365 : monthlyDays;
-
-    // Fetch payer to get referredBy and current subscription expiry
-    const [payerUser] = await db
-      .select({ referredBy: usersTable.referredBy, subscriptionExpiresAt: usersTable.subscriptionExpiresAt })
-      .from(usersTable)
-      .where(eq(usersTable.id, payment.userId))
-      .limit(1);
-
-    const baseDate = payerUser?.subscriptionExpiresAt && payerUser.subscriptionExpiresAt > new Date()
-      ? new Date(payerUser.subscriptionExpiresAt)
-      : new Date();
-    const expiresAt = new Date(baseDate);
+    const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + days);
 
     const updateFields: Partial<typeof usersTable.$inferInsert> = {
@@ -506,41 +381,6 @@ router.post("/payments/callback", async (req, res) => {
       .update(usersTable)
       .set(updateFields)
       .where(eq(usersTable.id, payment.userId));
-
-    // Deduct pre-applied points if any
-    if (payment.pointsUsed > 0) {
-      await db
-        .update(usersTable)
-        .set({ pointsBalance: sql`GREATEST(0, ${usersTable.pointsBalance} - ${payment.pointsUsed})` })
-        .where(eq(usersTable.id, payment.userId));
-
-      await db.insert(pointsTransactionsTable).values({
-        userId: payment.userId,
-        amount: payment.pointsUsed,
-        type: "spent",
-        description: `Частичная оплата подписки баллами`,
-        relatedPaymentId: payment.id,
-      });
-    }
-
-    // Credit referrer 20% of the T-Bank payment amount
-    if (payerUser?.referredBy) {
-      const reward = Math.floor((payment.amount / 100) * 0.20);
-      if (reward > 0) {
-        await db
-          .update(usersTable)
-          .set({ pointsBalance: sql`${usersTable.pointsBalance} + ${reward}` })
-          .where(eq(usersTable.id, payerUser.referredBy));
-
-        await db.insert(pointsTransactionsTable).values({
-          userId: payerUser.referredBy,
-          amount: reward,
-          type: "earned",
-          description: `Реферальный бонус 20% за платёж`,
-          relatedPaymentId: payment.id,
-        });
-      }
-    }
 
     res.json({ ok: true });
     return;

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { Zap } from "lucide-react";
@@ -12,13 +12,6 @@ export default function Register() {
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [refCode, setRefCode] = useState<string | undefined>(undefined);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const ref = params.get("ref");
-    if (ref) setRefCode(ref);
-  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -29,7 +22,7 @@ export default function Register() {
     setError("");
     setLoading(true);
     try {
-      await register(email, password, firstName || undefined, refCode);
+      await register(email, password, firstName || undefined);
       setLocation("/dashboard");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Ошибка регистрации");
@@ -53,12 +46,6 @@ export default function Register() {
           <p className="text-muted-foreground text-sm mb-6">
             150 переводов бесплатно — без карты
           </p>
-
-          {refCode && (
-            <div className="mb-5 px-4 py-2.5 rounded-lg bg-primary/10 border border-primary/20 text-xs text-primary">
-              Вас пригласил друг — вы регистрируетесь по реферальной ссылке
-            </div>
-          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>

@@ -13,8 +13,6 @@ export interface AuthUser {
   autoRenew: boolean;
   isAdmin?: boolean;
   emailVerified?: boolean;
-  referralCode: string | null;
-  pointsBalance: number;
 }
 
 export function useAuth() {
@@ -53,10 +51,10 @@ export function useAuth() {
     return data.user as AuthUser;
   }, []);
 
-  const register = useCallback(async (email: string, password: string, firstName?: string, refCode?: string) => {
+  const register = useCallback(async (email: string, password: string, firstName?: string) => {
     const res = await apiFetch("/auth/register", {
       method: "POST",
-      body: JSON.stringify({ email, password, firstName, ref: refCode }),
+      body: JSON.stringify({ email, password, firstName }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error ?? "Ошибка регистрации");

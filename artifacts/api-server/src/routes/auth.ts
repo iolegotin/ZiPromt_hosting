@@ -14,7 +14,6 @@ const registerSchema = z.object({
   email: z.string().email("Некорректный email"),
   password: z.string().min(8, "Пароль должен быть не менее 8 символов"),
   firstName: z.string().min(1).optional(),
-  ref: z.string().optional(),
 });
 
 const loginSchema = z.object({
@@ -26,31 +25,13 @@ function generateVerificationToken(): string {
   return crypto.randomBytes(32).toString("hex");
 }
 
-function generateReferralCode(): string {
-  return crypto.randomBytes(4).toString("hex").toUpperCase();
-}
-
-async function ensureUniqueReferralCode(): Promise<string> {
-  for (let i = 0; i < 10; i++) {
-    const code = generateReferralCode();
-    const existing = await db
-      .select({ id: usersTable.id })
-      .from(usersTable)
-      .where(eq(usersTable.referralCode, code))
-      .limit(1);
-    if (existing.length === 0) return code;
-  }
-  // Fallback: longer code to avoid collision
-  return crypto.randomBytes(6).toString("hex").toUpperCase();
-}
-
 router.post("/auth/register", async (req, res) => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Ошибка валидации" });
     return;
   }
-  const { email, password, firstName, ref } = parsed.data;
+  const { email, password, firstName } = parsed.data;
 
   const existing = await db.select({ id: usersTable.id }).from(usersTable)
     .where(eq(usersTable.email, email.toLowerCase())).limit(1);
@@ -59,21 +40,9 @@ router.post("/auth/register", async (req, res) => {
     return;
   }
 
-  // Resolve referredBy from referral code
-  let referredById: string | null = null;
-  if (ref) {
-    const [refUser] = await db
-      .select({ id: usersTable.id })
-      .from(usersTable)
-      .where(eq(usersTable.referralCode, ref.toUpperCase()))
-      .limit(1);
-    if (refUser) referredById = refUser.id;
-  }
-
   const passwordHash = await bcrypt.hash(password, 10);
   const verificationToken = generateVerificationToken();
-  const verificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  const referralCode = await ensureUniqueReferralCode();
+  const verificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
   const [user] = await db.insert(usersTable).values({
     email: email.toLowerCase(),
@@ -82,8 +51,6 @@ router.post("/auth/register", async (req, res) => {
     emailVerified: false,
     emailVerificationToken: verificationToken,
     emailVerificationExpires: verificationExpires,
-    referralCode,
-    referredBy: referredById,
   }).returning({
     id: usersTable.id,
     email: usersTable.email,
@@ -92,10 +59,9 @@ router.post("/auth/register", async (req, res) => {
     translationsLimit: usersTable.translationsLimit,
     subscriptionStatus: usersTable.subscriptionStatus,
     emailVerified: usersTable.emailVerified,
-    referralCode: usersTable.referralCode,
-    pointsBalance: usersTable.pointsBalance,
   });
 
+  // Send verification email (non-blocking — don't fail registration if email fails)
   if (process.env.RESEND_API_KEY) {
     sendVerificationEmail(user.email, verificationToken).catch((err: unknown) => {
       req.log.error({ err, to: user.email }, "sendVerificationEmail on register failed");
@@ -139,8 +105,6 @@ router.post("/auth/login", async (req, res) => {
       subscriptionStatus: user.subscriptionStatus,
       subscriptionExpiresAt: user.subscriptionExpiresAt,
       emailVerified: user.emailVerified,
-      referralCode: user.referralCode,
-      pointsBalance: user.pointsBalance,
     },
   });
 });
@@ -158,8 +122,6 @@ router.get("/auth/me", requireAuth, async (req, res) => {
     autoRenew: usersTable.autoRenew,
     isAdmin: usersTable.isAdmin,
     emailVerified: usersTable.emailVerified,
-    referralCode: usersTable.referralCode,
-    pointsBalance: usersTable.pointsBalance,
     createdAt: usersTable.createdAt,
   }).from(usersTable).where(eq(usersTable.id, req.jwtUser!.userId)).limit(1);
 
@@ -168,22 +130,10 @@ router.get("/auth/me", requireAuth, async (req, res) => {
     return;
   }
 
-  // Lazily generate referral code for existing users who don't have one
-  let referralCode = user.referralCode;
-  if (!referralCode) {
-    try {
-      const code = await ensureUniqueReferralCode();
-      await db.update(usersTable).set({ referralCode: code }).where(eq(usersTable.id, user.id));
-      referralCode = code;
-    } catch {
-      // Non-critical: leave null if this fails
-    }
-  }
-
   const adminEmail = process.env.ADMIN_EMAIL;
   const isAdmin = user.isAdmin || (!!adminEmail && user.email === adminEmail);
 
-  res.json({ user: { ...user, referralCode, isAdmin } });
+  res.json({ user: { ...user, isAdmin } });
 });
 
 // Verify email by token
