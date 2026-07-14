@@ -506,10 +506,7 @@ export default function Admin() {
                             )}
                           </td>
                           <td className="px-4 py-3">
-                            <span className={u.translationsUsed >= u.translationsLimit ? "text-red-400" : ""}>
-                              {u.translationsUsed}
-                            </span>
-                            <span className="text-muted-foreground"> / {u.translationsLimit}</span>
+                            {u.translationsUsed}
                           </td>
                           <td className="px-4 py-3 text-muted-foreground">{formatDate(u.subscriptionExpiresAt)}</td>
                           <td className="px-4 py-3 text-muted-foreground">
