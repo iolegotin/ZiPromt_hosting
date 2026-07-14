@@ -412,25 +412,25 @@ export default function Dashboard() {
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="bg-[#0A0A0F] border border-white/10 rounded-xl p-4 flex flex-col gap-3">
-                <div>
+              <div className="bg-[#0A0A0F] border border-white/10 rounded-xl p-4 flex flex-col">
+                <div className="flex-1">
                   <div className="text-xs text-muted-foreground mb-1">На месяц</div>
                   <div className="text-xl font-bold">{priceMonthly} <span className="text-sm font-normal text-muted-foreground">₽</span></div>
                 </div>
                 {payUnavailable ? (
-                  <button disabled className="h-9 rounded-lg bg-white/5 text-sm opacity-60 cursor-not-allowed">Скоро</button>
+                  <button disabled className="mt-3 h-9 rounded-lg bg-white/5 text-sm opacity-60 cursor-not-allowed">Скоро</button>
                 ) : (
                   <button
                     onClick={() => handlePay("monthly")}
                     disabled={payingPlan !== null}
-                    className="h-9 rounded-lg bg-white/10 border border-white/15 text-sm font-semibold hover:bg-white/15 disabled:opacity-50 transition-colors flex items-center justify-center"
+                    className="mt-3 h-9 rounded-lg bg-white/10 border border-white/15 text-sm font-semibold hover:bg-white/15 disabled:opacity-50 transition-colors flex items-center justify-center"
                   >
                     {payingPlan === "monthly" ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : "Оплатить"}
                   </button>
                 )}
               </div>
-              <div className="bg-[#0A0A0F] border border-primary/40 rounded-xl p-4 flex flex-col gap-3 shadow-[0_0_20px_-8px_rgba(0,240,255,0.12)]">
-                <div>
+              <div className="bg-[#0A0A0F] border border-primary/40 rounded-xl p-4 flex flex-col shadow-[0_0_20px_-8px_rgba(0,240,255,0.12)]">
+                <div className="flex-1">
                   <div className="flex items-center gap-2 mb-1">
                     <div className="text-xs text-muted-foreground">На год</div>
                     <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/25">2 мес. бесплатно</span>
@@ -439,12 +439,12 @@ export default function Dashboard() {
                   <div className="text-xs text-muted-foreground mt-0.5">{pricePerMonthAnnual} ₽/мес</div>
                 </div>
                 {payUnavailable ? (
-                  <button disabled className="h-9 rounded-lg bg-primary/40 text-sm opacity-60 cursor-not-allowed">Скоро</button>
+                  <button disabled className="mt-3 h-9 rounded-lg bg-primary/40 text-sm opacity-60 cursor-not-allowed">Скоро</button>
                 ) : (
                   <button
                     onClick={() => handlePay("annual")}
                     disabled={payingPlan !== null}
-                    className="h-9 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center"
+                    className="mt-3 h-9 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center"
                   >
                     {payingPlan === "annual" ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : "Оплатить"}
                   </button>
@@ -461,25 +461,25 @@ export default function Dashboard() {
           <div className="space-y-3">
             <h2 className="font-semibold">{isActiveSub ? "Продлить подписку" : "Оформить подписку"}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="bg-[#0A0A0F] border border-white/10 rounded-2xl p-5 flex flex-col gap-4">
-                <div>
+              <div className="bg-[#0A0A0F] border border-white/10 rounded-2xl p-5 flex flex-col">
+                <div className="flex-1">
                   <div className="text-sm text-muted-foreground mb-1">На месяц</div>
                   <div className="text-2xl font-bold">{priceMonthly} <span className="text-base font-normal text-muted-foreground">₽</span></div>
                 </div>
                 {payUnavailable ? (
-                  <button disabled className="h-10 rounded-lg bg-white/5 text-sm opacity-60 cursor-not-allowed">Скоро</button>
+                  <button disabled className="mt-4 h-10 rounded-lg bg-white/5 text-sm opacity-60 cursor-not-allowed">Скоро</button>
                 ) : (
                   <button
                     onClick={() => handlePay("monthly")}
                     disabled={payingPlan !== null}
-                    className="h-10 rounded-lg bg-white/10 border border-white/15 text-sm font-semibold hover:bg-white/15 disabled:opacity-50 transition-colors flex items-center justify-center"
+                    className="mt-4 h-10 rounded-lg bg-white/10 border border-white/15 text-sm font-semibold hover:bg-white/15 disabled:opacity-50 transition-colors flex items-center justify-center"
                   >
                     {payingPlan === "monthly" ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : "Оплатить"}
                   </button>
                 )}
               </div>
-              <div className="bg-[#0A0A0F] border border-primary/40 rounded-2xl p-5 flex flex-col gap-4 shadow-[0_0_30px_-10px_rgba(0,240,255,0.12)]">
-                <div>
+              <div className="bg-[#0A0A0F] border border-primary/40 rounded-2xl p-5 flex flex-col shadow-[0_0_30px_-10px_rgba(0,240,255,0.12)]">
+                <div className="flex-1">
                   <div className="flex items-center gap-2 mb-1">
                     <div className="text-sm text-muted-foreground">На год</div>
                     <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/25">2 месяца бесплатно</span>
@@ -488,12 +488,12 @@ export default function Dashboard() {
                   <div className="text-xs text-muted-foreground mt-0.5">{pricePerMonthAnnual} ₽/мес</div>
                 </div>
                 {payUnavailable ? (
-                  <button disabled className="h-10 rounded-lg bg-primary/40 text-sm opacity-60 cursor-not-allowed">Скоро</button>
+                  <button disabled className="mt-4 h-10 rounded-lg bg-primary/40 text-sm opacity-60 cursor-not-allowed">Скоро</button>
                 ) : (
                   <button
                     onClick={() => handlePay("annual")}
                     disabled={payingPlan !== null}
-                    className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center"
+                    className="mt-4 h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center"
                   >
                     {payingPlan === "annual" ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : "Оплатить"}
                   </button>
