@@ -12,6 +12,7 @@ import {
   Coins,
   Copy,
   ArrowLeftRight,
+  Brain,
 } from "lucide-react";
 
 const FADE_UP: Variants = {
@@ -119,16 +120,16 @@ export default function Landing() {
               variants={FADE_UP}
               className="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tighter leading-[1.1] mb-6"
             >
-              <span className="text-gradient">Экономь до 70% токенов</span>
+              <span className="text-gradient">Выжми из AI-подписки</span>
               <br />
-              при вводе промта
+              до 45% больше
             </motion.h1>
 
             <motion.p
               variants={FADE_UP}
               className="text-lg md:text-xl text-muted-foreground max-w-2xl mb-10 leading-relaxed"
             >
-              Расширение мгновенно переводит ваш промт с русского на английский прямо в интерфейсе ChatGPT, Claude, Gemini и других сервисов. Без копирования, без переключения вкладок — просто нажмите кнопку. Экономия токенов до&nbsp;70%.
+              ZiPromt увеличивает лимит запросов до 45%, расширяет контекстное окно до 25% и помогает получить более качественные ответы, мгновенно переводя ваш запрос на английский язык — его нейросети понимают намного лучше. 
             </motion.p>
 
             <motion.div variants={FADE_UP}>
@@ -205,7 +206,7 @@ export default function Landing() {
               </div>
               <div className="p-6">
                 <p className="font-mono text-sm text-foreground/80 leading-relaxed">
-                  «Объясни мне, пожалуйста, простыми словами, что такое квантовые вычисления, чем они принципиально отличаются от обычных компьютеров и для каких практических задач они могут реально пригодиться в ближайшие несколько лет.»
+                  «Пожалуйста, объясни мне простыми словами, что такое квантовые вычисления, чем они принципиально отличаются от обычных компьютеров и для каких практических задач они могут реально пригодиться в ближайшие несколько лет.»
                 </p>
               </div>
             </motion.div>
@@ -259,22 +260,27 @@ export default function Landing() {
             </p>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-6">
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
               {
+                icon: <Brain className="w-6 h-6 text-primary" />,
+                title: "Меньше галлюцинаций",
+                desc: "Расширяет контекстное окно до 25% за счёт оптимизации промта, позволяет модели дольше сохранять связность рассуждений."
+              },
+              {
                 icon: <Clock className="w-6 h-6 text-primary" />,
-                title: "Экономит время",
+                title: "Экономия времени",
                 desc: "Не нужно переключаться в Google Translate или DeepL, копировать текст туда-обратно. Перевод — прямо в окне чата."
               },
               {
-                icon: <Coins className="w-6 h-6 text-accent" />,
-                title: "Экономит токены",
-                desc: "Английский текст короче русского при той же смысловой нагрузке. Экономия токенов достигает до 70% — особенно заметно на длинных промтах."
+                icon: <Zap className="w-6 h-6 text-primary" />,
+                title: "Улучшение ответов",
+                desc: "AI-модели обучены преимущественно на английских данных. Промт на английском = точнее понимание задачи = качественнее результат."
               },
               {
-                icon: <Zap className="w-6 h-6 text-primary" />,
-                title: "Лучшие ответы",
-                desc: "AI-модели обучены преимущественно на английских данных. Промт на английском = точнее понимание задачи = качественнее результат."
+                icon: <Coins className="w-6 h-6 text-accent" />,
+                title: "Экономия токенов",
+                desc: "Английский текст короче русского при той же смысловой нагрузке. Экономия токенов достигает до 70% — особенно заметно на длинных промтах."
               }
             ].map((f, i) => (
               <motion.div
