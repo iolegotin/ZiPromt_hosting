@@ -121,9 +121,9 @@ export default function Register() {
               {loading ? "Создаём аккаунт..." : "Создать аккаунт"}
             </button>
 
+            {/* TODO: заменить href на ссылку в Chrome Web Store после публикации расширения */}
             <a
-              href="/ai-prompt-translator-v2.zip"
-              download
+              href="#"
               className="w-full h-11 rounded-lg border border-white/10 bg-white/5 text-sm font-semibold hover:bg-white/10 transition-all flex items-center justify-center gap-2"
             >
               <Download className="w-4 h-4" />
