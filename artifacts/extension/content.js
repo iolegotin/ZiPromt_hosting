@@ -333,18 +333,32 @@
 
   // ── AI unavailable toast ──────────────────────────────────────────────────
 
+  // Inject keyframes once into <head> so they survive strict style-src CSP
+  // policies that block <style> elements created via innerHTML.
+  function ensurePtKeyframes() {
+    const styleId = 'ai-pt-keyframes';
+    if (document.getElementById(styleId)) return;
+    const s = document.createElement('style');
+    s.id = styleId;
+    s.textContent =
+      '@keyframes pt-fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}';
+    (document.head || document.documentElement).appendChild(s);
+  }
+
   function showAiUnavailableToast() {
     const id = 'ai-pt-ai-unavailable-toast';
     if (document.getElementById(id)) return;
+    ensurePtKeyframes();
     const div = document.createElement('div');
     div.id = id;
+    // bottom:80px keeps the toast above the showIndicator badge (bottom:24px)
+    // so they never overlap when both appear simultaneously.
     div.style.cssText =
-      'position:fixed;bottom:24px;right:24px;z-index:2147483647;max-width:300px;' +
+      'position:fixed;bottom:80px;right:24px;z-index:2147483647;max-width:300px;' +
       'background:#1a1a2e;border:1px solid #4a4a7a;border-radius:10px;padding:12px 14px;' +
       'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;' +
       'box-shadow:0 4px 20px rgba(0,0,0,0.4);animation:pt-fadein 0.25s ease;pointer-events:none';
     div.innerHTML =
-      '<style>@keyframes pt-fadein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}</style>' +
       '<div style="display:flex;align-items:center;gap:8px">' +
         '<div style="width:18px;height:18px;border-radius:50%;background:#4a4a7a;color:#a0a0d0;' +
           'display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;flex-shrink:0">i</div>' +
