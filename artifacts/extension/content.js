@@ -293,7 +293,11 @@
           'color:#8080b0;font-size:11px;cursor:pointer;white-space:nowrap">Закрыть</button>' +
       '</div>';
     document.body.appendChild(div);
-    div.querySelector('#ai-pt-verify-close').addEventListener('click', () => div.remove());
+    notifStack.register(div);
+    div.querySelector('#ai-pt-verify-close').addEventListener('click', () => {
+      notifStack.unregister(div);
+      div.remove();
+    });
     // No auto-dismiss — stays until user closes manually
   }
 
@@ -323,13 +327,46 @@
           'color:#8080b0;font-size:11px;cursor:pointer;white-space:nowrap">Закрыть</button>' +
       '</div>';
     document.body.appendChild(div);
-    div.querySelector('#ai-pt-limit-close').addEventListener('click', () => div.remove());
+    notifStack.register(div);
+    div.querySelector('#ai-pt-limit-close').addEventListener('click', () => {
+      notifStack.unregister(div);
+      div.remove();
+    });
     setTimeout(() => {
       div.style.transition = 'opacity 0.4s';
       div.style.opacity = '0';
-      setTimeout(() => div.remove(), 400);
+      setTimeout(() => { notifStack.unregister(div); div.remove(); }, 400);
     }, 12000);
   }
+
+  // ── Notification stack ────────────────────────────────────────────────────
+  // Tracks all visible corner notifications and stacks them vertically so
+  // no two elements overlap, regardless of viewport width.
+
+  const notifStack = {
+    items: [],
+    BASE_BOTTOM: 24,
+    GAP: 8,
+
+    register(el) {
+      if (!this.items.includes(el)) this.items.push(el);
+      this._reposition();
+    },
+
+    unregister(el) {
+      const idx = this.items.indexOf(el);
+      if (idx !== -1) this.items.splice(idx, 1);
+      this._reposition();
+    },
+
+    _reposition() {
+      let bottom = this.BASE_BOTTOM;
+      for (const el of this.items) {
+        el.style.bottom = bottom + 'px';
+        bottom += (el.offsetHeight || 0) + this.GAP;
+      }
+    },
+  };
 
   // ── AI unavailable toast ──────────────────────────────────────────────────
 
@@ -351,10 +388,8 @@
     ensurePtKeyframes();
     const div = document.createElement('div');
     div.id = id;
-    // bottom:80px keeps the toast above the showIndicator badge (bottom:24px)
-    // so they never overlap when both appear simultaneously.
     div.style.cssText =
-      'position:fixed;bottom:80px;right:24px;z-index:2147483647;max-width:300px;' +
+      'position:fixed;bottom:24px;right:24px;z-index:2147483647;max-width:300px;' +
       'background:#1a1a2e;border:1px solid #4a4a7a;border-radius:10px;padding:12px 14px;' +
       'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;' +
       'box-shadow:0 4px 20px rgba(0,0,0,0.4);animation:pt-fadein 0.25s ease;pointer-events:none';
@@ -367,10 +402,11 @@
         '</div>' +
       '</div>';
     document.body.appendChild(div);
+    notifStack.register(div);
     setTimeout(() => {
       div.style.transition = 'opacity 0.4s';
       div.style.opacity = '0';
-      setTimeout(() => div.remove(), 400);
+      setTimeout(() => { notifStack.unregister(div); div.remove(); }, 400);
     }, 5000);
   }
 
@@ -378,7 +414,10 @@
 
   function showIndicator(state) {
     const existing = document.getElementById('ai-translator-indicator');
-    if (existing) existing.remove();
+    if (existing) {
+      notifStack.unregister(existing);
+      existing.remove();
+    }
 
     const el = document.createElement('div');
     el.id = 'ai-translator-indicator';
@@ -397,15 +436,20 @@
     el.textContent = text;
 
     document.body.appendChild(el);
+    notifStack.register(el);
     const delay = state === 'loading' ? 999999 : 2000;
     setTimeout(() => {
       el.style.opacity = '0';
-      setTimeout(() => el.remove(), 300);
+      setTimeout(() => { notifStack.unregister(el); el.remove(); }, 300);
     }, delay);
   }
 
   function removeIndicator() {
-    document.getElementById('ai-translator-indicator')?.remove();
+    const el = document.getElementById('ai-translator-indicator');
+    if (el) {
+      notifStack.unregister(el);
+      el.remove();
+    }
   }
 
   function showPaywall(reason) {
