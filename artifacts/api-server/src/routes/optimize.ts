@@ -10,10 +10,13 @@ const router = Router();
 
 function fastOptimize(text: string): string {
   let t = text;
+  // Normalize whitespace
   t = t.replace(/[ \t]+/g, " ");
   t = t.replace(/\n{3,}/g, "\n\n");
+  // Normalize typographic quotes
   t = t.replace(/[«»„"]/g, '"');
   t = t.replace(/[''‚]/g, "'");
+  // Remove common Russian filler words
   const fillers: RegExp[] = [
     /\bну[,]?\s+/gi,
     /\bвот[,]?\s+/gi,
@@ -26,7 +29,18 @@ function fastOptimize(text: string): string {
     /\bпо сути[,]?\s+/gi,
   ];
   for (const r of fillers) t = t.replace(r, "");
-  return t.trim();
+  // Collapse repeated sentences (same normalized text)
+  const sentences = t.split(/(?<=[.!?…])\s+/);
+  const seen = new Set<string>();
+  const deduped: string[] = [];
+  for (const s of sentences) {
+    const key = s.trim().toLowerCase().replace(/\s+/g, " ");
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      deduped.push(s.trim());
+    }
+  }
+  return deduped.join(" ").trim();
 }
 
 // ── Complexity heuristic for Smart mode ───────────────────────────────────
@@ -34,8 +48,7 @@ function fastOptimize(text: string): string {
 function isComplex(text: string): boolean {
   const words = text.trim().split(/\s+/).length;
   const paragraphs = text.split(/\n\n+/).length;
-  const sentences = (text.match(/[.!?…]+/g) ?? []).length;
-  return words > 100 || paragraphs >= 3 || sentences > 8;
+  return words > 200 || paragraphs > 3;
 }
 
 // ── DeepSeek call ─────────────────────────────────────────────────────────

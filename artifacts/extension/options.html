@@ -382,6 +382,31 @@
     </div>
   </div>
 
+  <!-- Режим оптимизации -->
+  <div class="section">
+    <div class="section-title">Режим оптимизации</div>
+    <div class="field-hint" style="margin-bottom:12px">
+      Определяет, как расширение обрабатывает промт перед переводом.
+    </div>
+    <div class="provider-tabs" id="modeOptTabs">
+      <div class="provider-tab active" data-optmode="fast">Fast</div>
+      <div class="provider-tab" data-optmode="smart">Smart</div>
+      <div class="provider-tab" data-optmode="max">Max Compression</div>
+    </div>
+    <div id="modeOptPanel-fast" class="provider-panel active">
+      <span class="provider-badge free">Без AI</span>
+      <div class="field-hint">Локальная очистка: убирает слова-паразиты, нормализует пробелы и кавычки, удаляет повторяющиеся предложения. Работает мгновенно и не расходует лимит AI.</div>
+    </div>
+    <div id="modeOptPanel-smart" class="provider-panel">
+      <span class="provider-badge key">DeepSeek — длинные промты</span>
+      <div class="field-hint">Для коротких промтов — быстрая очистка (Fast). Для длинных (более 200 слов или более 3 абзацев) — DeepSeek оптимизирует и переводит за один вызов. Требует DEEPSEEK_API_KEY на сервере.</div>
+    </div>
+    <div id="modeOptPanel-max" class="provider-panel">
+      <span class="provider-badge paid">DeepSeek — всегда</span>
+      <div class="field-hint">DeepSeek глубоко оптимизирует любой промт — убирает повторы и размытые формулировки, переводит на английский. Каждый вызов использует DeepSeek. Требует DEEPSEEK_API_KEY на сервере.</div>
+    </div>
+  </div>
+
   <!-- Провайдер перевода -->
   <div class="section">
     <div class="section-title">Провайдер перевода</div>

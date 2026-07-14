@@ -195,6 +195,31 @@ document.getElementById('acctDashboardBtn').addEventListener('click', async () =
   await chrome.runtime.sendMessage({ action: 'openDashboard' });
 });
 
+// ── Optimization mode ─────────────────────────────────────────────────────
+
+let activeOptMode = 'fast';
+
+chrome.storage.local.get(['pt_optimize_mode'], (d) => {
+  activeOptMode = d.pt_optimize_mode || 'fast';
+  document.querySelectorAll('[data-optmode]').forEach((tab) => {
+    tab.classList.toggle('active', tab.dataset.optmode === activeOptMode);
+  });
+  document.querySelectorAll('[id^="modeOptPanel-"]').forEach((p) => {
+    p.classList.toggle('active', p.id === `modeOptPanel-${activeOptMode}`);
+  });
+});
+
+document.querySelectorAll('[data-optmode]').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    activeOptMode = tab.dataset.optmode;
+    document.querySelectorAll('[data-optmode]').forEach((t) => t.classList.remove('active'));
+    document.querySelectorAll('[id^="modeOptPanel-"]').forEach((p) => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(`modeOptPanel-${activeOptMode}`).classList.add('active');
+    chrome.storage.local.set({ pt_optimize_mode: activeOptMode });
+  });
+});
+
 // ── Load settings ─────────────────────────────────────────────────────────
 
 chrome.storage.sync.get(DEFAULT_SETTINGS, (settings) => {
