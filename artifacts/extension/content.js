@@ -388,16 +388,23 @@
     ensurePtKeyframes();
     const div = document.createElement('div');
     div.id = id;
+    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const bg      = dark ? '#1a1a2e' : '#ffffff';
+    const border  = dark ? '#4a4a7a' : '#c0c0d0';
+    const iconBg  = dark ? '#4a4a7a' : '#e0e0f0';
+    const iconClr = dark ? '#a0a0d0' : '#3a3a6a';
+    const textClr = dark ? '#a0a0d0' : '#2a2a4a';
+    const shadow  = dark ? '0 4px 20px rgba(0,0,0,0.4)' : '0 4px 20px rgba(0,0,0,0.15)';
     div.style.cssText =
       'position:fixed;bottom:24px;right:24px;z-index:2147483647;max-width:300px;' +
-      'background:#1a1a2e;border:1px solid #4a4a7a;border-radius:10px;padding:12px 14px;' +
+      'background:' + bg + ';border:1px solid ' + border + ';border-radius:10px;padding:12px 14px;' +
       'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;' +
-      'box-shadow:0 4px 20px rgba(0,0,0,0.4);animation:pt-fadein 0.25s ease;pointer-events:none';
+      'box-shadow:' + shadow + ';animation:pt-fadein 0.25s ease;pointer-events:none';
     div.innerHTML =
       '<div style="display:flex;align-items:center;gap:8px">' +
-        '<div style="width:18px;height:18px;border-radius:50%;background:#4a4a7a;color:#a0a0d0;' +
+        '<div style="width:18px;height:18px;border-radius:50%;background:' + iconBg + ';color:' + iconClr + ';' +
           'display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;flex-shrink:0">i</div>' +
-        '<div style="font-size:12px;color:#a0a0d0;line-height:1.5">' +
+        '<div style="font-size:12px;color:' + textClr + ';line-height:1.5">' +
           'AI-оптимизация недоступна — использован быстрый режим' +
         '</div>' +
       '</div>';
