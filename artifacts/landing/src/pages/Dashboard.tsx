@@ -511,7 +511,7 @@ export default function Dashboard() {
         )}
 
         {/* Modes info */}
-        <div className="bg-card border border-white/5 rounded-2xl p-6">
+        {!user.isAdmin && <div className="bg-card border border-white/5 rounded-2xl p-6">
           <h2 className="font-semibold mb-4">Как работают тарифы</h2>
           <div className="space-y-3">
             <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/5">
@@ -531,7 +531,7 @@ export default function Dashboard() {
               </p>
             </div>
           </div>
-        </div>
+        </div>}
 
         {/* Admin panel link */}
         {user.isAdmin && (
@@ -551,7 +551,7 @@ export default function Dashboard() {
         )}
 
         {/* Support */}
-        <a
+        {!user.isAdmin && <a
           href="https://telegram.me/zipromt?direct"
           target="_blank"
           rel="noopener noreferrer"
@@ -565,7 +565,7 @@ export default function Dashboard() {
             <div className="text-xs text-muted-foreground mt-0.5">Написать в Telegram — ответим быстро</div>
           </div>
           <span className="text-muted-foreground text-sm group-hover:text-foreground transition-colors">→</span>
-        </a>
+        </a>}
 
         {/* Extension install hint */}
         <div className="bg-card border border-white/5 rounded-2xl p-6">
