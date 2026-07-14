@@ -10,13 +10,21 @@ const router = Router();
 
 function fastOptimize(text: string): string {
   let t = text;
+
   // Normalize whitespace
   t = t.replace(/[ \t]+/g, " ");
   t = t.replace(/\n{3,}/g, "\n\n");
+
   // Normalize typographic quotes
   t = t.replace(/[«»„"]/g, '"');
   t = t.replace(/[''‚]/g, "'");
-  // Remove common Russian filler words
+
+  // Normalize dashes: standalone hyphens surrounded by spaces → em dash
+  t = t.replace(/ - /g, " — ");
+  // Multiple hyphens → em dash
+  t = t.replace(/--+/g, "—");
+
+  // Remove Russian filler words (extended list)
   const fillers: RegExp[] = [
     /\bну[,]?\s+/gi,
     /\bвот[,]?\s+/gi,
@@ -27,20 +35,53 @@ function fastOptimize(text: string): string {
     /\bтипа[,]?\s+/gi,
     /\bладно[,]?\s+/gi,
     /\bпо сути[,]?\s+/gi,
+    /\bсобственно[,]?\s+/gi,
+    /\bчестно говоря[,]?\s+/gi,
+    /\bна самом деле[,]?\s+/gi,
+    /\bвообще-то[,]?\s+/gi,
+    /\bтак сказать[,]?\s+/gi,
+    /\bбуквально[,]?\s+/gi,
+    /\bкак-то так[,]?\s+/gi,
+    /\bв принципе[,]?\s+/gi,
+    /\bпо идее[,]?\s+/gi,
   ];
   for (const r of fillers) t = t.replace(r, "");
-  // Collapse repeated sentences (same normalized text)
-  const sentences = t.split(/(?<=[.!?…])\s+/);
-  const seen = new Set<string>();
-  const deduped: string[] = [];
-  for (const s of sentences) {
-    const key = s.trim().toLowerCase().replace(/\s+/g, " ");
-    if (key && !seen.has(key)) {
-      seen.add(key);
-      deduped.push(s.trim());
+
+  // Remove adjacent duplicate words ("сделай сделай это" → "сделай это")
+  t = t.replace(/\b(\w+)\s+\1\b/gi, "$1");
+
+  // Deduplicate paragraphs (same normalized text)
+  const paragraphs = t.split(/\n\n+/);
+  const seenParas = new Set<string>();
+  const dedupedParas: string[] = [];
+  for (const p of paragraphs) {
+    const key = p.trim().toLowerCase().replace(/\s+/g, " ");
+    if (key && !seenParas.has(key)) {
+      seenParas.add(key);
+      dedupedParas.push(p.trim());
     }
   }
-  return deduped.join(" ").trim();
+  t = dedupedParas.join("\n\n");
+
+  // Deduplicate sentences within each paragraph
+  const result = t
+    .split(/\n\n/)
+    .map((para) => {
+      const sentences = para.split(/(?<=[.!?…])\s+/);
+      const seenSents = new Set<string>();
+      const dedupedSents: string[] = [];
+      for (const s of sentences) {
+        const key = s.trim().toLowerCase().replace(/\s+/g, " ");
+        if (key && !seenSents.has(key)) {
+          seenSents.add(key);
+          dedupedSents.push(s.trim());
+        }
+      }
+      return dedupedSents.join(" ");
+    })
+    .join("\n\n");
+
+  return result.trim();
 }
 
 // ── Complexity heuristic for Smart mode ───────────────────────────────────
