@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
-import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, ExternalLink, RefreshCw, MessageCircle } from "lucide-react";
+import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, RefreshCw, MessageCircle, Gauge } from "lucide-react";
 
 export default function Dashboard() {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
@@ -372,6 +372,43 @@ export default function Dashboard() {
           </div>
           <span className="text-muted-foreground text-sm group-hover:text-foreground transition-colors">→</span>
         </a>
+
+        {/* Optimize modes info */}
+        <div className="bg-card border border-white/5 rounded-2xl p-6">
+          <div className="flex items-center gap-2 mb-4">
+            <Gauge className="w-4 h-4 text-primary" />
+            <h2 className="font-semibold">Режимы оптимизации промтов</h2>
+          </div>
+          <div className="space-y-3">
+            <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/5">
+              <div className="w-14 shrink-0 pt-0.5">
+                <span className="text-xs font-bold px-2 py-0.5 rounded bg-white/10 text-muted-foreground">Fast</span>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Локальная очистка: убирает слова-паразиты, нормализует пробелы и кавычки. Работает мгновенно и не расходует лимит AI.
+              </p>
+            </div>
+            <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/5">
+              <div className="w-14 shrink-0 pt-0.5">
+                <span className="text-xs font-bold px-2 py-0.5 rounded bg-primary/15 text-primary border border-primary/20">Smart</span>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Умный режим: для коротких промтов — быстрая очистка, для длинных и сложных (от 100 слов или 3+ абзацев) — DeepSeek оптимизирует и переводит за один вызов.
+              </p>
+            </div>
+            <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/5">
+              <div className="w-14 shrink-0 pt-0.5">
+                <span className="text-xs font-bold px-2 py-0.5 rounded bg-violet-500/15 text-violet-400 border border-violet-500/20">Max</span>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Максимум: DeepSeek глубоко оптимизирует любой промт — убирает повторы и размытые формулировки, переводит на английский за один запрос.
+              </p>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground mt-3">
+            Режим выбирается в попапе расширения. Smart и Max требуют активного аккаунта.
+          </p>
+        </div>
 
         {/* Extension install hint */}
         <div className="bg-card border border-white/5 rounded-2xl p-6">

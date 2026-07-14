@@ -28,12 +28,23 @@
   };
 
   let settings = { ...DEFAULT_SETTINGS };
+  let optimizeMode = 'fast';
 
   function loadSettings() {
     chrome.storage.sync.get(DEFAULT_SETTINGS, (s) => { settings = s; });
   }
   loadSettings();
-  chrome.storage.onChanged.addListener(loadSettings);
+
+  chrome.storage.local.get(['pt_optimize_mode'], (d) => {
+    optimizeMode = d.pt_optimize_mode || 'fast';
+  });
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'sync') loadSettings();
+    if (area === 'local' && changes.pt_optimize_mode) {
+      optimizeMode = changes.pt_optimize_mode.newValue || 'fast';
+    }
+  });
 
   async function isEffectivelyEnglish(text) {
     // Fast path: any non-ASCII character (Cyrillic, umlauts, CJK, Arabic, etc.)
@@ -462,47 +473,86 @@
     e.preventDefault();
     e.stopImmediatePropagation();
 
-    // Check auth and quota via background
-    const result = await chrome.runtime.sendMessage({ action: 'useTranslation' });
+    // Optimize + check quota in one server call
+    const optResult = await chrome.runtime.sendMessage({ action: 'optimizeText', text, mode: optimizeMode });
 
-    if (result.error === 'not_authenticated') {
+    if (optResult.error === 'not_authenticated') {
       showPaywall('not_authenticated');
       return;
     }
 
-    if (result.error === 'email_not_verified') {
+    if (optResult.error === 'email_not_verified') {
       showEmailNotVerifiedToast();
       return;
     }
 
-    if (result.error === 'limit_reached') {
-      // Re-find the active element — React apps may have replaced the node during the async gap
+    if (optResult.error === 'limit_reached') {
       const targetEl = getActiveInputElement() || el;
       setTextInElement(targetEl, LIMIT_MSG);
-      // Toast is the guaranteed fallback: always visible even if text insertion fails
       showLimitToast();
       return;
     }
 
-    if (result.error === 'network_error') {
-      // Offline fallback: use local counter
+    if (optResult.error === 'network_error') {
+      // Offline fallback: use local counter + translate directly
       const local = await new Promise((r) => chrome.storage.local.get(['pt_local_count'], r));
       const localCount = local.pt_local_count || 0;
       if (localCount >= FREE_TRANSLATIONS_LIMIT) {
         showPaywall('limit_reached');
         return;
       }
-      // Allow offline translation, increment local
       chrome.storage.local.set({ pt_local_count: localCount + 1 });
+      showIndicator('loading');
+      try {
+        const [translated, detectedLangCode] = await Promise.all([
+          translateText(text),
+          settings.respondInSourceLang ? detectSourceLanguage(text) : Promise.resolve(null),
+        ]);
+        const suffixParts = [];
+        if (settings.respondInSourceLang) {
+          const langName = detectedLangCode ? (LANG_NAMES[detectedLangCode] || null) : null;
+          suffixParts.push(langName ? `Respond in ${langName}` : 'Respond in the same language as the original message');
+        }
+        if (settings.respondBriefly) suffixParts.push('Be as concise as possible');
+        if (settings.customAppendText) suffixParts.push(settings.customAppendText);
+        const suffix = suffixParts.join('\n');
+        const targetEl = getActiveInputElement() || el;
+        setTextInElement(targetEl, suffix ? `${translated}\n\n${suffix}` : translated);
+        if (settings.autoSubmit) setTimeout(() => simulateEnter(targetEl), 80);
+        removeIndicator();
+        showIndicator('done');
+      } catch (err) {
+        console.error('[AI Translator]', err);
+        removeIndicator();
+        showIndicator('error');
+      }
+      return;
+    }
+
+    if (!optResult.success) {
+      showIndicator('error');
+      return;
     }
 
     showIndicator('loading');
 
     try {
-      const [translated, detectedLangCode] = await Promise.all([
-        translateText(text),
-        settings.respondInSourceLang ? detectSourceLanguage(text) : Promise.resolve(null),
-      ]);
+      const optimizedText = optResult.result || text;
+
+      // If DeepSeek already translated to English — use directly.
+      // Otherwise, pass the optimized (but still Russian) text through the local provider.
+      let finalTranslated;
+      if (optResult.alreadyTranslated) {
+        finalTranslated = optimizedText;
+      } else {
+        finalTranslated = await translateText(optimizedText);
+      }
+
+      // Language detection always from the original text so the suffix is correct
+      const detectedLangCode = settings.respondInSourceLang
+        ? await detectSourceLanguage(text)
+        : null;
+
       const suffixParts = [];
       if (settings.respondInSourceLang) {
         const langName = detectedLangCode ? (LANG_NAMES[detectedLangCode] || null) : null;
@@ -511,15 +561,12 @@
       if (settings.respondBriefly) suffixParts.push('Be as concise as possible');
       if (settings.customAppendText) suffixParts.push(settings.customAppendText);
       const suffix = suffixParts.join('\n');
-      const finalText = suffix ? `${translated}\n\n${suffix}` : translated;
+      const finalText = suffix ? `${finalTranslated}\n\n${suffix}` : finalTranslated;
 
       // Re-find element — React may have replaced the node during async gap
       const targetEl = getActiveInputElement() || el;
       setTextInElement(targetEl, finalText);
-      if (settings.autoSubmit) {
-        // Small delay so the framework has time to register the new value
-        setTimeout(() => simulateEnter(targetEl), 80);
-      }
+      if (settings.autoSubmit) setTimeout(() => simulateEnter(targetEl), 80);
       removeIndicator();
       showIndicator('done');
     } catch (err) {

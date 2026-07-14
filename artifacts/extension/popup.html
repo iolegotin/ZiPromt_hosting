@@ -166,6 +166,28 @@
       color: #a0a0d0; font-family: monospace;
     }
 
+    /* ── Mode selector ── */
+    .mode-row {
+      background: #1a1a2e; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px;
+    }
+    .mode-label {
+      font-size: 11px; color: #7070a0; margin-bottom: 7px;
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .mode-tabs { display: flex; gap: 4px; }
+    .mode-tab {
+      flex: 1; padding: 5px 4px;
+      background: #0d0d22; border: 1px solid #2a2a4a;
+      border-radius: 6px; font-size: 11px; font-weight: 600;
+      color: #6060a0; cursor: pointer; text-align: center;
+      transition: all 0.15s; user-select: none;
+    }
+    .mode-tab:hover { border-color: #40408a; color: #a0a0d0; }
+    .mode-tab.active { background: #1e1e40; border-color: #6366f1; color: #a0a0ff; }
+    .mode-hint {
+      font-size: 10px; color: #4a4a6a; margin-top: 6px; line-height: 1.45;
+    }
+
     /* ── Sites ── */
     .sites {
       background: #1a1a2e; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px;
@@ -354,6 +376,17 @@
       </div>
     </div>
 
+    <!-- Mode selector -->
+    <div class="mode-row">
+      <div class="mode-label">Режим оптимизации</div>
+      <div class="mode-tabs">
+        <div class="mode-tab active" data-mode="fast">Fast</div>
+        <div class="mode-tab" data-mode="smart">Smart</div>
+        <div class="mode-tab" data-mode="max">Max</div>
+      </div>
+      <div class="mode-hint" id="modeHint">Быстрая очистка текста — без AI, не расходует квоту дополнительно</div>
+    </div>
+
     <!-- Sites -->
     <div class="sites">
       <div class="sites-title">Работает на</div>
@@ -376,7 +409,7 @@
 
   <div class="footer">
     <button class="settings-link" id="openOptions">Настройки</button>
-    <span class="version">v2.1.0</span>
+    <span class="version">v2.2.0</span>
   </div>
 
   <script src="popup.js"></script>

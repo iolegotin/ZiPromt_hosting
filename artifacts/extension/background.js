@@ -101,6 +101,31 @@ async function useTranslation() {
   }
 }
 
+async function optimizeText(text, mode) {
+  const { token } = await getAuthData();
+  if (!token) return { error: 'not_authenticated' };
+  try {
+    const res = await apiRequest('/optimize', {
+      method: 'POST',
+      body: JSON.stringify({ text, mode: mode || 'fast' }),
+    });
+    let data = {};
+    try { data = await res.json(); } catch { /* ignore parse errors */ }
+    if (res.status === 402) return { ...data, error: 'limit_reached' };
+    if (res.status === 401) { await clearAuthData(); return { error: 'not_authenticated' }; }
+    if (res.status === 403 && data.error === 'email_not_verified') return { error: 'email_not_verified' };
+    if (!res.ok) return { error: data.error || 'server_error' };
+    const { pt_user } = await new Promise((r) => chrome.storage.local.get(['pt_user'], r));
+    if (pt_user) {
+      chrome.storage.local.set({ pt_user: { ...pt_user, translationsUsed: data.translationsUsed } });
+    }
+    return { success: true, ...data };
+  } catch (e) {
+    console.error('[PT] optimizeText fetch error:', e && e.message);
+    return { error: 'network_error', detail: e && e.message };
+  }
+}
+
 async function getQuota() {
   const { token } = await getAuthData();
   if (!token) return null;
@@ -144,6 +169,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       }
       case 'useTranslation':
         return await useTranslation();
+      case 'optimizeText':
+        return await optimizeText(message.text, message.mode);
       case 'getQuota':
         return await getQuota();
       case 'openPaywall':

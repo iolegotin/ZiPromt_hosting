@@ -203,6 +203,32 @@ document.getElementById('logoutBtn').addEventListener('click', async () => {
   renderLoggedOut();
 });
 
+// ── Mode selector ─────────────────────────────────────────────────────────
+
+const MODE_HINTS = {
+  fast:  'Быстрая очистка: убирает слова-паразиты и лишние пробелы. Без AI.',
+  smart: 'Умный режим: AI-оптимизация длинных промтов (>100 слов), короткие — через Fast.',
+  max:   'Максимум: DeepSeek глубоко оптимизирует и переводит любой промт.',
+};
+
+chrome.storage.local.get(['pt_optimize_mode'], (d) => {
+  const saved = d.pt_optimize_mode || 'fast';
+  document.querySelectorAll('.mode-tab').forEach((t) => {
+    t.classList.toggle('active', t.dataset.mode === saved);
+  });
+  document.getElementById('modeHint').textContent = MODE_HINTS[saved] || MODE_HINTS.fast;
+});
+
+document.querySelectorAll('.mode-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const mode = tab.dataset.mode;
+    document.querySelectorAll('.mode-tab').forEach((t) => t.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('modeHint').textContent = MODE_HINTS[mode] || '';
+    chrome.storage.local.set({ pt_optimize_mode: mode });
+  });
+});
+
 // ── Settings link ─────────────────────────────────────────────────────────
 
 document.getElementById('openOptions').addEventListener('click', () => {

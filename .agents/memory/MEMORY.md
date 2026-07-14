@@ -1,0 +1,1 @@
+- [DeepSeek optimize endpoint](deepseek-optimize.md) — /api/optimize replaces /translations/use + client translate; single call handles quota + optimization.
