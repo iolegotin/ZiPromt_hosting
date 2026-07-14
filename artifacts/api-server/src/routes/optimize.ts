@@ -53,6 +53,9 @@ function isComplex(text: string): boolean {
 
 // ── DeepSeek call ─────────────────────────────────────────────────────────
 
+const _parsedTimeout = parseInt(process.env.DEEPSEEK_TIMEOUT_MS ?? "20000", 10);
+const DEEPSEEK_TIMEOUT_MS = Number.isFinite(_parsedTimeout) && _parsedTimeout > 0 ? _parsedTimeout : 20000;
+
 async function callDeepSeek(text: string, mode: "smart" | "max"): Promise<string> {
   const apiKey = process.env.DEEPSEEK_API_KEY;
   if (!apiKey) throw new Error("deepseek_not_configured");
@@ -62,22 +65,39 @@ async function callDeepSeek(text: string, mode: "smart" | "max"): Promise<string
       ? "You are an expert prompt engineer and translator. Your task: (1) deeply optimize the following Russian prompt for use with AI systems — eliminate redundancy, filler words, and repetition while preserving every meaningful detail; (2) translate the optimized result to English. Output ONLY the final optimized English text. No commentary."
       : "You are a prompt engineer and translator. Remove obvious redundancy and verbose phrasing from the following Russian text, then translate it to English. Output ONLY the optimized English text. No commentary.";
 
-  const res = await fetch("https://api.deepseek.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "deepseek-chat",
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: text },
-      ],
-      temperature: 0.3,
-      max_tokens: 2048,
-    }),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), DEEPSEEK_TIMEOUT_MS);
+
+  let res: Response;
+  try {
+    res = await fetch("https://api.deepseek.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "deepseek-chat",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: text },
+        ],
+        temperature: 0.3,
+        max_tokens: 2048,
+      }),
+      signal: controller.signal,
+    });
+  } catch (err: unknown) {
+    clearTimeout(timer);
+    if (
+      (err instanceof Error && err.name === "AbortError") ||
+      (controller.signal.aborted)
+    ) {
+      throw new Error("deepseek_timeout");
+    }
+    throw err;
+  }
+  clearTimeout(timer);
 
   if (!res.ok) {
     const body = await res.text().catch(() => "");
@@ -143,6 +163,7 @@ router.post("/optimize", requireAuth, async (req, res) => {
   let result: string;
   let alreadyTranslated = false;
   let usedAi = false;
+  let aiUnavailable = false;
 
   try {
     if (normalizedMode === "fast") {
@@ -166,6 +187,12 @@ router.post("/optimize", requireAuth, async (req, res) => {
       result = fastOptimize(text);
       alreadyTranslated = false;
       usedAi = false;
+    } else if (msg === "deepseek_timeout") {
+      req.log.warn({ timeoutMs: DEEPSEEK_TIMEOUT_MS }, "DeepSeek timeout in /api/optimize — falling back to fastOptimize");
+      result = fastOptimize(text);
+      alreadyTranslated = false;
+      usedAi = false;
+      aiUnavailable = true;
     } else {
       req.log.error({ err }, "DeepSeek error in /api/optimize");
       res.status(502).json({ error: "Ошибка сервиса оптимизации. Попробуйте позже." });
@@ -188,6 +215,7 @@ router.post("/optimize", requireAuth, async (req, res) => {
     result,
     alreadyTranslated,
     usedAi,
+    ...(aiUnavailable ? { aiUnavailable: true } : {}),
     mode: normalizedMode,
     translationsUsed: updated.translationsUsed,
     translationsLimit: updated.translationsLimit,
