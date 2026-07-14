@@ -11,7 +11,6 @@ import {
   Clock,
   Coins,
   Copy,
-  ArrowLeftRight,
   Brain,
 } from "lucide-react";
 
@@ -67,8 +66,8 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto px-4 md:px-6 h-14 md:h-16 flex items-center justify-between gap-2">
           {/* Logo */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="w-8 h-8 rounded bg-primary/20 flex items-center justify-center border border-primary/30">
-              <ArrowLeftRight className="w-4 h-4 text-primary" />
+            <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center">
+              <Zap className="w-4 h-4 text-primary" />
             </div>
             <span className="font-bold tracking-tight text-lg">ZiPromt</span>
           </div>
@@ -224,7 +223,7 @@ export default function Landing() {
                 className="w-16 h-16 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center relative shadow-[0_0_30px_-5px_rgba(0,240,255,0.3)]"
               >
                 <div className="absolute inset-0 rounded-full border border-primary animate-ping opacity-20" />
-                <ArrowLeftRight className="w-6 h-6 text-primary" />
+                <Zap className="w-6 h-6 text-primary" />
               </motion.div>
             </div>
 
@@ -502,13 +501,12 @@ export default function Landing() {
                 <span className="text-5xl font-bold">{price}</span>
                 <span className="text-xl font-bold text-muted-foreground mb-1">₽</span>
                 <span className="text-muted-foreground mb-1">/мес</span>
-              </div>
-              <p className="text-xs text-muted-foreground mb-8">После триала. Отмена в любой момент.</p>
+              </div>              
               <ul className="space-y-3 mb-8 flex-1">
                 {[
                   "AI-оптимизация каждого промта",
                   "Переводы без ограничений",
-                  "11 AI-сервисов",
+                  "Работает в 11 AI-сервисах",
                   "7 дней пробного периода",
                 ].map((item, i) => (
                   <li key={i} className="flex items-start gap-2.5 text-sm">
@@ -542,13 +540,12 @@ export default function Landing() {
                 <span className="text-5xl font-bold">{Number(priceAnnual).toLocaleString("ru-RU")}</span>
                 <span className="text-xl font-bold text-muted-foreground mb-1">₽</span>
               </div>
-              <p className="text-xs text-primary font-medium mb-1">{pricePerMonth} ₽/мес — дешевле на 2 месяца</p>
-              <p className="text-xs text-muted-foreground mb-8">После триала. Отмена в любой момент.</p>
+              <p className="text-xs text-primary font-medium mb-1">{pricePerMonth} ₽/мес — 2 месяца в подарок</p>              
               <ul className="space-y-3 mb-8 flex-1">
                 {[
                   "AI-оптимизация каждого промта",
                   "Переводы без ограничений",
-                  "11 AI-сервисов",
+                  "Работает в 11 AI-сервисах",
                   "7 дней пробного периода",
                 ].map((item, i) => (
                   <li key={i} className="flex items-start gap-2.5 text-sm">
@@ -563,10 +560,7 @@ export default function Landing() {
                 className="block w-full h-12 rounded-lg bg-primary text-primary-foreground font-bold text-sm hover:brightness-110 transition-all shadow-[0_0_20px_-5px_rgba(0,240,255,0.4)] flex items-center justify-center"
               >
                 Попробовать бесплатно
-              </a>
-              <p className="text-center text-xs text-muted-foreground mt-3">
-                Карта не нужна для пробного периода
-              </p>
+              </a>          
             </motion.div>
           </div>
         </div>
@@ -576,8 +570,8 @@ export default function Landing() {
       <footer className="border-t border-white/5 py-12 px-6 bg-card/50">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded bg-primary/20 flex items-center justify-center border border-primary/30">
-              <ArrowLeftRight className="w-3 h-3 text-primary" />
+            <div className="w-6 h-6 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center">
+              <Zap className="w-3 h-3 text-primary" />
             </div>
             <span className="font-bold tracking-tight text-muted-foreground">ZiPromt</span>
           </div>

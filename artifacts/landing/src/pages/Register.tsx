@@ -43,9 +43,6 @@ export default function Register() {
 
         <div className="bg-card border border-white/5 rounded-2xl p-8">
           <h1 className="text-2xl font-bold mb-2">Создать аккаунт</h1>
-          <p className="text-muted-foreground text-sm mb-6">
-            150 переводов бесплатно — без карты
-          </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
