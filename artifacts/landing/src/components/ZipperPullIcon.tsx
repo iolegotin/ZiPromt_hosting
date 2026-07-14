@@ -8,54 +8,46 @@ export default function ZipperPullIcon(props: SVGProps<SVGSVGElement>) {
       xmlns="http://www.w3.org/2000/svg"
       {...props}
     >
-      {/* Left open zipper arm */}
+      {/* Left open zipper arm — reaches top-left corner of viewBox */}
       <path
-        d="M 10 9 L 3.5 1.5"
+        d="M 8.5 6.5 L 0 0"
         stroke="currentColor"
         strokeWidth="1.8"
         strokeLinecap="round"
       />
-      {/* Left zipper teeth (small inward ticks) */}
-      <line x1="8.2" y1="7.4" x2="9.8" y2="5.9" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round"/>
-      <line x1="5.8" y1="4.8" x2="7.4" y2="3.3" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round"/>
-
-      {/* Right open zipper arm */}
+      {/* Right open zipper arm — reaches top-right corner */}
       <path
-        d="M 14 9 L 20.5 1.5"
+        d="M 15.5 6.5 L 24 0"
         stroke="currentColor"
         strokeWidth="1.8"
         strokeLinecap="round"
       />
-      {/* Right zipper teeth (small inward ticks) */}
-      <line x1="15.8" y1="7.4" x2="14.2" y2="5.9" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round"/>
-      <line x1="18.2" y1="4.8" x2="16.6" y2="3.3" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round"/>
-
-      {/* Pull ring (собачка) */}
+      {/* Pull ring (собачка) — dominant */}
       <circle
         cx="12"
-        cy="10.5"
-        r="3"
+        cy="9"
+        r="5"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.8"
+        strokeWidth="2.2"
       />
-      {/* Pull body (собачка) */}
+      {/* Pull body (собачка) — dominant */}
       <rect
-        x="9.5"
-        y="12.5"
-        width="5"
-        height="6"
-        rx="1.8"
+        x="7.5"
+        y="12.8"
+        width="9"
+        height="10"
+        rx="2.5"
         fill="currentColor"
       />
-      {/* Closed zipper track below */}
+      {/* Closed zipper track — exits bottom edge */}
       <line
         x1="12"
-        y1="18.5"
+        y1="22.8"
         x2="12"
-        y2="23"
+        y2="24"
         stroke="currentColor"
-        strokeWidth="1.8"
+        strokeWidth="2.2"
         strokeLinecap="round"
       />
     </svg>
