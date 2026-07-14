@@ -331,6 +331,35 @@
     }, 12000);
   }
 
+  // ── AI unavailable toast ──────────────────────────────────────────────────
+
+  function showAiUnavailableToast() {
+    const id = 'ai-pt-ai-unavailable-toast';
+    if (document.getElementById(id)) return;
+    const div = document.createElement('div');
+    div.id = id;
+    div.style.cssText =
+      'position:fixed;bottom:24px;right:24px;z-index:2147483647;max-width:300px;' +
+      'background:#1a1a2e;border:1px solid #4a4a7a;border-radius:10px;padding:12px 14px;' +
+      'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;' +
+      'box-shadow:0 4px 20px rgba(0,0,0,0.4);animation:pt-fadein 0.25s ease;pointer-events:none';
+    div.innerHTML =
+      '<style>@keyframes pt-fadein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}</style>' +
+      '<div style="display:flex;align-items:center;gap:8px">' +
+        '<div style="width:18px;height:18px;border-radius:50%;background:#4a4a7a;color:#a0a0d0;' +
+          'display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;flex-shrink:0">i</div>' +
+        '<div style="font-size:12px;color:#a0a0d0;line-height:1.5">' +
+          'AI-оптимизация недоступна — использован быстрый режим' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(div);
+    setTimeout(() => {
+      div.style.transition = 'opacity 0.4s';
+      div.style.opacity = '0';
+      setTimeout(() => div.remove(), 400);
+    }, 5000);
+  }
+
   // ── UI helpers ────────────────────────────────────────────────────────────
 
   function showIndicator(state) {
@@ -569,6 +598,7 @@
       if (settings.autoSubmit) setTimeout(() => simulateEnter(targetEl), 80);
       removeIndicator();
       showIndicator('done');
+      if (optResult.aiUnavailable) showAiUnavailableToast();
     } catch (err) {
       console.error('[AI Translator]', err);
       removeIndicator();
