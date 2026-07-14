@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
-import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, RefreshCw, MessageCircle, Gauge } from "lucide-react";
+import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, RefreshCw, MessageCircle } from "lucide-react";
+
+const DAILY_LIMIT = 10;
 
 export default function Dashboard() {
-  const { user, isLoading, isAuthenticated, logout } = useAuth();
+  const { user, isLoading, isAuthenticated, logout, refetch } = useAuth();
   const [, setLocation] = useLocation();
   const [resendStatus, setResendStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [payingPlan, setPayingPlan] = useState<"monthly" | "annual" | null>(null);
@@ -16,6 +18,8 @@ export default function Dashboard() {
   const [priceMonthly, setPriceMonthly] = useState("290");
   const [priceAnnual, setPriceAnnual] = useState("2900");
   const [pricePerMonthAnnual, setPricePerMonthAnnual] = useState("241");
+  const [trialActivating, setTrialActivating] = useState(false);
+  const [trialError, setTrialError] = useState("");
 
   useEffect(() => {
     if (user) setAutoRenew(user.autoRenew ?? false);
@@ -39,6 +43,24 @@ export default function Dashboard() {
       setResendStatus(res.ok ? "sent" : "error");
     } catch {
       setResendStatus("error");
+    }
+  }
+
+  async function handleActivateTrial() {
+    setTrialActivating(true);
+    setTrialError("");
+    try {
+      const res = await apiFetch("/subscription/trial", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setTrialError(data.error ?? "Ошибка активации");
+        return;
+      }
+      await refetch();
+    } catch {
+      setTrialError("Ошибка соединения. Попробуйте позже.");
+    } finally {
+      setTrialActivating(false);
     }
   }
 
@@ -89,11 +111,23 @@ export default function Dashboard() {
 
   if (!user) return null;
 
-  const used = user.translationsUsed;
-  const limit = user.translationsLimit;
-  const remaining = limit - used;
-  const percent = Math.min((used / limit) * 100, 100);
-  const isUnlimited = user.subscriptionStatus === "active";
+  const now = new Date();
+  const isActiveSub =
+    user.subscriptionStatus === "active" &&
+    (!user.subscriptionExpiresAt || new Date(user.subscriptionExpiresAt) > now);
+  const isActiveTrial =
+    user.subscriptionStatus === "trial" &&
+    !!user.subscriptionExpiresAt &&
+    new Date(user.subscriptionExpiresAt) > now;
+  const isPro = isActiveSub || isActiveTrial;
+  const isExpiredTrial =
+    user.trialUsed &&
+    !isPro &&
+    user.subscriptionStatus !== "active";
+
+  const dailyUsed = user.dailyTranslationsUsed ?? 0;
+  const dailyRemaining = Math.max(0, DAILY_LIMIT - dailyUsed);
+  const dailyPercent = Math.min((dailyUsed / DAILY_LIMIT) * 100, 100);
 
   async function toggleAutoRenew(value: boolean) {
     setTogglingAutoRenew(true);
@@ -111,6 +145,13 @@ export default function Dashboard() {
   function handleLogout() {
     logout();
     setLocation("/");
+  }
+
+  // Trial days remaining
+  let trialDaysLeft = 0;
+  if (isActiveTrial && user.subscriptionExpiresAt) {
+    const msLeft = new Date(user.subscriptionExpiresAt).getTime() - now.getTime();
+    trialDaysLeft = Math.max(0, Math.ceil(msLeft / (1000 * 60 * 60 * 24)));
   }
 
   return (
@@ -179,164 +220,317 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* Translation quota */}
-        <div className="bg-card border border-white/5 rounded-2xl p-6 space-y-4">
+        {/* Tier + quota card */}
+        <div className="bg-card border border-white/5 rounded-2xl p-6 space-y-5">
+          {/* Tier label */}
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Переводы</h2>
-            <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${
-              isUnlimited
-                ? "bg-primary/10 text-primary border border-primary/20"
-                : "bg-white/5 text-muted-foreground border border-white/10"
-            }`}>
-              {isUnlimited ? "Подписка активна" : "Бесплатный тариф"}
-            </span>
+            <h2 className="font-semibold">Тариф</h2>
+            {isPro && (
+              <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
+                Pro активен
+              </span>
+            )}
           </div>
 
-          {isUnlimited ? (
-            <div className="space-y-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-3 text-primary">
-                  <CheckCircle className="w-5 h-5" />
-                  <span className="font-medium">Неограниченное количество переводов</span>
-                </div>
-                {user.subscriptionExpiresAt && (
-                  <p className="text-xs text-muted-foreground pl-8">
-                    Активна до{" "}
-                    <span className="text-foreground font-medium">
-                      {new Date(user.subscriptionExpiresAt).toLocaleDateString("ru-RU", {
-                        day: "2-digit", month: "2-digit", year: "2-digit",
-                      })}
-                    </span>
-                  </p>
-                )}
-              </div>
+          {/* Slider */}
+          <div
+            className="flex rounded-full p-1 gap-1"
+            style={{ background: "#1a1a2e", pointerEvents: "none", userSelect: "none" }}
+          >
+            <div
+              className="flex-1 py-2 rounded-full text-center text-sm font-bold transition-all"
+              style={
+                !isPro
+                  ? { background: "linear-gradient(135deg,#6366f1,#8b5cf6)", color: "white" }
+                  : { color: "#4a4a6a" }
+              }
+            >
+              Free
+            </div>
+            <div
+              className="flex-1 py-2 rounded-full text-center text-sm font-bold transition-all"
+              style={
+                isPro
+                  ? { background: "linear-gradient(135deg,#6366f1,#8b5cf6)", color: "white" }
+                  : { color: "#4a4a6a" }
+              }
+            >
+              Pro
+            </div>
+          </div>
 
-              <div className="border-t border-white/5 pt-4">
-                <label className="flex items-center justify-between gap-4 cursor-pointer select-none">
-                  <div className="flex items-center gap-2.5">
-                    <RefreshCw className={`w-4 h-4 shrink-0 ${autoRenew ? "text-primary" : "text-muted-foreground"}`} />
-                    <div>
-                      <div className="text-sm font-medium">Автопродление</div>
-                      <div className="text-xs text-muted-foreground mt-0.5">
-                        {autoRenew
-                          ? "Подписка продлится автоматически. Отключите, чтобы не списывать деньги."
-                          : "Включите, чтобы подписка продлялась автоматически каждый месяц."}
-                      </div>
+          {/* Tier description */}
+          {!isPro && !isExpiredTrial && (
+            <p className="text-xs text-muted-foreground">
+              Бесплатный тариф — локальная очистка промтов (Fast), <span className="text-foreground font-medium">10 переводов в сутки</span>.
+            </p>
+          )}
+          {isExpiredTrial && (
+            <p className="text-xs text-muted-foreground">
+              Пробный Pro-период завершён. Оформите подписку, чтобы вернуть DeepSeek-оптимизацию.
+            </p>
+          )}
+          {isActiveTrial && (
+            <p className="text-xs text-muted-foreground">
+              Пробный период — DeepSeek-оптимизация (Max). Активен ещё{" "}
+              <span className="text-foreground font-medium">
+                {trialDaysLeft}{" "}
+                {trialDaysLeft === 1 ? "день" : trialDaysLeft >= 2 && trialDaysLeft <= 4 ? "дня" : "дней"}
+              </span>
+              {user.subscriptionExpiresAt && (
+                <>, до{" "}
+                  <span className="text-foreground font-medium">
+                    {new Date(user.subscriptionExpiresAt).toLocaleDateString("ru-RU", {
+                      day: "2-digit", month: "2-digit", year: "2-digit",
+                    })}
+                  </span>
+                </>
+              )}.
+            </p>
+          )}
+          {isActiveSub && (
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-primary">
+                <CheckCircle className="w-4 h-4" />
+                <span className="text-sm font-medium">DeepSeek-оптимизация (Max) — без ограничений</span>
+              </div>
+              {user.subscriptionExpiresAt && (
+                <p className="text-xs text-muted-foreground pl-6">
+                  Активна до{" "}
+                  <span className="text-foreground font-medium">
+                    {new Date(user.subscriptionExpiresAt).toLocaleDateString("ru-RU", {
+                      day: "2-digit", month: "2-digit", year: "2-digit",
+                    })}
+                  </span>
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Daily quota (free users only) */}
+          {!isPro && (
+            <div className="border-t border-white/5 pt-4 space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Сегодня использовано</span>
+                <span className="font-medium">{dailyUsed} / {DAILY_LIMIT}</span>
+              </div>
+              <div className="h-2 bg-white/5 rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    dailyPercent >= 90 ? "bg-red-400" : dailyPercent >= 70 ? "bg-yellow-400" : "bg-primary"
+                  }`}
+                  style={{ width: `${dailyPercent}%` }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {dailyRemaining > 0 ? (
+                  <>Осталось <span className="text-foreground font-medium">{dailyRemaining}</span> переводов на сегодня. Лимит сбрасывается в полночь UTC.</>
+                ) : (
+                  <span className="text-red-400">Дневной лимит исчерпан. Лимит сбросится в полночь UTC.</span>
+                )}
+              </p>
+            </div>
+          )}
+
+          {/* Auto-renew (active subscription only) */}
+          {isActiveSub && (
+            <div className="border-t border-white/5 pt-4">
+              <label className="flex items-center justify-between gap-4 cursor-pointer select-none">
+                <div className="flex items-center gap-2.5">
+                  <RefreshCw className={`w-4 h-4 shrink-0 ${autoRenew ? "text-primary" : "text-muted-foreground"}`} />
+                  <div>
+                    <div className="text-sm font-medium">Автопродление</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">
+                      {autoRenew
+                        ? "Подписка продлится автоматически."
+                        : "Включите, чтобы подписка продлялась автоматически."}
                     </div>
                   </div>
-                  <button
-                    onClick={() => !togglingAutoRenew && toggleAutoRenew(!autoRenew)}
-                    disabled={togglingAutoRenew}
-                    className={`relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-50 ${
-                      autoRenew ? "bg-primary" : "bg-white/10"
-                    }`}
-                    aria-label="Переключить автопродление"
-                  >
-                    <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${
-                      autoRenew ? "left-6" : "left-1"
-                    }`} />
-                  </button>
-                </label>
-              </div>
+                </div>
+                <button
+                  onClick={() => !togglingAutoRenew && toggleAutoRenew(!autoRenew)}
+                  disabled={togglingAutoRenew}
+                  className={`relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-50 ${
+                    autoRenew ? "bg-primary" : "bg-white/10"
+                  }`}
+                  aria-label="Переключить автопродление"
+                >
+                  <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${
+                    autoRenew ? "left-6" : "left-1"
+                  }`} />
+                </button>
+              </label>
             </div>
-          ) : (
-            <>
-              <div>
-                <div className="flex justify-between text-sm mb-2">
-                  <span className="text-muted-foreground">Использовано</span>
-                  <span className="font-medium">{used} / {limit}</span>
-                </div>
-                <div className="h-2 bg-white/5 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all ${
-                      percent >= 90 ? "bg-red-400" : percent >= 70 ? "bg-yellow-400" : "bg-primary"
-                    }`}
-                    style={{ width: `${percent}%` }}
-                  />
-                </div>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                {remaining > 0
-                  ? <>Осталось <span className="text-foreground font-medium">{remaining}</span> бесплатных переводов</>
-                  : <span className="text-red-400">Лимит бесплатных переводов исчерпан</span>
-                }
-              </p>
-            </>
           )}
         </div>
 
-        {/* Subscription plans */}
-        <div className="space-y-3">
-            <h2 className="font-semibold">{isUnlimited ? "Продлить подписку сейчас" : "Выберите тариф"}</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {/* Trial activation (free + never used trial) */}
+        {!isPro && !user.trialUsed && (
+          <div className="bg-card border border-primary/20 rounded-2xl p-6 space-y-4 shadow-[0_0_30px_-10px_rgba(0,240,255,0.08)]">
+            <div>
+              <h2 className="font-semibold">Попробовать Pro бесплатно</h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                7 дней полного доступа — DeepSeek оптимизирует и переводит ваши промты на максимуме.
+              </p>
+            </div>
+            <ul className="space-y-1.5">
+              {["DeepSeek Max-оптимизация для каждого промта", "Переводы без дневного лимита", "7 дней без оплаты"].map((f) => (
+                <li key={f} className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <CheckCircle className="w-3.5 h-3.5 text-primary shrink-0" />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            {trialError && <p className="text-xs text-red-400">{trialError}</p>}
+            <button
+              onClick={handleActivateTrial}
+              disabled={trialActivating}
+              className="w-full h-10 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+            >
+              {trialActivating ? (
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                "Активировать 7 дней Pro"
+              )}
+            </button>
+          </div>
+        )}
 
-              {/* Monthly */}
-              <div className="bg-[#0A0A0F] border border-white/10 rounded-2xl p-5 flex flex-col gap-4">
+        {/* Trial ending soon nudge or post-trial offer */}
+        {(isActiveTrial && trialDaysLeft <= 2) || isExpiredTrial ? (
+          <div className={`bg-card border rounded-2xl p-6 space-y-4 ${
+            isExpiredTrial ? "border-white/10" : "border-primary/20"
+          }`}>
+            <div>
+              <h2 className="font-semibold">
+                {isExpiredTrial ? "Пробный период завершён" : "Пробный период скоро закончится"}
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                {isExpiredTrial
+                  ? "Оформите подписку, чтобы продолжить использовать DeepSeek-оптимизацию."
+                  : "Оформите подписку, чтобы не потерять доступ к Pro."}
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="bg-[#0A0A0F] border border-white/10 rounded-xl p-4 flex flex-col gap-3">
                 <div>
-                  <div className="text-sm text-muted-foreground mb-1">На месяц</div>
-                  <div className="text-2xl font-bold">{priceMonthly} <span className="text-base font-normal text-muted-foreground">₽</span></div>
-                  <div className="text-xs text-muted-foreground mt-0.5">{priceMonthly} ₽/мес</div>
+                  <div className="text-xs text-muted-foreground mb-1">На месяц</div>
+                  <div className="text-xl font-bold">{priceMonthly} <span className="text-sm font-normal text-muted-foreground">₽</span></div>
                 </div>
                 {payUnavailable ? (
-                  <button disabled className="h-10 rounded-lg bg-white/5 text-sm font-medium opacity-60 cursor-not-allowed">
-                    Скоро
-                  </button>
+                  <button disabled className="h-9 rounded-lg bg-white/5 text-sm opacity-60 cursor-not-allowed">Скоро</button>
                 ) : (
                   <button
                     onClick={() => handlePay("monthly")}
                     disabled={payingPlan !== null}
-                    className="h-10 rounded-lg bg-white/10 border border-white/15 text-sm font-semibold hover:bg-white/15 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+                    className="h-9 rounded-lg bg-white/10 border border-white/15 text-sm font-semibold hover:bg-white/15 disabled:opacity-50 transition-colors flex items-center justify-center"
                   >
-                    {payingPlan === "monthly" ? (
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    ) : "Оплатить"}
+                    {payingPlan === "monthly" ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : "Оплатить"}
                   </button>
                 )}
               </div>
+              <div className="bg-[#0A0A0F] border border-primary/40 rounded-xl p-4 flex flex-col gap-3 shadow-[0_0_20px_-8px_rgba(0,240,255,0.12)]">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="text-xs text-muted-foreground">На год</div>
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/25">2 мес. бесплатно</span>
+                  </div>
+                  <div className="text-xl font-bold">{Number(priceAnnual).toLocaleString("ru-RU")} <span className="text-sm font-normal text-muted-foreground">₽</span></div>
+                  <div className="text-xs text-muted-foreground mt-0.5">{pricePerMonthAnnual} ₽/мес</div>
+                </div>
+                {payUnavailable ? (
+                  <button disabled className="h-9 rounded-lg bg-primary/40 text-sm opacity-60 cursor-not-allowed">Скоро</button>
+                ) : (
+                  <button
+                    onClick={() => handlePay("annual")}
+                    disabled={payingPlan !== null}
+                    className="h-9 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center"
+                  >
+                    {payingPlan === "annual" ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : "Оплатить"}
+                  </button>
+                )}
+              </div>
+            </div>
+            {payError && <p className="text-center text-xs text-red-400">{payError}</p>}
+            {payUnavailable && <p className="text-center text-xs text-muted-foreground">Подключаем Т-Банк Эквайринг — скоро откроем оплату</p>}
+          </div>
+        ) : null}
 
-              {/* Annual */}
+        {/* Subscription plans (for active subscribers renewing or regular free users without trial CTA shown) */}
+        {(isActiveSub || (!isExpiredTrial && user.trialUsed && !isPro)) && (
+          <div className="space-y-3">
+            <h2 className="font-semibold">{isActiveSub ? "Продлить подписку" : "Оформить подписку"}</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="bg-[#0A0A0F] border border-white/10 rounded-2xl p-5 flex flex-col gap-4">
+                <div>
+                  <div className="text-sm text-muted-foreground mb-1">На месяц</div>
+                  <div className="text-2xl font-bold">{priceMonthly} <span className="text-base font-normal text-muted-foreground">₽</span></div>
+                </div>
+                {payUnavailable ? (
+                  <button disabled className="h-10 rounded-lg bg-white/5 text-sm opacity-60 cursor-not-allowed">Скоро</button>
+                ) : (
+                  <button
+                    onClick={() => handlePay("monthly")}
+                    disabled={payingPlan !== null}
+                    className="h-10 rounded-lg bg-white/10 border border-white/15 text-sm font-semibold hover:bg-white/15 disabled:opacity-50 transition-colors flex items-center justify-center"
+                  >
+                    {payingPlan === "monthly" ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : "Оплатить"}
+                  </button>
+                )}
+              </div>
               <div className="bg-[#0A0A0F] border border-primary/40 rounded-2xl p-5 flex flex-col gap-4 shadow-[0_0_30px_-10px_rgba(0,240,255,0.12)]">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <div className="text-sm text-muted-foreground">На год</div>
-                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/25">
-                      2 месяца бесплатно
-                    </span>
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/25">2 месяца бесплатно</span>
                   </div>
                   <div className="text-2xl font-bold">{Number(priceAnnual).toLocaleString("ru-RU")} <span className="text-base font-normal text-muted-foreground">₽</span></div>
                   <div className="text-xs text-muted-foreground mt-0.5">{pricePerMonthAnnual} ₽/мес</div>
                 </div>
                 {payUnavailable ? (
-                  <button disabled className="h-10 rounded-lg bg-primary/40 text-primary-foreground text-sm font-medium opacity-60 cursor-not-allowed">
-                    Скоро
-                  </button>
+                  <button disabled className="h-10 rounded-lg bg-primary/40 text-sm opacity-60 cursor-not-allowed">Скоро</button>
                 ) : (
                   <button
                     onClick={() => handlePay("annual")}
                     disabled={payingPlan !== null}
-                    className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+                    className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center"
                   >
-                    {payingPlan === "annual" ? (
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    ) : "Оплатить"}
+                    {payingPlan === "annual" ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : "Оплатить"}
                   </button>
                 )}
               </div>
             </div>
-
-            {payError && (
-              <p className="text-center text-xs text-red-400">{payError}</p>
-            )}
+            {payError && <p className="text-center text-xs text-red-400">{payError}</p>}
             {!payUnavailable && !payError && (
-              <p className="text-center text-xs text-muted-foreground">
-                Безопасная оплата через Т-Банк Эквайринг
-              </p>
+              <p className="text-center text-xs text-muted-foreground">Безопасная оплата через Т-Банк Эквайринг</p>
             )}
             {payUnavailable && (
-              <p className="text-center text-xs text-muted-foreground">
-                Подключаем Т-Банк Эквайринг — скоро откроем оплату
-              </p>
+              <p className="text-center text-xs text-muted-foreground">Подключаем Т-Банк Эквайринг — скоро откроем оплату</p>
             )}
+          </div>
+        )}
+
+        {/* Modes info */}
+        <div className="bg-card border border-white/5 rounded-2xl p-6">
+          <h2 className="font-semibold mb-4">Как работают тарифы</h2>
+          <div className="space-y-3">
+            <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/5">
+              <div className="w-10 shrink-0 pt-0.5">
+                <span className="text-xs font-bold px-2 py-0.5 rounded bg-white/10 text-muted-foreground">Free</span>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Локальная очистка текста (Fast): убирает слова-паразиты, нормализует пробелы и кавычки, удаляет повторы. Без AI. До 10 запросов в сутки.
+              </p>
+            </div>
+            <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.03] border border-primary/10">
+              <div className="w-10 shrink-0 pt-0.5">
+                <span className="text-xs font-bold px-2 py-0.5 rounded bg-primary/15 text-primary border border-primary/20">Pro</span>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                DeepSeek Max-оптимизация: нейросеть глубоко перерабатывает промт, убирает лишнее и переводит на английский за один вызов. Без ограничений по количеству.
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Admin panel link */}
@@ -372,43 +566,6 @@ export default function Dashboard() {
           </div>
           <span className="text-muted-foreground text-sm group-hover:text-foreground transition-colors">→</span>
         </a>
-
-        {/* Optimize modes info */}
-        <div className="bg-card border border-white/5 rounded-2xl p-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Gauge className="w-4 h-4 text-primary" />
-            <h2 className="font-semibold">Режимы оптимизации промтов</h2>
-          </div>
-          <div className="space-y-3">
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/5">
-              <div className="w-14 shrink-0 pt-0.5">
-                <span className="text-xs font-bold px-2 py-0.5 rounded bg-white/10 text-muted-foreground">Fast</span>
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Локальная очистка: убирает слова-паразиты, нормализует пробелы и кавычки. Работает мгновенно и не расходует лимит AI.
-              </p>
-            </div>
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/5">
-              <div className="w-14 shrink-0 pt-0.5">
-                <span className="text-xs font-bold px-2 py-0.5 rounded bg-primary/15 text-primary border border-primary/20">Smart</span>
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Умный режим: для коротких промтов — быстрая очистка, для длинных и сложных (от 100 слов или 3+ абзацев) — DeepSeek оптимизирует и переводит за один вызов.
-              </p>
-            </div>
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/5">
-              <div className="w-14 shrink-0 pt-0.5">
-                <span className="text-xs font-bold px-2 py-0.5 rounded bg-violet-500/15 text-violet-400 border border-violet-500/20">Max</span>
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Максимум: DeepSeek глубоко оптимизирует любой промт — убирает повторы и размытые формулировки, переводит на английский за один запрос.
-              </p>
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground mt-3">
-            Режим выбирается в попапе расширения. Smart и Max требуют активного аккаунта.
-          </p>
-        </div>
 
         {/* Extension install hint */}
         <div className="bg-card border border-white/5 rounded-2xl p-6">

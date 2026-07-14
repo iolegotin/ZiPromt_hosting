@@ -6,25 +6,22 @@ import { requireAuth } from "../middlewares/jwtMiddleware.js";
 
 const router = Router();
 
+const DAILY_LIMIT = 10;
+
 // ── Fast local optimization rules ─────────────────────────────────────────
 
 function fastOptimize(text: string): string {
   let t = text;
 
-  // Normalize whitespace
   t = t.replace(/[ \t]+/g, " ");
   t = t.replace(/\n{3,}/g, "\n\n");
 
-  // Normalize typographic quotes
   t = t.replace(/[«»„"]/g, '"');
   t = t.replace(/[''‚]/g, "'");
 
-  // Normalize dashes: standalone hyphens surrounded by spaces → em dash
   t = t.replace(/ - /g, " — ");
-  // Multiple hyphens → em dash
   t = t.replace(/--+/g, "—");
 
-  // Remove Russian filler words (extended list)
   const fillers: RegExp[] = [
     /\bну[,]?\s+/gi,
     /\bвот[,]?\s+/gi,
@@ -47,10 +44,8 @@ function fastOptimize(text: string): string {
   ];
   for (const r of fillers) t = t.replace(r, "");
 
-  // Remove adjacent duplicate words ("сделай сделай это" → "сделай это")
   t = t.replace(/\b(\w+)\s+\1\b/gi, "$1");
 
-  // Deduplicate paragraphs (same normalized text)
   const paragraphs = t.split(/\n\n+/);
   const seenParas = new Set<string>();
   const dedupedParas: string[] = [];
@@ -63,7 +58,6 @@ function fastOptimize(text: string): string {
   }
   t = dedupedParas.join("\n\n");
 
-  // Deduplicate sentences within each paragraph
   const result = t
     .split(/\n\n/)
     .map((para) => {
@@ -84,27 +78,17 @@ function fastOptimize(text: string): string {
   return result.trim();
 }
 
-// ── Complexity heuristic for Smart mode ───────────────────────────────────
-
-function isComplex(text: string): boolean {
-  const words = text.trim().split(/\s+/).length;
-  const paragraphs = text.split(/\n\n+/).length;
-  return words > 200 || paragraphs > 3;
-}
-
 // ── DeepSeek call ─────────────────────────────────────────────────────────
 
 const _parsedTimeout = parseInt(process.env.DEEPSEEK_TIMEOUT_MS ?? "20000", 10);
 const DEEPSEEK_TIMEOUT_MS = Number.isFinite(_parsedTimeout) && _parsedTimeout > 0 ? _parsedTimeout : 20000;
 
-async function callDeepSeek(text: string, mode: "smart" | "max"): Promise<string> {
+async function callDeepSeek(text: string): Promise<string> {
   const apiKey = process.env.DEEPSEEK_API_KEY;
   if (!apiKey) throw new Error("deepseek_not_configured");
 
   const systemPrompt =
-    mode === "max"
-      ? "You are an expert prompt engineer and translator. Your task: (1) deeply optimize the following Russian prompt for use with AI systems — eliminate redundancy, filler words, and repetition while preserving every meaningful detail; (2) translate the optimized result to English. Output ONLY the final optimized English text. No commentary."
-      : "You are a prompt engineer and translator. Remove obvious redundancy and verbose phrasing from the following Russian text, then translate it to English. Output ONLY the optimized English text. No commentary.";
+    "You are an expert prompt engineer and translator. Your task: (1) deeply optimize the following Russian prompt for use with AI systems — eliminate redundancy, filler words, and repetition while preserving every meaningful detail; (2) translate the optimized result to English. Output ONLY the final optimized English text. No commentary.";
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DEEPSEEK_TIMEOUT_MS);
@@ -132,7 +116,7 @@ async function callDeepSeek(text: string, mode: "smart" | "max"): Promise<string
     clearTimeout(timer);
     if (
       (err instanceof Error && err.name === "AbortError") ||
-      (controller.signal.aborted)
+      controller.signal.aborted
     ) {
       throw new Error("deepseek_timeout");
     }
@@ -151,27 +135,32 @@ async function callDeepSeek(text: string, mode: "smart" | "max"): Promise<string
   return (data.choices[0]?.message?.content ?? "").trim();
 }
 
+// ── Helpers ───────────────────────────────────────────────────────────────
+
+function getTodayMidnightUTC(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
 // ── Route ─────────────────────────────────────────────────────────────────
 
 router.post("/optimize", requireAuth, async (req, res) => {
   const userId = req.jwtUser!.userId;
-  const { text, mode } = req.body as { text?: string; mode?: string };
+  const { text } = req.body as { text?: string };
 
   if (!text || typeof text !== "string" || !text.trim()) {
     res.status(400).json({ error: "Текст не передан" });
     return;
   }
 
-  const normalizedMode =
-    mode === "smart" || mode === "max" ? mode : "fast";
-
   const [user] = await db
     .select({
       translationsUsed: usersTable.translationsUsed,
-      translationsLimit: usersTable.translationsLimit,
       subscriptionStatus: usersTable.subscriptionStatus,
       subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
       emailVerified: usersTable.emailVerified,
+      dailyTranslationsUsed: usersTable.dailyTranslationsUsed,
+      dailyTranslationsResetAt: usersTable.dailyTranslationsResetAt,
     })
     .from(usersTable)
     .where(eq(usersTable.id, userId))
@@ -187,68 +176,89 @@ router.post("/optimize", requireAuth, async (req, res) => {
     return;
   }
 
-  const isActiveSubscription =
+  // ── Determine subscription tier ───────────────────────────────────────────
+  const now = new Date();
+  const isActiveSub =
     user.subscriptionStatus === "active" &&
-    (!user.subscriptionExpiresAt || user.subscriptionExpiresAt > new Date());
+    (!user.subscriptionExpiresAt || user.subscriptionExpiresAt > now);
+  const isActiveTrial =
+    user.subscriptionStatus === "trial" &&
+    !!user.subscriptionExpiresAt &&
+    user.subscriptionExpiresAt > now;
+  const isPro = isActiveSub || isActiveTrial;
 
-  if (!isActiveSubscription && user.translationsUsed >= user.translationsLimit) {
+  // ── Daily quota check for free users ─────────────────────────────────────
+  const todayMidnight = getTodayMidnightUTC();
+  const needsDailyReset =
+    !user.dailyTranslationsResetAt || user.dailyTranslationsResetAt < todayMidnight;
+  const dailyUsed = needsDailyReset ? 0 : user.dailyTranslationsUsed;
+
+  if (!isPro && dailyUsed >= DAILY_LIMIT) {
     res.status(402).json({
-      error: "Лимит переводов исчерпан",
-      translationsUsed: user.translationsUsed,
-      translationsLimit: user.translationsLimit,
+      error: "Дневной лимит переводов исчерпан",
+      dailyTranslationsUsed: dailyUsed,
+      dailyLimit: DAILY_LIMIT,
     });
     return;
   }
 
-  // ── Process ──────────────────────────────────────────────────────────────
+  // ── Expire trial → update status in background ────────────────────────────
+  if (user.subscriptionStatus === "trial" && !isActiveTrial) {
+    db.update(usersTable)
+      .set({ subscriptionStatus: "expired" })
+      .where(eq(usersTable.id, userId))
+      .catch(() => {});
+  }
+
+  // ── Process ───────────────────────────────────────────────────────────────
   let result: string;
   let alreadyTranslated = false;
   let usedAi = false;
   let aiUnavailable = false;
 
-  try {
-    if (normalizedMode === "fast") {
-      result = fastOptimize(text);
-    } else if (normalizedMode === "smart") {
-      if (isComplex(text)) {
-        result = await callDeepSeek(text, "smart");
-        alreadyTranslated = true;
-        usedAi = true;
-      } else {
-        result = fastOptimize(text);
-      }
-    } else {
-      result = await callDeepSeek(text, "max");
+  if (isPro) {
+    try {
+      result = await callDeepSeek(text);
       alreadyTranslated = true;
       usedAi = true;
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg === "deepseek_not_configured") {
+        result = fastOptimize(text);
+        aiUnavailable = true;
+      } else if (msg === "deepseek_timeout") {
+        req.log.warn({ timeoutMs: DEEPSEEK_TIMEOUT_MS }, "DeepSeek timeout — falling back to fastOptimize");
+        result = fastOptimize(text);
+        aiUnavailable = true;
+      } else {
+        req.log.error({ err }, "DeepSeek error in /api/optimize");
+        res.status(502).json({ error: "Ошибка сервиса оптимизации. Попробуйте позже." });
+        return;
+      }
     }
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg === "deepseek_not_configured") {
-      result = fastOptimize(text);
-      alreadyTranslated = false;
-      usedAi = false;
-    } else if (msg === "deepseek_timeout") {
-      req.log.warn({ timeoutMs: DEEPSEEK_TIMEOUT_MS }, "DeepSeek timeout in /api/optimize — falling back to fastOptimize");
-      result = fastOptimize(text);
-      alreadyTranslated = false;
-      usedAi = false;
-      aiUnavailable = true;
-    } else {
-      req.log.error({ err }, "DeepSeek error in /api/optimize");
-      res.status(502).json({ error: "Ошибка сервиса оптимизации. Попробуйте позже." });
-      return;
-    }
+  } else {
+    result = fastOptimize(text);
   }
 
-  // ── Increment quota ───────────────────────────────────────────────────────
+  // ── Increment counters ────────────────────────────────────────────────────
   const [updated] = await db
     .update(usersTable)
-    .set({ translationsUsed: sql`${usersTable.translationsUsed} + 1` })
+    .set(
+      needsDailyReset
+        ? {
+            dailyTranslationsUsed: 1,
+            dailyTranslationsResetAt: now,
+            translationsUsed: sql`${usersTable.translationsUsed} + 1`,
+          }
+        : {
+            dailyTranslationsUsed: sql`${usersTable.dailyTranslationsUsed} + 1`,
+            translationsUsed: sql`${usersTable.translationsUsed} + 1`,
+          }
+    )
     .where(eq(usersTable.id, userId))
     .returning({
       translationsUsed: usersTable.translationsUsed,
-      translationsLimit: usersTable.translationsLimit,
+      dailyTranslationsUsed: usersTable.dailyTranslationsUsed,
     });
 
   res.json({
@@ -257,12 +267,10 @@ router.post("/optimize", requireAuth, async (req, res) => {
     alreadyTranslated,
     usedAi,
     ...(aiUnavailable ? { aiUnavailable: true } : {}),
-    mode: normalizedMode,
+    tier: isPro ? "pro" : "free",
+    dailyTranslationsUsed: updated.dailyTranslationsUsed,
+    dailyLimit: isPro ? null : DAILY_LIMIT,
     translationsUsed: updated.translationsUsed,
-    translationsLimit: updated.translationsLimit,
-    remaining: isActiveSubscription
-      ? null
-      : updated.translationsLimit - updated.translationsUsed,
   });
 });
 

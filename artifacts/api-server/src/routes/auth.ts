@@ -58,6 +58,10 @@ router.post("/auth/register", async (req, res) => {
     translationsUsed: usersTable.translationsUsed,
     translationsLimit: usersTable.translationsLimit,
     subscriptionStatus: usersTable.subscriptionStatus,
+    subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+    trialUsed: usersTable.trialUsed,
+    dailyTranslationsUsed: usersTable.dailyTranslationsUsed,
+    dailyTranslationsResetAt: usersTable.dailyTranslationsResetAt,
     emailVerified: usersTable.emailVerified,
   });
 
@@ -69,7 +73,7 @@ router.post("/auth/register", async (req, res) => {
   }
 
   const token = signToken({ userId: user.id, email: user.email });
-  res.status(201).json({ token, user });
+  res.status(201).json({ token, user: { ...user, dailyTranslationsResetAt: undefined } });
 });
 
 router.post("/auth/login", async (req, res) => {
@@ -93,6 +97,15 @@ router.post("/auth/login", async (req, res) => {
     return;
   }
 
+  const todayMidnightUTC = (() => {
+    const n = new Date();
+    return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()));
+  })();
+  const effectiveDailyUsed =
+    !user.dailyTranslationsResetAt || user.dailyTranslationsResetAt < todayMidnightUTC
+      ? 0
+      : user.dailyTranslationsUsed;
+
   const token = signToken({ userId: user.id, email: user.email });
   res.json({
     token,
@@ -104,6 +117,8 @@ router.post("/auth/login", async (req, res) => {
       translationsLimit: user.translationsLimit,
       subscriptionStatus: user.subscriptionStatus,
       subscriptionExpiresAt: user.subscriptionExpiresAt,
+      trialUsed: user.trialUsed,
+      dailyTranslationsUsed: effectiveDailyUsed,
       emailVerified: user.emailVerified,
     },
   });
@@ -122,6 +137,9 @@ router.get("/auth/me", requireAuth, async (req, res) => {
     autoRenew: usersTable.autoRenew,
     isAdmin: usersTable.isAdmin,
     emailVerified: usersTable.emailVerified,
+    trialUsed: usersTable.trialUsed,
+    dailyTranslationsUsed: usersTable.dailyTranslationsUsed,
+    dailyTranslationsResetAt: usersTable.dailyTranslationsResetAt,
     createdAt: usersTable.createdAt,
   }).from(usersTable).where(eq(usersTable.id, req.jwtUser!.userId)).limit(1);
 
@@ -130,10 +148,26 @@ router.get("/auth/me", requireAuth, async (req, res) => {
     return;
   }
 
+  const todayMidnightUTC = (() => {
+    const n = new Date();
+    return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()));
+  })();
+  const effectiveDailyUsed =
+    !user.dailyTranslationsResetAt || user.dailyTranslationsResetAt < todayMidnightUTC
+      ? 0
+      : user.dailyTranslationsUsed;
+
   const adminEmail = process.env.ADMIN_EMAIL;
   const isAdmin = user.isAdmin || (!!adminEmail && user.email === adminEmail);
 
-  res.json({ user: { ...user, isAdmin } });
+  res.json({
+    user: {
+      ...user,
+      isAdmin,
+      dailyTranslationsUsed: effectiveDailyUsed,
+      dailyTranslationsResetAt: undefined,
+    },
+  });
 });
 
 // Verify email by token

@@ -28,22 +28,13 @@
   };
 
   let settings = { ...DEFAULT_SETTINGS };
-  let optimizeMode = 'fast';
-
   function loadSettings() {
     chrome.storage.sync.get(DEFAULT_SETTINGS, (s) => { settings = s; });
   }
   loadSettings();
 
-  chrome.storage.local.get(['pt_optimize_mode'], (d) => {
-    optimizeMode = d.pt_optimize_mode || 'fast';
-  });
-
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'sync') loadSettings();
-    if (area === 'local' && changes.pt_optimize_mode) {
-      optimizeMode = changes.pt_optimize_mode.newValue || 'fast';
-    }
   });
 
   async function isEffectivelyEnglish(text) {

@@ -1,4 +1,4 @@
-const FREE_TRANSLATIONS_LIMIT = 150;
+const FREE_DAILY_LIMIT = 10;
 
 const DEFAULT_SETTINGS = {
   shortcutKey: 'Enter',
@@ -15,62 +15,69 @@ function renderLoggedIn(user, quota) {
   document.getElementById('authLoggedOut').classList.add('hidden');
   document.getElementById('authLoggedIn').classList.remove('hidden');
 
-  // Show email
-  const email = user.email || '';
-  document.getElementById('userEmailDisplay').textContent = email;
+  // Email
+  document.getElementById('userEmailDisplay').textContent = user.email || '';
 
-  // Show email verification banner if needed
-  const verifyBanner = document.getElementById('verifyBanner');
-  const emailVerified = user.emailVerified !== false; // treat missing as verified
-  verifyBanner.classList.toggle('hidden', emailVerified);
+  // Email verification banner
+  const emailVerified = user.emailVerified !== false;
+  document.getElementById('verifyBanner').classList.toggle('hidden', emailVerified);
 
-  const isPaid = user.subscriptionStatus === 'active';
+  // Tier: isPro = active subscription OR active trial
+  const now = new Date();
+  const isActiveSub = user.subscriptionStatus === 'active' &&
+    (!user.subscriptionExpiresAt || new Date(user.subscriptionExpiresAt) > now);
+  const isActiveTrial = user.subscriptionStatus === 'trial' &&
+    user.subscriptionExpiresAt && new Date(user.subscriptionExpiresAt) > now;
+  const isPro = isActiveSub || isActiveTrial;
+
+  // Subscription badge
   const subBadge = document.getElementById('subBadge');
-  subBadge.classList.toggle('hidden', !isPaid);
-  if (isPaid) {
-    const exp = user.subscriptionExpiresAt;
-    if (exp) {
-      const expires = new Date(exp);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      expires.setHours(0, 0, 0, 0);
-      const daysLeft = Math.ceil((expires.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-      const dateLabel = new Date(exp).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
-      let daysText = '';
-      if (daysLeft > 0) {
-        const form = daysLeft === 1 ? 'день' : daysLeft >= 2 && daysLeft <= 4 ? 'дня' : 'дней';
-        daysText = ` — ещё ${daysLeft} ${form}`;
-      } else if (daysLeft === 0) {
-        daysText = ' — истекает сегодня';
-      }
-      subBadge.textContent = `до ${dateLabel}${daysText}`;
-    } else {
-      subBadge.textContent = 'Подписка активна';
-    }
+  subBadge.classList.toggle('hidden', !isPro);
+  if (isPro && user.subscriptionExpiresAt) {
+    const expires = new Date(user.subscriptionExpiresAt);
+    const daysLeft = Math.max(0, Math.ceil((expires.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+    const dateLabel = expires.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
+    const form = daysLeft === 1 ? 'день' : daysLeft >= 2 && daysLeft <= 4 ? 'дня' : 'дней';
+    const prefix = isActiveTrial ? 'Пробный период' : 'Pro';
+    subBadge.textContent = daysLeft > 0
+      ? `${prefix}: до ${dateLabel} — ещё ${daysLeft} ${form}`
+      : `${prefix}: истекает сегодня`;
+  } else if (isPro) {
+    subBadge.textContent = 'Pro активен';
   }
 
-  const used = quota?.translationsUsed ?? user.translationsUsed ?? 0;
-  const limit = quota?.translationsLimit ?? user.translationsLimit ?? FREE_TRANSLATIONS_LIMIT;
-  const remaining = Math.max(0, limit - used);
-  const pct = Math.min(100, (used / limit) * 100);
-
-  if (isPaid) {
+  // Quota display
+  if (isPro) {
     document.getElementById('quotaBig').textContent = '∞';
-    document.getElementById('quotaLabel').textContent = 'Безлимитно';
+    document.getElementById('quotaLabel').textContent = 'Переводов без ограничений';
+    document.querySelector('.quota-bar-wrap').classList.add('hidden');
   } else {
-    document.getElementById('quotaBig').textContent = remaining;
-    document.getElementById('quotaLabel').textContent = `из ${limit} бесплатных переводов осталось`;
-    document.getElementById('quotaUsedLabel').textContent = 'Использовано';
-    document.getElementById('quotaCount').textContent = `${used} / ${limit}`;
-  }
+    const dailyUsed = quota?.dailyTranslationsUsed ?? user.dailyTranslationsUsed ?? 0;
+    const dailyRemaining = Math.max(0, FREE_DAILY_LIMIT - dailyUsed);
+    const pct = Math.min(100, (dailyUsed / FREE_DAILY_LIMIT) * 100);
 
-  const barWrap = document.querySelector('.quota-bar-wrap');
-  barWrap.classList.toggle('hidden', isPaid);
+    document.getElementById('quotaBig').textContent = dailyRemaining;
+    document.getElementById('quotaLabel').textContent = `из ${FREE_DAILY_LIMIT} переводов сегодня осталось`;
+    document.getElementById('quotaUsedLabel').textContent = 'Сегодня';
+    document.getElementById('quotaCount').textContent = `${dailyUsed} / ${FREE_DAILY_LIMIT}`;
 
-  if (!isPaid) {
+    const barWrap = document.querySelector('.quota-bar-wrap');
+    barWrap.classList.remove('hidden');
     const fill = document.getElementById('quotaFill');
     fill.style.width = `${pct}%`;
     fill.classList.toggle('warning', pct >= 80);
+  }
+
+  // Tier slider
+  document.getElementById('tierFreeOpt').classList.toggle('active', !isPro);
+  document.getElementById('tierProOpt').classList.toggle('active', isPro);
+  const tierDesc = document.getElementById('tierDesc');
+  if (isPro) {
+    tierDesc.textContent = isActiveTrial
+      ? 'DeepSeek Max-оптимизация — пробный Pro-период'
+      : 'DeepSeek Max-оптимизация — подписка активна';
+  } else {
+    tierDesc.textContent = 'Быстрая очистка (Fast), 10 переводов в сутки';
   }
 }
 
@@ -203,31 +210,6 @@ document.getElementById('logoutBtn').addEventListener('click', async () => {
   renderLoggedOut();
 });
 
-// ── Mode selector ─────────────────────────────────────────────────────────
-
-const MODE_HINTS = {
-  fast:  'Быстрая очистка: убирает слова-паразиты и лишние пробелы. Без AI.',
-  smart: 'Умный режим: AI-оптимизация длинных промтов (>100 слов), короткие — через Fast.',
-  max:   'Максимум: DeepSeek глубоко оптимизирует и переводит любой промт.',
-};
-
-chrome.storage.local.get(['pt_optimize_mode'], (d) => {
-  const saved = d.pt_optimize_mode || 'fast';
-  document.querySelectorAll('.mode-tab').forEach((t) => {
-    t.classList.toggle('active', t.dataset.mode === saved);
-  });
-  document.getElementById('modeHint').textContent = MODE_HINTS[saved] || MODE_HINTS.fast;
-});
-
-document.querySelectorAll('.mode-tab').forEach((tab) => {
-  tab.addEventListener('click', () => {
-    const mode = tab.dataset.mode;
-    document.querySelectorAll('.mode-tab').forEach((t) => t.classList.remove('active'));
-    tab.classList.add('active');
-    document.getElementById('modeHint').textContent = MODE_HINTS[mode] || '';
-    chrome.storage.local.set({ pt_optimize_mode: mode });
-  });
-});
 
 // ── Settings link ─────────────────────────────────────────────────────────
 

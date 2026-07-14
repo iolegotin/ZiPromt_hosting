@@ -101,13 +101,13 @@ async function useTranslation() {
   }
 }
 
-async function optimizeText(text, mode) {
+async function optimizeText(text) {
   const { token } = await getAuthData();
   if (!token) return { error: 'not_authenticated' };
   try {
     const res = await apiRequest('/optimize', {
       method: 'POST',
-      body: JSON.stringify({ text, mode: mode || 'fast' }),
+      body: JSON.stringify({ text }),
     });
     let data = {};
     try { data = await res.json(); } catch { /* ignore parse errors */ }
@@ -117,7 +117,7 @@ async function optimizeText(text, mode) {
     if (!res.ok) return { error: data.error || 'server_error' };
     const { pt_user } = await new Promise((r) => chrome.storage.local.get(['pt_user'], r));
     if (pt_user) {
-      chrome.storage.local.set({ pt_user: { ...pt_user, translationsUsed: data.translationsUsed } });
+      chrome.storage.local.set({ pt_user: { ...pt_user, translationsUsed: data.translationsUsed, dailyTranslationsUsed: data.dailyTranslationsUsed } });
     }
     return { success: true, ...data };
   } catch (e) {
@@ -170,7 +170,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       case 'useTranslation':
         return await useTranslation();
       case 'optimizeText':
-        return await optimizeText(message.text, message.mode);
+        return await optimizeText(message.text);
       case 'getQuota':
         return await getQuota();
       case 'openPaywall':

@@ -8,11 +8,13 @@ export interface AuthUser {
   lastName: string | null;
   translationsUsed: number;
   translationsLimit: number;
-  subscriptionStatus: "free" | "active" | "expired";
+  subscriptionStatus: "free" | "trial" | "active" | "expired";
   subscriptionExpiresAt: string | null;
   autoRenew: boolean;
   isAdmin?: boolean;
   emailVerified?: boolean;
+  trialUsed?: boolean;
+  dailyTranslationsUsed?: number;
 }
 
 export function useAuth() {

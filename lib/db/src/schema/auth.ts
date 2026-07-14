@@ -15,6 +15,7 @@ export const sessionsTable = pgTable(
 
 export const subscriptionStatusEnum = pgEnum("subscription_status", [
   "free",
+  "trial",
   "active",
   "expired",
 ]);
@@ -35,6 +36,9 @@ export const usersTable = pgTable("users", {
   autoRenew: boolean("auto_renew").notNull().default(false),
   subscriptionPlan: varchar("subscription_plan").$type<"monthly" | "annual">(),
   rebillKey: varchar("rebill_key"),
+  trialUsed: boolean("trial_used").notNull().default(false),
+  dailyTranslationsUsed: integer("daily_translations_used").notNull().default(0),
+  dailyTranslationsResetAt: timestamp("daily_translations_reset_at", { withTimezone: true }),
   emailVerificationToken: varchar("email_verification_token"),
   emailVerificationExpires: timestamp("email_verification_expires", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
