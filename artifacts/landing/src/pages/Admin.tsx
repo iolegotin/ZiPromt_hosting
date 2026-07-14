@@ -57,6 +57,7 @@ interface AppSettings {
   subscription_price_rub: string;
   subscription_days: string;
   shop_name: string;
+  free_daily_limit: string;
   [key: string]: string;
 }
 
@@ -143,6 +144,7 @@ export default function Admin() {
     subscription_price_rub: "299",
     subscription_days: "30",
     shop_name: "ZiPromt",
+    free_daily_limit: "10",
   });
   const [tBankStatus, setTBankStatus] = useState<TBankStatus | null>(null);
   const [settingsSaving, setSettingsSaving] = useState(false);
@@ -319,6 +321,7 @@ export default function Admin() {
           subscription_price_rub: settingsForm.subscription_price_rub,
           subscription_days: settingsForm.subscription_days,
           shop_name: settingsForm.shop_name,
+          free_daily_limit: settingsForm.free_daily_limit,
         }),
       });
       if (res.ok) {
@@ -715,6 +718,19 @@ export default function Admin() {
                   onChange={(e) => setSettingsForm((p) => ({ ...p, shop_name: e.target.value }))}
                   className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
                   placeholder="ZiPromt"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-muted-foreground mb-1.5">
+                  Бесплатных переводов в сутки (Free)
+                </label>
+                <input
+                  type="text"
+                  value={settingsForm.free_daily_limit}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, free_daily_limit: e.target.value }))}
+                  className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
+                  placeholder="10"
                 />
               </div>
 

@@ -3,10 +3,15 @@ import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/jwtMiddleware.js";
+import { getSetting } from "../lib/settings.js";
 
 const router = Router();
 
-const DAILY_LIMIT = 10;
+async function getDailyLimit(): Promise<number> {
+  const val = await getSetting("free_daily_limit");
+  const n = parseInt(val, 10);
+  return Number.isFinite(n) && n > 0 ? n : 10;
+}
 
 // ── Fast local optimization rules ─────────────────────────────────────────
 
@@ -193,11 +198,13 @@ router.post("/optimize", requireAuth, async (req, res) => {
     !user.dailyTranslationsResetAt || user.dailyTranslationsResetAt < todayMidnight;
   const dailyUsed = needsDailyReset ? 0 : user.dailyTranslationsUsed;
 
-  if (!isPro && dailyUsed >= DAILY_LIMIT) {
+  const dailyLimit = await getDailyLimit();
+
+  if (!isPro && dailyUsed >= dailyLimit) {
     res.status(402).json({
       error: "Дневной лимит переводов исчерпан",
       dailyTranslationsUsed: dailyUsed,
-      dailyLimit: DAILY_LIMIT,
+      dailyLimit,
     });
     return;
   }
@@ -269,7 +276,7 @@ router.post("/optimize", requireAuth, async (req, res) => {
     ...(aiUnavailable ? { aiUnavailable: true } : {}),
     tier: isPro ? "pro" : "free",
     dailyTranslationsUsed: updated.dailyTranslationsUsed,
-    dailyLimit: isPro ? null : DAILY_LIMIT,
+    dailyLimit: isPro ? null : dailyLimit,
     translationsUsed: updated.translationsUsed,
   });
 });

@@ -6,6 +6,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   subscription_price_rub: "290",
   subscription_days: "30",
   shop_name: "ZiPromt",
+  free_daily_limit: "10",
 };
 
 export async function getSettings(): Promise<Record<string, string>> {

@@ -224,6 +224,7 @@ const settingsUpdateSchema = z.object({
   subscription_price_rub: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
   subscription_days: z.string().regex(/^\d+$/).optional(),
   shop_name: z.string().min(1).max(100).optional(),
+  free_daily_limit: z.string().regex(/^\d+$/).optional(),
 });
 
 router.patch("/admin/settings", async (req, res) => {

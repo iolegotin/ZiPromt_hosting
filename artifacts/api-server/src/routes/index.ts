@@ -23,10 +23,12 @@ router.get("/settings/public", async (_req, res) => {
   const monthly = parseFloat(settings.subscription_price_rub ?? "290");
   const annual = Math.round(monthly * 10);
   const perMonthAnnual = Math.floor(annual / 12);
+  const freeDailyLimit = parseInt(settings.free_daily_limit ?? "10", 10);
   res.json({
     subscriptionPriceRub: String(monthly),
     subscriptionPriceAnnualRub: String(annual),
     subscriptionPricePerMonthAnnualRub: String(perMonthAnnual),
+    freeDailyLimit: Number.isFinite(freeDailyLimit) && freeDailyLimit > 0 ? freeDailyLimit : 10,
   });
 });
 
