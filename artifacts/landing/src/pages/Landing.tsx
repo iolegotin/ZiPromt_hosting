@@ -384,10 +384,10 @@ export default function Landing() {
         <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background" />
         <div className="relative z-10 text-center max-w-2xl px-6">
           <h2 className="text-3xl md:text-4xl font-bold mb-4 tracking-tight">
-            Больше никаких лишних вкладок.
+            Больше никаких лишних вкладок
           </h2>
           <p className="text-muted-foreground mb-8">
-            Установите расширение один раз — и забудьте о переводчиках навсегда.
+            Установите расширение один раз — и забудьте о переводчиках и бесконечном переключении между вкладками браузера. 
           </p>
           <button
             data-testid="button-mid-cta"
