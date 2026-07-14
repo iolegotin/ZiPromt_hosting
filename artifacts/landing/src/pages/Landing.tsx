@@ -185,7 +185,7 @@ export default function Landing() {
         <div className="max-w-6xl mx-auto relative z-10">
           <div className="text-center mb-16">
             <h2 className="text-3xl md:text-5xl font-bold mb-4">
-              Один клик — <span className="text-primary">готовый промт.</span>
+              Один клик — <span className="text-primary">готовый промт</span>
             </h2>
             <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
               Вы пишете промт на русском прямо в чате, нажимаете комбинацию кнопок — получаете готовый перевод на английский и тут же отправляете.
@@ -404,7 +404,7 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto px-6">
           <div className="text-center mb-16">
             <h2 className="text-3xl md:text-5xl font-bold mb-4">
-              Что говорят <span className="text-primary">пользователи.</span>
+              Что говорят <span className="text-primary">пользователи</span>
             </h2>
           </div>
           <div className="grid md:grid-cols-3 gap-6">
@@ -460,7 +460,7 @@ export default function Landing() {
       <section id="pricing" className="py-24 md:py-32 px-6">
         <div className="max-w-2xl mx-auto">
           <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-5xl font-bold mb-4">Простая цена.</h2>
+            <h2 className="text-3xl md:text-5xl font-bold mb-4">Простая цена</h2>
             <p className="text-muted-foreground">Первые 150 переводов — полностью бесплатно.</p>
           </div>
 
