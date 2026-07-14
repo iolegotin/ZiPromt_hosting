@@ -125,7 +125,7 @@ export default function Landing() {
               variants={FADE_UP}
               className="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tighter leading-[1.1] mb-6"
             >
-              <span className="text-gradient">Выжми<br />из своей AI-подписки</span>
+              <span className="text-gradient">Выжми<br />из AI-подписки</span>
               <br />
               больше пользы
             </motion.h1>
