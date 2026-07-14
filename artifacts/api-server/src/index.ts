@@ -16,5 +16,9 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+  logger.info(
+    { configured: !!process.env["DEEPSEEK_API_KEY"] },
+    "DeepSeek API key status"
+  );
   startSubscriptionCron();
 });
