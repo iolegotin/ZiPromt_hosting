@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
-import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, ExternalLink, RefreshCw, MessageCircle } from "lucide-react";
+import { LogOut, CheckCircle, ShieldCheck, MailWarning, ExternalLink, RefreshCw, MessageCircle } from "lucide-react";
+import ZipperPullIcon from "@/components/ZipperPullIcon";
 
 export default function Dashboard() {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
@@ -120,7 +121,7 @@ export default function Dashboard() {
         <div className="max-w-3xl mx-auto flex items-center justify-between">
           <a href="/" className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center">
-              <Zap className="w-3.5 h-3.5 text-primary" />
+              <ZipperPullIcon className="w-3.5 h-3.5 text-primary" />
             </div>
             <span className="font-bold tracking-tight">ZiPromt</span>
           </a>

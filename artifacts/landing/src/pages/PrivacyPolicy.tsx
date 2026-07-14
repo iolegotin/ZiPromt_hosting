@@ -1,5 +1,6 @@
 import { Link } from "wouter";
-import { ArrowLeft, ArrowLeftRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import ZipperPullIcon from "@/components/ZipperPullIcon";
 
 const SECTIONS = [
   {
@@ -101,7 +102,7 @@ export default function PrivacyPolicy() {
         <div className="max-w-3xl mx-auto px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2" data-testid="link-home">
             <div className="w-8 h-8 rounded bg-primary/20 flex items-center justify-center border border-primary/30">
-              <ArrowLeftRight className="w-4 h-4 text-primary" />
+              <ZipperPullIcon className="w-4 h-4 text-primary" />
             </div>
             <span className="font-bold tracking-tight text-lg">ZiPromt</span>
           </Link>
