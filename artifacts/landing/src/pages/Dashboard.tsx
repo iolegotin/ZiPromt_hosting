@@ -527,7 +527,7 @@ export default function Dashboard() {
                 <span className="text-xs font-bold px-2 py-0.5 rounded bg-primary/15 text-primary border border-primary/20">Pro</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                DeepSeek Max-оптимизация: нейросеть глубоко перерабатывает промт, убирает лишнее и переводит на английский за один вызов. Без ограничений по количеству.
+                AI-оптимизация: нейросеть глубоко перерабатывает промт, убирает лишнее и переводит на английский за один вызов. Без ограничений по количеству.
               </p>
             </div>
           </div>

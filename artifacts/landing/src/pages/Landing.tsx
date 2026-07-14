@@ -118,16 +118,16 @@ export default function Landing() {
               className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-mono mb-8 uppercase tracking-wider"
             >
               <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-              Мгновенный перевод промтов
+              Мгновенный перевод и улучшение промтов
             </motion.div>
 
             <motion.h1
               variants={FADE_UP}
               className="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tighter leading-[1.1] mb-6"
             >
-              <span className="text-gradient">Выжми<br />из AI-подписки</span>
+              <span className="text-gradient">Получи<br />от AI-подписки</span>
               <br />
-              до 45% больше
+              больше пользы
             </motion.h1>
 
             <motion.p
