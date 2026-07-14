@@ -71,7 +71,7 @@ export default function Landing() {
             <a href="#how-it-works" className="hover:text-foreground transition-colors whitespace-nowrap">Как работает</a>
             <a href="#features" className="hover:text-foreground transition-colors whitespace-nowrap">Возможности</a>
             <a href="#pricing" className="hover:text-foreground transition-colors whitespace-nowrap">Цены</a>
-            <a href="https://t.me/zipromt?direct" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors whitespace-nowrap">Поддержка</a>
+            <a href="https://telegram.me/zipromt?direct" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors whitespace-nowrap">Поддержка</a>
           </div>
 
           {/* CTA buttons */}
@@ -522,7 +522,7 @@ export default function Landing() {
             <span className="font-bold tracking-tight text-muted-foreground">ZiPromt</span>
           </div>
           <div className="flex flex-wrap justify-center md:justify-end gap-x-6 gap-y-2 text-sm text-muted-foreground">
-            <a href="https://t.me/zipromt" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-telegram">Telegram</a>
+            <a href="https://telegram.me/zipromt" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-telegram">Telegram</a>
             <Link href="/offer" className="hover:text-foreground transition-colors" data-testid="link-offer">Оферта</Link>
             <Link href="/terms" className="hover:text-foreground transition-colors" data-testid="link-terms">Соглашение</Link>
             <Link href="/refund" className="hover:text-foreground transition-colors" data-testid="link-refund">Возврат</Link>

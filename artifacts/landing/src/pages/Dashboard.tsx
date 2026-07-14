@@ -112,7 +112,7 @@ export default function Dashboard() {
           </a>
           <div className="flex items-center gap-4">
             <a
-              href="https://t.me/zipromt?direct"
+              href="https://telegram.me/zipromt?direct"
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
@@ -344,7 +344,7 @@ export default function Dashboard() {
 
         {/* Support */}
         <a
-          href="https://t.me/zipromt?direct"
+          href="https://telegram.me/zipromt?direct"
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-3 bg-card border border-white/5 rounded-2xl p-5 hover:border-white/15 transition-colors group"
