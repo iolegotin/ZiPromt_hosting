@@ -160,6 +160,71 @@
     }
     .provider-badge.free { background: #0d2a1a; color: #4ade80; border: 1px solid #1a4a2a; }
     .provider-badge.paid { background: #1a1a0d; color: #facc15; border: 1px solid #3a3a1a; }
+
+    /* ── Tier section ── */
+    .tier-track-opts { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tier-opt-card {
+      flex: 1; padding: 12px 14px; border-radius: 10px;
+      background: #0d0d22; border: 1px solid #2a2a4a;
+      cursor: default; user-select: none;
+    }
+    .tier-opt-card--pro { cursor: pointer; transition: border-color .2s; }
+    .tier-opt-card--pro:hover { border-color: #6366f1; }
+    .tier-opt-card.active {
+      background: linear-gradient(135deg,#6366f1,#8b5cf6);
+      border-color: transparent;
+    }
+    .tier-opt-name { font-size: 14px; font-weight: 700; color: #e0e0ff; }
+    .tier-opt-card.active .tier-opt-name { color: #fff; }
+    .tier-opt-sub { font-size: 11px; color: #5050a0; margin-top: 3px; }
+    .tier-opt-card.active .tier-opt-sub { color: rgba(255,255,255,.7); }
+    .tier-info-line { font-size: 11px; color: #5050a0; min-height: 16px; }
+
+    /* ── Paywall modal ── */
+    .pw-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.75);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 9999; padding: 16px;
+    }
+    .pw-overlay.hidden { display: none; }
+    .pw-box {
+      background: #13132a; border: 1px solid #2a2a4a;
+      border-radius: 16px; padding: 28px 24px; width: 100%; max-width: 380px;
+      position: relative;
+    }
+    .pw-close {
+      position: absolute; top: 12px; right: 14px;
+      background: none; border: none; color: #5050a0;
+      font-size: 18px; cursor: pointer; line-height: 1;
+    }
+    .pw-close:hover { color: #e0e0ff; }
+    .pw-title { font-size: 18px; font-weight: 700; color: #e0e0ff; margin-bottom: 4px; }
+    .pw-sub { font-size: 12px; color: #5050a0; margin-bottom: 16px; }
+    .pw-features { list-style: none; margin-bottom: 20px; }
+    .pw-features li { font-size: 12px; color: #8080c0; padding: 3px 0; }
+    .pw-features li::before { content: "✓  "; color: #6366f1; font-weight: 700; }
+    .pw-plans { display: flex; gap: 10px; margin-bottom: 18px; }
+    .pw-plan {
+      flex: 1; background: #0d0d22; border: 1px solid #2a2a4a;
+      border-radius: 10px; padding: 12px;
+    }
+    .pw-plan--featured { border-color: #6366f1; position: relative; padding-top: 26px; }
+    .pw-plan-badge {
+      position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+      background: #6366f1; color: #fff; font-size: 9px; font-weight: 700;
+      padding: 2px 8px; border-radius: 20px; white-space: nowrap;
+    }
+    .pw-plan-period { font-size: 11px; color: #5050a0; margin-bottom: 4px; }
+    .pw-plan-price { font-size: 20px; font-weight: 700; color: #e0e0ff; }
+    .pw-plan-per { font-size: 10px; color: #5050a0; margin-top: 2px; }
+    .pw-btn {
+      width: 100%; padding: 12px; border-radius: 10px;
+      background: linear-gradient(135deg,#6366f1,#8b5cf6);
+      color: #fff; font-size: 14px; font-weight: 700;
+      border: none; cursor: pointer; margin-bottom: 8px; transition: opacity .2s;
+    }
+    .pw-btn:hover { opacity: .9; }
+    .pw-hint { font-size: 11px; color: #3a3a60; text-align: center; }
     .provider-badge.key  { background: #0d1a2a; color: #60a5fa; border: 1px solid #1a2a4a; }
 
     .save-bar { display: flex; align-items: center; gap: 12px; margin-top: 24px; }
@@ -382,112 +447,47 @@
     </div>
   </div>
 
-  <!-- Провайдер перевода -->
+  <!-- Тариф -->
   <div class="section">
-    <div class="section-title">Провайдер перевода</div>
-
-    <div class="provider-tabs">
-      <div class="provider-tab active" data-provider="google">Google (бесплатно)</div>
-      <div class="provider-tab" data-provider="deepl">DeepL</div>
-      <div class="provider-tab" data-provider="openai">OpenAI</div>
-      <div class="provider-tab" data-provider="claude">Claude</div>
-      <div class="provider-tab" data-provider="qwen">Qwen</div>
-      <div class="provider-tab" data-provider="google_api">Google Cloud</div>
-      <div class="provider-tab" data-provider="custom">Другое</div>
-    </div>
-
-    <div class="provider-panel active" id="panel-google">
-      <span class="provider-badge free">Бесплатно, без ключа</span>
-      <div class="field-hint">Использует публичный Google Translate. Входит в лимит бесплатных переводов.</div>
-    </div>
-
-    <div class="provider-panel" id="panel-deepl">
-      <span class="provider-badge key">Нужен API-ключ</span>
-      <div class="field">
-        <label>DeepL API Key</label>
-        <input type="password" id="deeplApiKey" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx">
-        <div class="field-hint">Бесплатный план DeepL — 500 000 символов/месяц. Ключи с «:fx» — бесплатный тариф. <a href="https://www.deepl.com/pro-api" target="_blank" style="color:#6366f1">deepl.com/pro-api</a></div>
+    <div class="section-title">Тариф</div>
+    <div class="tier-track-opts">
+      <div class="tier-opt-card" id="tOFree">
+        <div class="tier-opt-name">Free</div>
+        <div class="tier-opt-sub">Быстрая очистка, 10 переводов/день</div>
+      </div>
+      <div class="tier-opt-card tier-opt-card--pro" id="tOPro">
+        <div class="tier-opt-name">Pro</div>
+        <div class="tier-opt-sub">AI-оптимизация — без ограничений</div>
       </div>
     </div>
+    <div class="tier-info-line" id="tierInfoLine"></div>
+  </div>
 
-    <div class="provider-panel" id="panel-openai">
-      <span class="provider-badge paid">Платный API</span>
-      <div class="field">
-        <label>OpenAI API Key</label>
-        <input type="password" id="openaiApiKey" placeholder="sk-...">
+  <!-- Paywall modal -->
+  <div id="paywallModal" class="pw-overlay hidden">
+    <div class="pw-box">
+      <button id="closePaywall" class="pw-close">✕</button>
+      <div class="pw-title">Оформить Pro</div>
+      <div class="pw-sub">AI-оптимизация промтов без ограничений</div>
+      <ul class="pw-features">
+        <li>AI-оптимизация для каждого промта</li>
+        <li>Переводы без дневного лимита</li>
+        <li>7 дней пробного периода бесплатно</li>
+      </ul>
+      <div class="pw-plans">
+        <div class="pw-plan">
+          <div class="pw-plan-period">На месяц</div>
+          <div class="pw-plan-price"><span id="pwPriceMonthly">299</span> ₽</div>
+        </div>
+        <div class="pw-plan pw-plan--featured">
+          <div class="pw-plan-badge">2 мес. бесплатно</div>
+          <div class="pw-plan-period">На год</div>
+          <div class="pw-plan-price"><span id="pwPriceAnnual">2990</span> ₽</div>
+          <div class="pw-plan-per"><span id="pwPricePerMonth">249</span> ₽/мес</div>
+        </div>
       </div>
-      <div class="field">
-        <label>Модель</label>
-        <select id="openaiModel">
-          <option value="gpt-4.1-nano">gpt-4.1-nano (самый дешёвый)</option>
-          <option value="gpt-4.1-mini">gpt-4.1-mini (быстрый и дешёвый)</option>
-          <option value="gpt-4o-mini">gpt-4o-mini</option>
-          <option value="gpt-4.1">gpt-4.1 (умный)</option>
-          <option value="gpt-4o">gpt-4o</option>
-          <option value="o4-mini">o4-mini (рассуждения)</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="provider-panel" id="panel-claude">
-      <span class="provider-badge paid">Платный API</span>
-      <div class="field">
-        <label>Anthropic (Claude) API Key</label>
-        <input type="password" id="claudeApiKey" placeholder="sk-ant-...">
-      </div>
-      <div class="field">
-        <label>Модель</label>
-        <select id="claudeModel">
-          <option value="claude-3-5-haiku-20241022">claude-3.5-haiku (быстрый и дешёвый)</option>
-          <option value="claude-3-5-sonnet-20241022">claude-3.5-sonnet</option>
-          <option value="claude-3-7-sonnet-20250219">claude-3.7-sonnet (умнее)</option>
-          <option value="claude-sonnet-4-5">claude-sonnet-4.5 (лучший баланс)</option>
-          <option value="claude-opus-4-5">claude-opus-4.5 (самый умный)</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="provider-panel" id="panel-qwen">
-      <span class="provider-badge paid">Платный API</span>
-      <div class="field">
-        <label>DashScope API Key</label>
-        <input type="password" id="qwenApiKey" placeholder="sk-...">
-      </div>
-      <div class="field">
-        <label>Модель</label>
-        <select id="qwenModel">
-          <option value="qwen-turbo">qwen-turbo (быстрый и дешёвый)</option>
-          <option value="qwen-plus">qwen-plus</option>
-          <option value="qwen-plus-latest">qwen-plus-latest</option>
-          <option value="qwen-max">qwen-max</option>
-          <option value="qwen-max-latest">qwen-max-latest (лучшее качество)</option>
-          <option value="qwen3-235b-a22b">qwen3-235b (флагман)</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="provider-panel" id="panel-google_api">
-      <span class="provider-badge key">Нужен API-ключ</span>
-      <div class="field">
-        <label>Google Cloud Translation API Key</label>
-        <input type="password" id="googleApiKey" placeholder="AIza...">
-      </div>
-    </div>
-
-    <div class="provider-panel" id="panel-custom">
-      <span class="provider-badge key">OpenAI-совместимый API</span>
-      <div class="field">
-        <label>URL API (chat/completions)</label>
-        <input type="text" id="customApiUrl" placeholder="https://api.x.ai/v1/chat/completions">
-      </div>
-      <div class="field">
-        <label>API Key</label>
-        <input type="password" id="customApiKey" placeholder="sk-...">
-      </div>
-      <div class="field">
-        <label>Модель</label>
-        <input type="text" id="customModel" placeholder="grok-2-latest">
-      </div>
+      <button id="paywallDashBtn" class="pw-btn">Перейти к оплате</button>
+      <div class="pw-hint">Откроется личный кабинет ZiPromt</div>
     </div>
   </div>
 

@@ -45,11 +45,17 @@ const PLATFORMS = [
 export default function Landing() {
   const { isAuthenticated } = useAuth();
   const [price, setPrice] = useState("299");
+  const [priceAnnual, setPriceAnnual] = useState("2990");
+  const [pricePerMonth, setPricePerMonth] = useState("249");
 
   useEffect(() => {
     fetch("/api/settings/public")
       .then((r) => r.json())
-      .then((d) => { if (d.subscriptionPriceRub) setPrice(d.subscriptionPriceRub); })
+      .then((d) => {
+        if (d.subscriptionPriceRub) setPrice(d.subscriptionPriceRub);
+        if (d.subscriptionPriceAnnualRub) setPriceAnnual(d.subscriptionPriceAnnualRub);
+        if (d.subscriptionPricePerMonthAnnualRub) setPricePerMonth(d.subscriptionPricePerMonthAnnualRub);
+      })
       .catch(() => {});
   }, []);
 
@@ -302,53 +308,57 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Translation Providers */}
+      {/* AI Optimization Pro */}
       <section className="py-24 md:py-32 px-6 bg-background border-y border-white/5">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-mono mb-6 uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5" />
+              Pro
+            </div>
             <h2 className="text-3xl md:text-5xl font-bold mb-4">
-              Любой провайдер перевода
+              AI-оптимизация в подписке
             </h2>
             <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-              Выбирай движок под свои задачи: от бесплатного Google до DeepL и нейросетей. Переключается в настройках расширения.
+              Pro-тариф включает нейросетевую обработку каждого промта — перед переводом система полностью переосмысливает ваш запрос.
             </p>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-6 mb-10">
+          <div className="grid md:grid-cols-3 gap-6 mb-12">
             {[
               {
-                badge: "Быстрый старт",
+                badge: "Сжатие",
                 badgeClass: "text-emerald-400 bg-emerald-400/10 border border-emerald-400/20",
-                name: "Google Translate",
-                desc: "Работает без регистрации и API-ключей. Подходит для большинства повседневных задач.",
+                name: "Убирает лишнее",
+                desc: "Нейросетевые алгоритмы эффективно сокращают промт, удаляя повторы, слова-паразиты и избыточные конструкции без потери смысла.",
                 points: [
-                  "Не требует ключей или аккаунта",
-                  "Мгновенный перевод",
-                  "Бесплатно без ограничений",
+                  "До 40% короче при той же смысловой нагрузке",
+                  "Экономит токены в платных AI-сервисах",
+                  "Расширяет эффективное контекстное окно",
                 ],
                 glow: "",
               },
               {
-                badge: "Высокое качество",
+                badge: "Точность",
                 badgeClass: "text-primary bg-primary/10 border border-primary/20",
-                name: "DeepL",
-                desc: "Лучший нейронный переводчик: сохраняет контекст, тон и структуру промта лучше любого классического переводчика.",
+                name: "Исправляет и улучшает",
+                desc: "Исправляет грамматические ошибки, неточные формулировки и двусмысленности — нейросеть понимает задачу правильно с первого раза.",
                 points: [
-                  "500 000 символов/мес бесплатно",
-                  "Точность выше Google Translate",
-                  "Нужен API-ключ DeepL",
+                  "Грамматически правильный английский",
+                  "Точные технические термины",
+                  "Устраняет двусмысленность",
                 ],
                 glow: "shadow-[0_0_40px_-15px_rgba(0,240,255,0.15)] border-primary/30",
               },
               {
-                badge: "Максимум",
+                badge: "Читаемость",
                 badgeClass: "text-violet-400 bg-violet-400/10 border border-violet-400/20",
-                name: "AI-нейросети",
-                desc: "GPT, Claude, Gemini — максимальное понимание смысла. Идеально для сложных технических или творческих промтов.",
+                name: "Оптимизирует структуру",
+                desc: "Реструктурирует запрос так, как его лучше всего воспринимает нейросеть: чёткие инструкции, логичный порядок, нужный тон.",
                 points: [
-                  "Лучшее понимание контекста",
-                  "Сохраняет стиль и намерение",
-                  "Нужен API-ключ модели",
+                  "Структура понятная для любой AI-модели",
+                  "Правильный регистр и стиль",
+                  "Лучшее качество ответов",
                 ],
                 glow: "",
               },
@@ -378,9 +388,18 @@ export default function Landing() {
             ))}
           </div>
 
-          <p className="text-center text-sm text-muted-foreground">
-            Провайдер настраивается в опциях расширения — нажмите на иконку ZiPromt и откройте настройки.
-          </p>
+          <div className="text-center">
+            <p className="text-sm text-muted-foreground mb-6">
+              На Free-тарифе — быстрая локальная очистка без AI. Pro включает полную нейросетевую оптимизацию.
+            </p>
+            <a
+              href="/register"
+              className="inline-flex items-center gap-2 h-11 px-7 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:brightness-110 transition-all"
+            >
+              Попробовать Pro бесплатно 7 дней
+              <ArrowRight className="w-4 h-4" />
+            </a>
+          </div>
         </div>
       </section>
 
@@ -464,57 +483,92 @@ export default function Landing() {
 
       {/* Pricing */}
       <section id="pricing" className="py-24 md:py-32 px-6">
-        <div className="max-w-2xl mx-auto">
+        <div className="max-w-3xl mx-auto">
           <div className="text-center mb-12">
             <h2 className="text-3xl md:text-5xl font-bold mb-4">Простая цена</h2>
-            <p className="text-muted-foreground">Первые 150 переводов — полностью бесплатно.</p>
+            <p className="text-muted-foreground">10 переводов в день бесплатно. Pro — без ограничений + AI-оптимизация.</p>
           </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="p-8 md:p-12 rounded-2xl bg-[#0A0A0F] border border-primary/50 relative shadow-[0_0_60px_-20px_rgba(0,240,255,0.2)]"
-          >
-            <div className="absolute top-0 right-8 -translate-y-1/2 px-3 py-1 bg-primary text-primary-foreground text-xs font-bold rounded-full uppercase tracking-wider">
-              150 переводов бесплатно
-            </div>
-
-            <div className="flex items-end gap-2 mb-2">
-              <span className="text-6xl font-bold">{price}</span>
-              <span className="text-2xl font-bold text-muted-foreground mb-2">₽</span>
-              <span className="text-muted-foreground mb-2">/месяц</span>
-            </div>
-            <p className="text-sm text-muted-foreground mb-10">
-              После триала. Отмена в любой момент.
-            </p>
-
-            <ul className="space-y-4 mb-10">
-              {[
-                "Неограниченное количество переводов",
-                "Работает в ChatGPT, Claude, Gemini, Perplexity и ещё 7 сервисах",
-                "Мгновенный перевод прямо в интерфейсе",
-                "Поддержка всех браузеров на базе Chromium",
-                "Обновления и новые платформы включены",
-              ].map((item, i) => (
-                <li key={i} className="flex items-start gap-3 text-sm">
-                  <Check className="w-4 h-4 text-primary mt-0.5 shrink-0" />
-                  <span className="text-foreground">{item}</span>
-                </li>
-              ))}
-            </ul>
-
-            <a
-              href="/register"
-              data-testid="button-pricing-cta"
-              className="block w-full h-14 rounded-lg bg-primary text-primary-foreground font-bold text-base hover:brightness-110 transition-all shadow-[0_0_20px_-5px_rgba(0,240,255,0.4)] flex items-center justify-center"
+          <div className="grid md:grid-cols-2 gap-6">
+            {/* Monthly */}
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="p-8 rounded-2xl bg-card border border-white/10 flex flex-col"
             >
-              Попробовать бесплатно
-            </a>
-            <p className="text-center text-xs text-muted-foreground mt-4">
-              Карта не требуется для начала пробного периода
-            </p>
-          </motion.div>
+              <div className="text-sm font-semibold text-muted-foreground mb-6">На месяц</div>
+              <div className="flex items-end gap-2 mb-2">
+                <span className="text-5xl font-bold">{price}</span>
+                <span className="text-xl font-bold text-muted-foreground mb-1">₽</span>
+                <span className="text-muted-foreground mb-1">/мес</span>
+              </div>
+              <p className="text-xs text-muted-foreground mb-8">После триала. Отмена в любой момент.</p>
+              <ul className="space-y-3 mb-8 flex-1">
+                {[
+                  "AI-оптимизация каждого промта",
+                  "Переводы без ограничений",
+                  "11 AI-сервисов",
+                  "7 дней пробного периода",
+                ].map((item, i) => (
+                  <li key={i} className="flex items-start gap-2.5 text-sm">
+                    <Check className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                    <span className="text-foreground">{item}</span>
+                  </li>
+                ))}
+              </ul>
+              <a
+                href="/register"
+                data-testid="button-pricing-monthly"
+                className="block w-full h-12 rounded-lg bg-white/10 border border-white/15 text-foreground font-semibold text-sm hover:bg-white/15 transition-all flex items-center justify-center"
+              >
+                Попробовать бесплатно
+              </a>
+            </motion.div>
+
+            {/* Annual */}
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.1 }}
+              className="p-8 rounded-2xl bg-[#0A0A0F] border border-primary/50 relative shadow-[0_0_60px_-20px_rgba(0,240,255,0.2)] flex flex-col"
+            >
+              <div className="absolute top-0 right-6 -translate-y-1/2 px-3 py-1 bg-primary text-primary-foreground text-xs font-bold rounded-full uppercase tracking-wider">
+                2 месяца бесплатно
+              </div>
+              <div className="text-sm font-semibold text-muted-foreground mb-6">На год</div>
+              <div className="flex items-end gap-2 mb-1">
+                <span className="text-5xl font-bold">{Number(priceAnnual).toLocaleString("ru-RU")}</span>
+                <span className="text-xl font-bold text-muted-foreground mb-1">₽</span>
+              </div>
+              <p className="text-xs text-primary font-medium mb-1">{pricePerMonth} ₽/мес — дешевле на 2 месяца</p>
+              <p className="text-xs text-muted-foreground mb-8">После триала. Отмена в любой момент.</p>
+              <ul className="space-y-3 mb-8 flex-1">
+                {[
+                  "AI-оптимизация каждого промта",
+                  "Переводы без ограничений",
+                  "11 AI-сервисов",
+                  "7 дней пробного периода",
+                ].map((item, i) => (
+                  <li key={i} className="flex items-start gap-2.5 text-sm">
+                    <Check className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                    <span className="text-foreground">{item}</span>
+                  </li>
+                ))}
+              </ul>
+              <a
+                href="/register"
+                data-testid="button-pricing-cta"
+                className="block w-full h-12 rounded-lg bg-primary text-primary-foreground font-bold text-sm hover:brightness-110 transition-all shadow-[0_0_20px_-5px_rgba(0,240,255,0.4)] flex items-center justify-center"
+              >
+                Попробовать бесплатно
+              </a>
+              <p className="text-center text-xs text-muted-foreground mt-3">
+                Карта не нужна для пробного периода
+              </p>
+            </motion.div>
+          </div>
         </div>
       </section>
 

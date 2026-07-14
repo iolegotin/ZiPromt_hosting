@@ -267,12 +267,12 @@ export default function Dashboard() {
           )}
           {isExpiredTrial && (
             <p className="text-xs text-muted-foreground">
-              Пробный Pro-период завершён. Оформите подписку, чтобы вернуть DeepSeek-оптимизацию.
+              Пробный Pro-период завершён. Оформите подписку, чтобы вернуть AI-оптимизацию.
             </p>
           )}
           {isActiveTrial && (
             <p className="text-xs text-muted-foreground">
-              Пробный период — DeepSeek-оптимизация (Max). Активен ещё{" "}
+              Пробный период — AI-оптимизация Pro. Активен ещё{" "}
               <span className="text-foreground font-medium">
                 {trialDaysLeft}{" "}
                 {trialDaysLeft === 1 ? "день" : trialDaysLeft >= 2 && trialDaysLeft <= 4 ? "дня" : "дней"}
@@ -292,7 +292,7 @@ export default function Dashboard() {
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-primary">
                 <CheckCircle className="w-4 h-4" />
-                <span className="text-sm font-medium">DeepSeek-оптимизация (Max) — без ограничений</span>
+                <span className="text-sm font-medium">AI-оптимизация Pro — без ограничений</span>
               </div>
               {user.subscriptionExpiresAt && (
                 <p className="text-xs text-muted-foreground pl-6">
@@ -370,11 +370,11 @@ export default function Dashboard() {
             <div>
               <h2 className="font-semibold">Попробовать Pro бесплатно</h2>
               <p className="text-sm text-muted-foreground mt-1">
-                7 дней полного доступа — DeepSeek оптимизирует и переводит ваши промты на максимуме.
+                7 дней полного доступа — AI оптимизирует и переводит ваши промты на максимуме.
               </p>
             </div>
             <ul className="space-y-1.5">
-              {["DeepSeek Max-оптимизация для каждого промта", "Переводы без дневного лимита", "7 дней без оплаты"].map((f) => (
+              {["AI-оптимизация для каждого промта", "Переводы без дневного лимита", "7 дней без оплаты"].map((f) => (
                 <li key={f} className="flex items-center gap-2 text-xs text-muted-foreground">
                   <CheckCircle className="w-3.5 h-3.5 text-primary shrink-0" />
                   {f}
@@ -407,7 +407,7 @@ export default function Dashboard() {
               </h2>
               <p className="text-sm text-muted-foreground mt-1">
                 {isExpiredTrial
-                  ? "Оформите подписку, чтобы продолжить использовать DeepSeek-оптимизацию."
+                  ? "Оформите подписку, чтобы продолжить использовать AI-оптимизацию."
                   : "Оформите подписку, чтобы не потерять доступ к Pro."}
               </p>
             </div>

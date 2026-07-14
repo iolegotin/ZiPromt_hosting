@@ -47,18 +47,97 @@ function updatePreview() {
   document.getElementById(id).addEventListener('change', updatePreview)
 );
 
-// ── Provider tabs ─────────────────────────────────────────────────────────
+// ── Tier section + paywall modal ──────────────────────────────────────────
 
-let activeProvider = 'google';
+let _currentUser = null;
 
-document.querySelectorAll('.provider-tab').forEach((tab) => {
-  tab.addEventListener('click', () => {
-    activeProvider = tab.dataset.provider;
-    document.querySelectorAll('.provider-tab').forEach((t) => t.classList.remove('active'));
-    document.querySelectorAll('.provider-panel').forEach((p) => p.classList.remove('active'));
-    tab.classList.add('active');
-    document.getElementById(`panel-${activeProvider}`).classList.add('active');
-  });
+function renderTierSection(user) {
+  const freeCard = document.getElementById('tOFree');
+  const proCard  = document.getElementById('tOPro');
+  const infoLine = document.getElementById('tierInfoLine');
+  if (!freeCard || !proCard) return;
+
+  if (!user) {
+    freeCard.classList.remove('active');
+    proCard.classList.remove('active');
+    infoLine.textContent = '';
+    return;
+  }
+
+  const now = new Date();
+  const isActiveSub  = user.subscriptionStatus === 'active' &&
+    (!user.subscriptionExpiresAt || new Date(user.subscriptionExpiresAt) > now);
+  const isActiveTrial = user.subscriptionStatus === 'trial' &&
+    user.subscriptionExpiresAt && new Date(user.subscriptionExpiresAt) > now;
+  const isPro = isActiveSub || isActiveTrial;
+
+  freeCard.classList.toggle('active', !isPro);
+  proCard.classList.toggle('active', isPro);
+
+  if (isPro && user.subscriptionExpiresAt) {
+    const exp = new Date(user.subscriptionExpiresAt);
+    const daysLeft = Math.max(0, Math.ceil((exp - now) / 86400000));
+    const dateLabel = exp.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
+    const form = daysLeft === 1 ? 'день' : daysLeft >= 2 && daysLeft <= 4 ? 'дня' : 'дней';
+    const prefix = isActiveTrial ? 'Пробный период' : 'Pro';
+    infoLine.textContent = daysLeft > 0
+      ? `${prefix}: до ${dateLabel} — ещё ${daysLeft} ${form}`
+      : `${prefix}: истекает сегодня`;
+  } else if (isPro) {
+    infoLine.textContent = 'Pro активен';
+  } else {
+    const daily = user.dailyTranslationsUsed ?? 0;
+    const remaining = Math.max(0, 10 - daily);
+    infoLine.textContent = `Free — осталось ${remaining} из 10 переводов сегодня`;
+  }
+
+  // Pro card click: if not pro → open paywall
+  proCard.onclick = isPro ? null : openPaywall;
+}
+
+// ── Paywall modal ──────────────────────────────────────────────────────────
+
+async function loadPaywallPrices() {
+  try {
+    const data = await chrome.runtime.sendMessage({ action: 'getAuthState' });
+    const apiBase = await new Promise((r) => chrome.storage.local.get(['apiBase'], (d) => r(d.apiBase || DEFAULT_API_BASE)));
+    const res = await fetch(`${apiBase}/api/settings/public`);
+    const json = await res.json();
+    if (json.subscriptionPriceRub)
+      document.getElementById('pwPriceMonthly').textContent = json.subscriptionPriceRub;
+    if (json.subscriptionPriceAnnualRub)
+      document.getElementById('pwPriceAnnual').textContent = Number(json.subscriptionPriceAnnualRub).toLocaleString('ru-RU');
+    if (json.subscriptionPricePerMonthAnnualRub)
+      document.getElementById('pwPricePerMonth').textContent = json.subscriptionPricePerMonthAnnualRub;
+  } catch { /* keep defaults */ }
+}
+
+function openPaywall() {
+  document.getElementById('paywallModal').classList.remove('hidden');
+  loadPaywallPrices();
+}
+
+document.getElementById('closePaywall').addEventListener('click', () => {
+  document.getElementById('paywallModal').classList.add('hidden');
+});
+
+document.getElementById('paywallModal').addEventListener('click', (e) => {
+  if (e.target === document.getElementById('paywallModal'))
+    document.getElementById('paywallModal').classList.add('hidden');
+});
+
+document.getElementById('paywallDashBtn').addEventListener('click', async () => {
+  await chrome.runtime.sendMessage({ action: 'openDashboard' });
+});
+
+document.getElementById('tOPro').addEventListener('click', () => {
+  if (!_currentUser) return;
+  const now = new Date();
+  const isPro = (
+    (_currentUser.subscriptionStatus === 'active' && (!_currentUser.subscriptionExpiresAt || new Date(_currentUser.subscriptionExpiresAt) > now)) ||
+    (_currentUser.subscriptionStatus === 'trial' && _currentUser.subscriptionExpiresAt && new Date(_currentUser.subscriptionExpiresAt) > now)
+  );
+  if (!isPro) openPaywall();
 });
 
 // ── Account section ───────────────────────────────────────────────────────
@@ -91,37 +170,40 @@ async function renderAccountSection(user, quota) {
   document.getElementById('acctName').textContent = name;
   document.getElementById('acctEmail').textContent = user.email;
 
-  const isPaid = user.subscriptionStatus === 'active';
+  const now = new Date();
+  const isActiveSub = user.subscriptionStatus === 'active' &&
+    (!user.subscriptionExpiresAt || new Date(user.subscriptionExpiresAt) > now);
+  const isActiveTrial = user.subscriptionStatus === 'trial' &&
+    user.subscriptionExpiresAt && new Date(user.subscriptionExpiresAt) > now;
+  const isPro = isActiveSub || isActiveTrial;
+
   const badge = document.getElementById('acctSubBadge');
-  badge.classList.toggle('hidden', !isPaid);
-  if (isPaid) {
-    const exp = user.subscriptionExpiresAt;
-    if (exp) {
-      const d = new Date(exp);
-      const label = d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
-      badge.textContent = `Подписка активна до ${label}`;
-    } else {
-      badge.textContent = 'Подписка активна';
-    }
+  badge.classList.toggle('hidden', !isPro);
+  if (isPro && user.subscriptionExpiresAt) {
+    const d = new Date(user.subscriptionExpiresAt);
+    const label = d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
+    badge.textContent = isActiveTrial ? `Пробный период до ${label}` : `Pro до ${label}`;
+  } else if (isPro) {
+    badge.textContent = 'Pro активен';
   }
 
   const quotaWrap = document.getElementById('acctQuotaWrap');
-
-  if (isPaid) {
+  if (isPro) {
     quotaWrap.classList.add('hidden');
   } else {
     quotaWrap.classList.remove('hidden');
-    const used = quota?.translationsUsed ?? user.translationsUsed ?? 0;
-    const limit = quota?.translationsLimit ?? user.translationsLimit ?? FREE_TRANSLATIONS_LIMIT;
-    const remaining = Math.max(0, limit - used);
-    const pct = Math.min(100, (used / limit) * 100);
-
-    document.getElementById('acctQuotaLabel').textContent = `Осталось ${remaining} из ${limit}`;
-    document.getElementById('acctQuotaCount').textContent = `${used} / ${limit}`;
+    const dailyUsed = user.dailyTranslationsUsed ?? 0;
+    const remaining = Math.max(0, 10 - dailyUsed);
+    const pct = Math.min(100, (dailyUsed / 10) * 100);
+    document.getElementById('acctQuotaLabel').textContent = `Осталось ${remaining} из 10 сегодня`;
+    document.getElementById('acctQuotaCount').textContent = `${dailyUsed} / 10`;
     const fill = document.getElementById('acctQuotaFill');
     fill.style.width = `${pct}%`;
     fill.classList.toggle('warning', pct >= 80);
   }
+
+  _currentUser = user;
+  renderTierSection(user);
 }
 
 // Load account on open
@@ -208,26 +290,6 @@ chrome.storage.sync.get(DEFAULT_SETTINGS, (settings) => {
   document.getElementById('modAlt').checked = settings.shortcutAlt;
   document.getElementById('modShift').checked = settings.shortcutShift;
   document.getElementById('mainKey').value = settings.shortcutKey;
-  document.getElementById('deeplApiKey').value = settings.deeplApiKey;
-  document.getElementById('openaiApiKey').value = settings.openaiApiKey;
-  document.getElementById('openaiModel').value = settings.openaiModel;
-  document.getElementById('googleApiKey').value = settings.googleApiKey;
-  document.getElementById('claudeApiKey').value = settings.claudeApiKey;
-  document.getElementById('claudeModel').value = settings.claudeModel;
-  document.getElementById('qwenApiKey').value = settings.qwenApiKey;
-  document.getElementById('qwenModel').value = settings.qwenModel;
-  document.getElementById('customApiUrl').value = settings.customApiUrl;
-  document.getElementById('customApiKey').value = settings.customApiKey;
-  document.getElementById('customModel').value = settings.customModel;
-
-  activeProvider = settings.translationProvider || 'google';
-  document.querySelectorAll('.provider-tab').forEach((t) => {
-    t.classList.toggle('active', t.dataset.provider === activeProvider);
-  });
-  document.querySelectorAll('.provider-panel').forEach((p) => {
-    p.classList.toggle('active', p.id === `panel-${activeProvider}`);
-  });
-
   updatePreview();
 });
 
@@ -244,18 +306,6 @@ document.getElementById('saveBtn').addEventListener('click', () => {
     shortcutAlt: document.getElementById('modAlt').checked,
     shortcutShift: document.getElementById('modShift').checked,
     shortcutKey: document.getElementById('mainKey').value,
-    translationProvider: activeProvider,
-    deeplApiKey: document.getElementById('deeplApiKey').value.trim(),
-    openaiApiKey: document.getElementById('openaiApiKey').value.trim(),
-    openaiModel: document.getElementById('openaiModel').value,
-    googleApiKey: document.getElementById('googleApiKey').value.trim(),
-    claudeApiKey: document.getElementById('claudeApiKey').value.trim(),
-    claudeModel: document.getElementById('claudeModel').value,
-    qwenApiKey: document.getElementById('qwenApiKey').value.trim(),
-    qwenModel: document.getElementById('qwenModel').value,
-    customApiUrl: document.getElementById('customApiUrl').value.trim(),
-    customApiKey: document.getElementById('customApiKey').value.trim(),
-    customModel: document.getElementById('customModel').value.trim(),
   };
 
   chrome.storage.sync.set(newSettings, () => {

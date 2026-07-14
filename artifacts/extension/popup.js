@@ -68,17 +68,6 @@ function renderLoggedIn(user, quota) {
     fill.classList.toggle('warning', pct >= 80);
   }
 
-  // Tier slider
-  document.getElementById('tierFreeOpt').classList.toggle('active', !isPro);
-  document.getElementById('tierProOpt').classList.toggle('active', isPro);
-  const tierDesc = document.getElementById('tierDesc');
-  if (isPro) {
-    tierDesc.textContent = isActiveTrial
-      ? 'DeepSeek Max-оптимизация — пробный Pro-период'
-      : 'DeepSeek Max-оптимизация — подписка активна';
-  } else {
-    tierDesc.textContent = 'Быстрая очистка (Fast), 10 переводов в сутки';
-  }
 }
 
 function renderLoggedOut() {
