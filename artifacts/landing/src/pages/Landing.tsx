@@ -11,9 +11,9 @@ import {
   Clock,
   Coins,
   Copy,
+  ArrowLeftRight,
   Brain,
 } from "lucide-react";
-import ZipperPullIcon from "@/components/ZipperPullIcon";
 
 const FADE_UP: Variants = {
   hidden: { opacity: 0, y: 30 },
@@ -62,7 +62,7 @@ export default function Landing() {
           {/* Logo */}
           <div className="flex items-center gap-2 shrink-0">
             <div className="w-8 h-8 rounded bg-primary/20 flex items-center justify-center border border-primary/30">
-              <ZipperPullIcon className="w-4 h-4 text-primary" />
+              <ArrowLeftRight className="w-4 h-4 text-primary" />
             </div>
             <span className="font-bold tracking-tight text-lg">ZiPromt</span>
           </div>
@@ -218,7 +218,7 @@ export default function Landing() {
                 className="w-16 h-16 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center relative shadow-[0_0_30px_-5px_rgba(0,240,255,0.3)]"
               >
                 <div className="absolute inset-0 rounded-full border border-primary animate-ping opacity-20" />
-                <ZipperPullIcon className="w-6 h-6 text-primary" />
+                <ArrowLeftRight className="w-6 h-6 text-primary" />
               </motion.div>
             </div>
 
@@ -523,7 +523,7 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded bg-primary/20 flex items-center justify-center border border-primary/30">
-              <ZipperPullIcon className="w-3 h-3 text-primary" />
+              <ArrowLeftRight className="w-3 h-3 text-primary" />
             </div>
             <span className="font-bold tracking-tight text-muted-foreground">ZiPromt</span>
           </div>
