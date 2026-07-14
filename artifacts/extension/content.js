@@ -559,7 +559,7 @@
     e.stopImmediatePropagation();
 
     // Optimize + check quota in one server call
-    const optResult = await chrome.runtime.sendMessage({ action: 'optimizeText', text, mode: optimizeMode });
+    const optResult = await chrome.runtime.sendMessage({ action: 'optimizeText', text });
 
     if (optResult.error === 'not_authenticated') {
       showPaywall('not_authenticated');
