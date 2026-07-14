@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
-import { Zap } from "lucide-react";
+import { Zap, Download } from "lucide-react";
 
 export default function Register() {
   const { register } = useAuth();
@@ -120,6 +120,15 @@ export default function Register() {
             >
               {loading ? "Создаём аккаунт..." : "Создать аккаунт"}
             </button>
+
+            <a
+              href="/ai-prompt-translator-v2.zip"
+              download
+              className="w-full h-11 rounded-lg border border-white/10 bg-white/5 text-sm font-semibold hover:bg-white/10 transition-all flex items-center justify-center gap-2"
+            >
+              <Download className="w-4 h-4" />
+              Скачать расширение
+            </a>
           </form>
 
           <p className="text-center text-sm text-muted-foreground mt-6">
