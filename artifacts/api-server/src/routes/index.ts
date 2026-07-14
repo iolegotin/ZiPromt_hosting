@@ -16,7 +16,14 @@ router.use(paymentsRouter);
 // Public settings — no auth required
 router.get("/settings/public", async (_req, res) => {
   const settings = await getSettings();
-  res.json({ subscriptionPriceRub: settings.subscription_price_rub ?? "299" });
+  const monthly = parseFloat(settings.subscription_price_rub ?? "290");
+  const annual = Math.round(monthly * 10);
+  const perMonthAnnual = Math.floor(annual / 12);
+  res.json({
+    subscriptionPriceRub: String(monthly),
+    subscriptionPriceAnnualRub: String(annual),
+    subscriptionPricePerMonthAnnualRub: String(perMonthAnnual),
+  });
 });
 
 router.use(adminRouter);

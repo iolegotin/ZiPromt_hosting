@@ -13,10 +13,24 @@ export default function Dashboard() {
   const [payUnavailable, setPayUnavailable] = useState(false);
   const [autoRenew, setAutoRenew] = useState(false);
   const [togglingAutoRenew, setTogglingAutoRenew] = useState(false);
+  const [priceMonthly, setPriceMonthly] = useState("290");
+  const [priceAnnual, setPriceAnnual] = useState("2900");
+  const [pricePerMonthAnnual, setPricePerMonthAnnual] = useState("241");
 
   useEffect(() => {
     if (user) setAutoRenew(user.autoRenew ?? false);
   }, [user]);
+
+  useEffect(() => {
+    apiFetch("/settings/public")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.subscriptionPriceRub) setPriceMonthly(d.subscriptionPriceRub);
+        if (d.subscriptionPriceAnnualRub) setPriceAnnual(d.subscriptionPriceAnnualRub);
+        if (d.subscriptionPricePerMonthAnnualRub) setPricePerMonthAnnual(d.subscriptionPricePerMonthAnnualRub);
+      })
+      .catch(() => {});
+  }, []);
 
   async function handleResendVerification() {
     setResendStatus("sending");
@@ -260,8 +274,8 @@ export default function Dashboard() {
               <div className="bg-[#0A0A0F] border border-white/10 rounded-2xl p-5 flex flex-col gap-4">
                 <div>
                   <div className="text-sm text-muted-foreground mb-1">На месяц</div>
-                  <div className="text-2xl font-bold">290 <span className="text-base font-normal text-muted-foreground">₽</span></div>
-                  <div className="text-xs text-muted-foreground mt-0.5">290 ₽/мес</div>
+                  <div className="text-2xl font-bold">{priceMonthly} <span className="text-base font-normal text-muted-foreground">₽</span></div>
+                  <div className="text-xs text-muted-foreground mt-0.5">{priceMonthly} ₽/мес</div>
                 </div>
                 {payUnavailable ? (
                   <button disabled className="h-10 rounded-lg bg-white/5 text-sm font-medium opacity-60 cursor-not-allowed">
@@ -289,8 +303,8 @@ export default function Dashboard() {
                       2 месяца бесплатно
                     </span>
                   </div>
-                  <div className="text-2xl font-bold">2 900 <span className="text-base font-normal text-muted-foreground">₽</span></div>
-                  <div className="text-xs text-muted-foreground mt-0.5">241 ₽/мес</div>
+                  <div className="text-2xl font-bold">{Number(priceAnnual).toLocaleString("ru-RU")} <span className="text-base font-normal text-muted-foreground">₽</span></div>
+                  <div className="text-xs text-muted-foreground mt-0.5">{pricePerMonthAnnual} ₽/мес</div>
                 </div>
                 {payUnavailable ? (
                   <button disabled className="h-10 rounded-lg bg-primary/40 text-primary-foreground text-sm font-medium opacity-60 cursor-not-allowed">
