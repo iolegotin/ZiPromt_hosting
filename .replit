@@ -26,7 +26,7 @@ channel = "stable-25_05"
 
 [userenv.shared]
 ADMIN_EMAIL = "severusnord@gmail.com"
-TBANK_API_URL = "https://rest-api-test.tbank.ru/v2/"
+TBANK_API_URL = "https://securepay.tinkoff.ru/v2"
 
 [[ports]]
 localPort = 8080

@@ -52,7 +52,7 @@ export async function cancelTBankPayment(
       PaymentId: tBankPaymentId,
     };
     const token = tbankToken(params, secretKey);
-    const res = await fetch(`${apiUrl}/Cancel`, {
+    const res = await fetch(`${apiUrl.replace(/\/$/, "")}/Cancel`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...params, Token: token }),

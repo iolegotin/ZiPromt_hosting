@@ -194,7 +194,7 @@ router.post("/payments/init", requireAuth, async (req, res) => {
   let rowResolved = false;
 
   try {
-    const tbankRes = await fetch(`${apiUrl}/Init`, {
+    const tbankRes = await fetch(`${apiUrl.replace(/\/$/, "")}/Init`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
