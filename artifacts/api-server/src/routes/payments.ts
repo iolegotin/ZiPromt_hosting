@@ -168,11 +168,14 @@ router.post("/payments/init", requireAuth, async (req, res) => {
   const secretKey = process.env.TBANK_SECRET_KEY!;
   const apiUrl = process.env.TBANK_API_URL!;
 
+  const backendUrl = (process.env.BACKEND_URL ?? `https://${process.env.REPLIT_DOMAINS}`).replace(/\/$/, "");
+
   const signable: Record<string, unknown> = {
     TerminalKey: terminalKey,
     Amount: amountKopecks,
     OrderId: orderId,
     Description: `Подписка ${shopName} ${planLabel}`,
+    NotificationURL: `${backendUrl}/api/payments/callback`,
     Recurrent: "Y",
     ...(successUrl ? { SuccessURL: successUrl } : {}),
     ...(failUrl ? { FailURL: failUrl } : {}),
