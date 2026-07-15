@@ -72,11 +72,6 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     return;
   }
 
-  if (user.subscriptionStatus === "active") {
-    res.status(400).json({ error: "Подписка уже активна" });
-    return;
-  }
-
   const priceStr = await getSetting("subscription_price_rub");
   const monthlyKopecks = Math.round(parseFloat(priceStr) * 100);
   const amountKopecks = plan === "annual" ? monthlyKopecks * 10 : monthlyKopecks;
@@ -363,7 +358,18 @@ router.post("/payments/callback", async (req, res) => {
     const subscriptionDaysStr = await getSetting("subscription_days");
     const monthlyDays = parseInt(subscriptionDaysStr, 10) || 30;
     const days = payment.plan === "annual" ? 365 : monthlyDays;
-    const expiresAt = new Date();
+
+    // Fetch current subscription expiry to extend from it (not from now) on renewal
+    const [currentUser] = await db
+      .select({ subscriptionExpiresAt: usersTable.subscriptionExpiresAt })
+      .from(usersTable)
+      .where(eq(usersTable.id, payment.userId))
+      .limit(1);
+    const baseDate =
+      currentUser?.subscriptionExpiresAt && currentUser.subscriptionExpiresAt > new Date()
+        ? currentUser.subscriptionExpiresAt
+        : new Date();
+    const expiresAt = new Date(baseDate);
     expiresAt.setDate(expiresAt.getDate() + days);
 
     const updateFields: Partial<typeof usersTable.$inferInsert> = {
