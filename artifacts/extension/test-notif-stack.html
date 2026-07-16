@@ -189,12 +189,133 @@
     notifStack.unregister(dup);
     dup.remove();
 
-    // ── Summary ─────────────────────────────────────────────────────────────
+    // async tests run separately — summary is appended by runAllTests()
+  }
+
+  // ── Async test suite (auto-dismiss path) ───────────────────────────────────
+
+  // Simulate the exact auto-dismiss chain used in content.js:
+  //   setTimeout(fadeDelay) → opacity:0 → setTimeout(removeDelay) → unregister + remove
+  // Pass 0 ms for both delays so the test completes instantly.
+  function simulateAutoDismiss(el, fadeDelay, removeDelay) {
+    return new Promise(resolve => {
+      setTimeout(() => {
+        el.style.transition = 'opacity 0.4s';
+        el.style.opacity = '0';
+        setTimeout(() => {
+          notifStack.unregister(el);
+          el.remove();
+          resolve();
+        }, removeDelay);
+      }, fadeDelay);
+    });
+  }
+
+  async function runAsyncTests() {
+    // ── T5: Auto-dismiss of bottom element — remaining two reposition ────────
+    log('T5: Auto-dismiss of bottom element (showAiUnavailableToast path, 5 s simulated as 0 ms)');
+    const t5a = makeEl('t5-a', 40);   // bottom-most (would be the indicator)
+    const t5b = makeEl('t5-b', 56);   // middle (simulates ai-unavail toast)
+    const t5c = makeEl('t5-c', 120);  // top (simulates limit toast)
+
+    notifStack.register(t5a);
+    notifStack.register(t5b);
+    notifStack.register(t5c);
+
+    assert(notifStack.items.length === 3, 'T5: stack has 3 items before dismiss');
+
+    // Auto-dismiss the bottom element (t5a) — mimics showAiUnavailableToast
+    await simulateAutoDismiss(t5a, 0, 0);
+
+    assert(notifStack.items.length === 2, 'T5: stack has 2 items after bottom auto-dismisses');
+
+    const t5_b_bottom = parseFloat(t5b.style.bottom);
+    assert(t5_b_bottom === notifStack.BASE_BOTTOM,
+      `T5: former middle item now sits at BASE_BOTTOM — got ${t5_b_bottom}`);
+
+    const t5_c_expected = notifStack.BASE_BOTTOM + t5b.offsetHeight + notifStack.GAP;
+    const t5_c_bottom   = parseFloat(t5c.style.bottom);
+    assert(t5_c_bottom === t5_c_expected,
+      `T5: top item repositioned correctly — got ${t5_c_bottom}, expected ${t5_c_expected}`);
+
+    assertNoOverlaps(notifStack.items, 'T5: remaining 2 items after bottom auto-dismiss');
+
+    // Cleanup
+    for (const el of [...notifStack.items]) { notifStack.unregister(el); el.remove(); }
+
+    // ── T6: Two toasts auto-dismiss in quick succession — last one at BASE_BOTTOM ──
+    log('T6: Two toasts auto-dismiss back-to-back (showLimitToast 12 s + showAiUnavailableToast 5 s, simulated as 0 ms)');
+    const t6a = makeEl('t6-a', 40);   // indicator
+    const t6b = makeEl('t6-b', 56);   // ai-unavail (auto-dismisses at 5 s)
+    const t6c = makeEl('t6-c', 120);  // limit toast (auto-dismisses at 12 s)
+
+    notifStack.register(t6a);
+    notifStack.register(t6b);
+    notifStack.register(t6c);
+
+    assert(notifStack.items.length === 3, 'T6: stack has 3 items before any dismiss');
+
+    // Fire both dismissals concurrently (simulating two independent timers)
+    await Promise.all([
+      simulateAutoDismiss(t6b, 0, 0),
+      simulateAutoDismiss(t6c, 0, 0),
+    ]);
+
+    assert(notifStack.items.length === 1, 'T6: only 1 item remains after two auto-dismissals');
+
+    const t6_a_bottom = parseFloat(t6a.style.bottom);
+    assert(t6_a_bottom === notifStack.BASE_BOTTOM,
+      `T6: sole remaining item sits at BASE_BOTTOM — got ${t6_a_bottom}`);
+
+    // Cleanup
+    for (const el of [...notifStack.items]) { notifStack.unregister(el); el.remove(); }
+
+    // ── T7: Stale element not left at old bottom after sibling auto-dismisses ─
+    log('T7: No element is left at a stale bottom value after a sibling auto-dismisses mid-stack');
+    const t7a = makeEl('t7-a',  40);
+    const t7b = makeEl('t7-b',  56);  // will auto-dismiss (sits in the middle)
+    const t7c = makeEl('t7-c', 120);
+
+    notifStack.register(t7a);
+    notifStack.register(t7b);
+    notifStack.register(t7c);
+
+    const t7c_before = parseFloat(t7c.style.bottom);
+
+    // Auto-dismiss the middle element
+    await simulateAutoDismiss(t7b, 0, 0);
+
+    const t7c_after = parseFloat(t7c.style.bottom);
+    assert(t7c_after < t7c_before,
+      `T7: top element moved down after middle dismissed (was ${t7c_before}, now ${t7c_after})`);
+
+    const t7c_expected = notifStack.BASE_BOTTOM + t7a.offsetHeight + notifStack.GAP;
+    assert(t7c_after === t7c_expected,
+      `T7: top element sits exactly above bottom element — got ${t7c_after}, expected ${t7c_expected}`);
+
+    assertNoOverlaps(notifStack.items, 'T7: no stale positions remain after mid-stack auto-dismiss');
+
+    // Cleanup
+    for (const el of [...notifStack.items]) { notifStack.unregister(el); el.remove(); }
+  }
+
+  // ── Summary helper ─────────────────────────────────────────────────────────
+
+  function showSummary() {
     const summary = document.createElement('div');
     summary.style.cssText = 'margin-top:16px;font-weight:700;font-size:14px';
     summary.style.color = failed === 0 ? '#4ade80' : '#f87171';
     summary.textContent = `${passed} passed, ${failed} failed`;
     results.appendChild(summary);
+  }
+
+  async function runAllTests() {
+    results.innerHTML = '';
+    logEl.innerHTML   = '';
+    passed = 0; failed = 0;
+    runTests();
+    await runAsyncTests();
+    showSummary();
   }
 
   // ── Manual demo helpers ────────────────────────────────────────────────────
@@ -228,7 +349,7 @@
   }
 
   // Run tests on load
-  runTests();
+  runAllTests();
   </script>
 </body>
 </html>
