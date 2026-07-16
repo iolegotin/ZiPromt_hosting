@@ -61,16 +61,6 @@ router.get("/admin/users", async (req, res) => {
     .orderBy(paymentsTable.userId, desc(paymentsTable.createdAt))
     .as("last_payment");
 
-  const totalRevenueSubq = db
-    .select({
-      userId: paymentsTable.userId,
-      totalRevenue: sql<number>`COALESCE(SUM(${paymentsTable.amount}), 0)`,
-    })
-    .from(paymentsTable)
-    .where(eq(paymentsTable.status, "success"))
-    .groupBy(paymentsTable.userId)
-    .as("total_revenue");
-
   const [users, [{ total }]] = await Promise.all([
     db
       .select({
@@ -86,11 +76,10 @@ router.get("/admin/users", async (req, res) => {
         createdAt: usersTable.createdAt,
         lastPaymentAmount: lastPaymentSubq.amount,
         lastPaymentDate: lastPaymentSubq.createdAt,
-        totalRevenue: totalRevenueSubq.totalRevenue,
+        totalRevenue: sql<number>`(SELECT COALESCE(SUM(p.amount), 0) FROM ${paymentsTable} p WHERE p.user_id = ${usersTable.id} AND p.status = 'success')`,
       })
       .from(usersTable)
       .leftJoin(lastPaymentSubq, eq(usersTable.id, lastPaymentSubq.userId))
-      .leftJoin(totalRevenueSubq, eq(usersTable.id, totalRevenueSubq.userId))
       .where(where)
       .orderBy(desc(usersTable.createdAt))
       .limit(limit)
