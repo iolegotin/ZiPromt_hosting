@@ -27,7 +27,7 @@ channel = "stable-25_05"
 [userenv.shared]
 ADMIN_EMAIL = "severusnord@gmail.com"
 TBANK_API_URL = "https://securepay.tinkoff.ru/v2"
-BACKEND_URL = "https://zipromt.ru"
+BACKEND_URL = "https://www.zipromt.ru"
 
 [[ports]]
 localPort = 8080
