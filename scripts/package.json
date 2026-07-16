@@ -5,11 +5,15 @@
   "type": "module",
   "scripts": {
     "hello": "tsx ./src/hello.ts",
+    "test:notif-stack": "tsx ./src/test-notif-stack.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "sharp": "^0.35.3",
     "tsx": "catalog:"
+  },
+  "dependencies": {
+    "playwright": "^1.61.1"
   }
 }
