@@ -359,7 +359,7 @@ router.post("/payments/callback", async (req, res) => {
     }
 
     const subscriptionDaysStr = await getSetting("subscription_days");
-    const monthlyDays = parseInt(subscriptionDaysStr, 10) || 30;
+    const monthlyDays = Math.min(parseInt(subscriptionDaysStr, 10) || 30, 3650);
     const days = payment.plan === "annual" ? 365 : monthlyDays;
 
     // Fetch current subscription expiry to extend from it (not from now) on renewal
