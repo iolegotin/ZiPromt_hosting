@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>notifStack — test</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0d0d1a; color: #e0e0ff; margin: 0; padding: 32px; }
+    h1 { font-size: 18px; margin-bottom: 24px; }
+    #results { margin-bottom: 32px; }
+    .pass { color: #4ade80; }
+    .fail { color: #f87171; font-weight: 700; }
+    .label { color: #a0a0d0; font-size: 13px; margin-bottom: 6px; }
+    button { margin: 6px 4px 0 0; padding: 8px 16px; background: #1e1035; border: 1px solid #3a2060;
+             border-radius: 8px; color: #c0b8d8; font-size: 12px; cursor: pointer; }
+    button:hover { background: #2a1a50; }
+    #log { font-size: 12px; line-height: 1.7; color: #c0b8d8; margin-top: 16px; }
+    hr { border-color: #2a2a4a; margin: 24px 0; }
+  </style>
+</head>
+<body>
+  <h1>notifStack — automated tests</h1>
+  <div id="results"></div>
+  <hr>
+  <p class="label">Manual controls (notifications rendered in corner):</p>
+  <button onclick="runAllFour()">Show all 4 simultaneously</button>
+  <button onclick="removeOne()">Remove indicator mid-stack</button>
+  <button onclick="clearAll()">Clear all</button>
+  <div id="log"></div>
+
+  <script>
+  // ── Re-embed the production notifStack from content.js ─────────────────────
+  // This is the exact code from artifacts/extension/content.js so tests run
+  // against the real implementation, not a stub.
+
+  const notifStack = {
+    items: [],
+    BASE_BOTTOM: 24,
+    GAP: 8,
+
+    register(el) {
+      if (!this.items.includes(el)) this.items.push(el);
+      this._reposition();
+    },
+
+    unregister(el) {
+      const idx = this.items.indexOf(el);
+      if (idx !== -1) this.items.splice(idx, 1);
+      this._reposition();
+    },
+
+    _reposition() {
+      let bottom = this.BASE_BOTTOM;
+      for (const el of this.items) {
+        el.style.bottom = bottom + 'px';
+        bottom += (el.offsetHeight || 0) + this.GAP;
+      }
+    },
+  };
+
+  // ── Test helpers ───────────────────────────────────────────────────────────
+
+  const results = document.getElementById('results');
+  const logEl   = document.getElementById('log');
+  let passed = 0, failed = 0;
+
+  function assert(condition, message) {
+    const line = document.createElement('div');
+    if (condition) {
+      line.className = 'pass';
+      line.textContent = '✓ ' + message;
+      passed++;
+    } else {
+      line.className = 'fail';
+      line.textContent = '✗ ' + message;
+      failed++;
+    }
+    results.appendChild(line);
+  }
+
+  function assertNoOverlaps(items, label) {
+    // Each element's painted bottom edge = bottom + height
+    // Each element's painted top edge    = bottom + height  (bottom-anchored)
+    // Element i occupies [bottomPx, bottomPx + height].
+    // Element i+1 must start at >= bottomPx + height + GAP.
+    let ok = true;
+    for (let i = 0; i < items.length - 1; i++) {
+      const aBottom = parseFloat(items[i].style.bottom);
+      const aTop    = aBottom + items[i].offsetHeight;
+      const bBottom = parseFloat(items[i + 1].style.bottom);
+      if (bBottom < aTop + notifStack.GAP - 0.5) { // 0.5 px tolerance for rounding
+        ok = false;
+        log(`  OVERLAP between item[${i}] (top=${aTop}) and item[${i+1}] (bottom=${bBottom})`);
+      }
+    }
+    assert(ok, label + ' — no pair overlaps');
+  }
+
+  function log(msg) {
+    const d = document.createElement('div');
+    d.textContent = msg;
+    logEl.appendChild(d);
+  }
+
+  // Create a real DOM element with a fixed height (so offsetHeight is meaningful).
+  function makeEl(id, heightPx) {
+    const el = document.createElement('div');
+    el.id = id;
+    el.style.cssText =
+      'position:fixed;right:24px;z-index:2147483647;width:300px;' +
+      'height:' + heightPx + 'px;background:#1a1a2e;border:1px solid #3a2060;border-radius:10px';
+    document.body.appendChild(el);
+    return el;
+  }
+
+  // ── Test suite ─────────────────────────────────────────────────────────────
+
+  function runTests() {
+    results.innerHTML = '';
+    logEl.innerHTML   = '';
+    passed = 0; failed = 0;
+
+    // ── T1: Register four elements — none should overlap ────────────────────
+    log('T1: All four notification types stacked simultaneously');
+    const indicatorEl = makeEl('t1-indicator',   40);
+    const aiUnavailEl = makeEl('t1-ai-unavail',  56);
+    const limitEl     = makeEl('t1-limit',      120);
+    const verifyEl    = makeEl('t1-verify',     140);
+
+    notifStack.register(indicatorEl);
+    notifStack.register(aiUnavailEl);
+    notifStack.register(limitEl);
+    notifStack.register(verifyEl);
+
+    assert(notifStack.items.length === 4, 'T1: stack has exactly 4 items');
+
+    // Verify absolute bottom values
+    const b0 = parseFloat(indicatorEl.style.bottom);
+    assert(b0 === notifStack.BASE_BOTTOM, 'T1: first item sits at BASE_BOTTOM (24px)');
+
+    const expectedB1 = notifStack.BASE_BOTTOM + indicatorEl.offsetHeight + notifStack.GAP;
+    const b1 = parseFloat(aiUnavailEl.style.bottom);
+    assert(b1 === expectedB1,
+      `T1: second item bottom=${b1} matches expected=${expectedB1}`);
+
+    const expectedB2 = expectedB1 + aiUnavailEl.offsetHeight + notifStack.GAP;
+    const b2 = parseFloat(limitEl.style.bottom);
+    assert(b2 === expectedB2,
+      `T1: third item bottom=${b2} matches expected=${expectedB2}`);
+
+    const expectedB3 = expectedB2 + limitEl.offsetHeight + notifStack.GAP;
+    const b3 = parseFloat(verifyEl.style.bottom);
+    assert(b3 === expectedB3,
+      `T1: fourth item bottom=${b3} matches expected=${expectedB3}`);
+
+    assertNoOverlaps(notifStack.items, 'T1: all four stacked');
+
+    // ── T2: Remove middle element — remaining items reposition downward ──────
+    log('T2: Remove indicator mid-stack, remaining items shift down');
+    notifStack.unregister(indicatorEl);
+    indicatorEl.remove();
+
+    assert(notifStack.items.length === 3, 'T2: stack has exactly 3 items after removal');
+
+    const newB0 = parseFloat(aiUnavailEl.style.bottom);
+    assert(newB0 === notifStack.BASE_BOTTOM,
+      `T2: former second item now sits at BASE_BOTTOM (${newB0})`);
+
+    const newExpectedB1 = notifStack.BASE_BOTTOM + aiUnavailEl.offsetHeight + notifStack.GAP;
+    const newB1 = parseFloat(limitEl.style.bottom);
+    assert(newB1 === newExpectedB1,
+      `T2: third item repositioned to ${newB1} (expected ${newExpectedB1})`);
+
+    assertNoOverlaps(notifStack.items, 'T2: remaining 3 items after removal');
+
+    // ── T3: Unregister all — stack is empty ─────────────────────────────────
+    log('T3: Unregister all remaining items');
+    for (const el of [...notifStack.items]) {
+      notifStack.unregister(el);
+      el.remove();
+    }
+    assert(notifStack.items.length === 0, 'T3: stack is empty after clearing all');
+
+    // ── T4: Re-registering same element is idempotent ───────────────────────
+    log('T4: Registering the same element twice is a no-op');
+    const dup = makeEl('t4-dup', 50);
+    notifStack.register(dup);
+    notifStack.register(dup);
+    assert(notifStack.items.length === 1, 'T4: stack still has 1 item after duplicate register');
+    notifStack.unregister(dup);
+    dup.remove();
+
+    // ── Summary ─────────────────────────────────────────────────────────────
+    const summary = document.createElement('div');
+    summary.style.cssText = 'margin-top:16px;font-weight:700;font-size:14px';
+    summary.style.color = failed === 0 ? '#4ade80' : '#f87171';
+    summary.textContent = `${passed} passed, ${failed} failed`;
+    results.appendChild(summary);
+  }
+
+  // ── Manual demo helpers ────────────────────────────────────────────────────
+
+  let demoEls = [];
+
+  function runAllFour() {
+    clearAll();
+    const indicator = makeEl('demo-indicator',  40);  notifStack.register(indicator);
+    const aiUnavail = makeEl('demo-ai-unavail', 56);  notifStack.register(aiUnavail);
+    const limit     = makeEl('demo-limit',     120);  notifStack.register(limit);
+    const verify    = makeEl('demo-verify',    140);  notifStack.register(verify);
+    demoEls = [indicator, aiUnavail, limit, verify];
+    logEl.textContent = 'All four shown. Positions: ' +
+      demoEls.map((e, i) => `[${i}] bottom=${e.style.bottom}`).join('  ');
+  }
+
+  function removeOne() {
+    if (!demoEls.length) { logEl.textContent = 'Run "Show all 4" first.'; return; }
+    const removed = demoEls.shift();
+    notifStack.unregister(removed);
+    removed.remove();
+    logEl.textContent = 'Removed indicator. Remaining positions: ' +
+      demoEls.map((e, i) => `[${i}] bottom=${e.style.bottom}`).join('  ');
+  }
+
+  function clearAll() {
+    for (const el of [...notifStack.items]) { notifStack.unregister(el); el.remove(); }
+    demoEls = [];
+    logEl.textContent = 'Cleared.';
+  }
+
+  // Run tests on load
+  runTests();
+  </script>
+</body>
+</html>
