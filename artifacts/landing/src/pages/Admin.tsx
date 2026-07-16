@@ -13,7 +13,6 @@ interface AdminUser {
   email: string;
   firstName: string | null;
   translationsUsed: number;
-  translationsLimit: number;
   subscriptionStatus: "free" | "active" | "expired";
   subscriptionExpiresAt: string | null;
   autoRenew: boolean;
@@ -22,6 +21,7 @@ interface AdminUser {
   createdAt: string;
   lastPaymentAmount: number | null;
   lastPaymentDate: string | null;
+  totalRevenue: number | null;
 }
 
 interface Payment {
@@ -46,7 +46,6 @@ interface Stats {
 
 interface EditState {
   subscriptionStatus: "free" | "active" | "expired";
-  translationsLimit: string;
   translationsUsed: string;
   subscriptionExpiresAt: string;
   isAdmin: boolean;
@@ -233,7 +232,6 @@ export default function Admin() {
     setDeleteError("");
     setEditState({
       subscriptionStatus: u.subscriptionStatus,
-      translationsLimit: String(u.translationsLimit),
       translationsUsed: String(u.translationsUsed),
       subscriptionExpiresAt: u.subscriptionExpiresAt
         ? u.subscriptionExpiresAt.slice(0, 10)
@@ -250,7 +248,6 @@ export default function Admin() {
     try {
       const body: Record<string, unknown> = {
         subscriptionStatus: editState.subscriptionStatus,
-        translationsLimit: Number(editState.translationsLimit),
         translationsUsed: Number(editState.translationsUsed),
         subscriptionExpiresAt: editState.subscriptionExpiresAt || null,
         isAdmin: editState.isAdmin,
@@ -477,6 +474,7 @@ export default function Admin() {
                         <th className="px-4 py-2.5 font-medium">Автопродл.</th>
                         <th className="px-4 py-2.5 font-medium">Переводы</th>
                         <th className="px-4 py-2.5 font-medium">Подписка до</th>
+                        <th className="px-4 py-2.5 font-medium">Общий доход</th>
                         <th className="px-4 py-2.5 font-medium">Последний платёж</th>
                         <th className="px-4 py-2.5 font-medium">Зарегистрирован</th>
                         <th className="px-4 py-2.5" />
@@ -509,6 +507,13 @@ export default function Admin() {
                             {u.translationsUsed}
                           </td>
                           <td className="px-4 py-3 text-muted-foreground">{formatDate(u.subscriptionExpiresAt)}</td>
+                          <td className="px-4 py-3">
+                            {u.totalRevenue ? (
+                              <span className="text-foreground font-medium">{formatAmount(u.totalRevenue)}</span>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </td>
                           <td className="px-4 py-3 text-muted-foreground">
                             {u.lastPaymentAmount != null ? (
                               <div>
@@ -852,27 +857,15 @@ export default function Admin() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-muted-foreground mb-1.5">Использовано</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={editState.translationsUsed}
-                    onChange={(e) => setEditState((p) => p ? { ...p, translationsUsed: e.target.value } : p)}
-                    className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-muted-foreground mb-1.5">Лимит переводов</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={editState.translationsLimit}
-                    onChange={(e) => setEditState((p) => p ? { ...p, translationsLimit: e.target.value } : p)}
-                    className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
-                  />
-                </div>
+              <div>
+                <label className="block text-sm font-medium text-muted-foreground mb-1.5">Использовано переводов</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editState.translationsUsed}
+                  onChange={(e) => setEditState((p) => p ? { ...p, translationsUsed: e.target.value } : p)}
+                  className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
+                />
               </div>
 
               <label className="flex items-center gap-3 cursor-pointer select-none">
