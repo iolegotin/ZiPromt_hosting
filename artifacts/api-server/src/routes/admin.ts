@@ -61,7 +61,7 @@ router.get("/admin/users", async (req, res) => {
     .orderBy(paymentsTable.userId, desc(paymentsTable.createdAt))
     .as("last_payment");
 
-  const [users, [{ total }]] = await Promise.all([
+  const [users, [{ total }], revenueRows] = await Promise.all([
     db
       .select({
         id: usersTable.id,
@@ -76,7 +76,6 @@ router.get("/admin/users", async (req, res) => {
         createdAt: usersTable.createdAt,
         lastPaymentAmount: lastPaymentSubq.amount,
         lastPaymentDate: lastPaymentSubq.createdAt,
-        totalRevenue: sql<number>`(SELECT COALESCE(SUM(p.amount), 0) FROM ${paymentsTable} p WHERE p.user_id = ${usersTable.id} AND p.status = 'success')`,
       })
       .from(usersTable)
       .leftJoin(lastPaymentSubq, eq(usersTable.id, lastPaymentSubq.userId))
@@ -85,9 +84,23 @@ router.get("/admin/users", async (req, res) => {
       .limit(limit)
       .offset(offset),
     db.select({ total: count() }).from(usersTable).where(where),
+    db
+      .select({
+        userId: paymentsTable.userId,
+        totalRevenue: sql<number>`SUM(${paymentsTable.amount})`,
+      })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.status, "success"))
+      .groupBy(paymentsTable.userId),
   ]);
 
-  res.json({ users, total, page, limit, pages: Math.ceil(Number(total) / limit) });
+  const revenueMap = new Map(revenueRows.map((r) => [r.userId, r.totalRevenue]));
+  const usersWithRevenue = users.map((u) => ({
+    ...u,
+    totalRevenue: revenueMap.get(u.id) ?? 0,
+  }));
+
+  res.json({ users: usersWithRevenue, total, page, limit, pages: Math.ceil(Number(total) / limit) });
 });
 
 // ── Update user ───────────────────────────────────────────────────────────
