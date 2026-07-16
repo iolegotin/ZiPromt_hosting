@@ -35,3 +35,9 @@ id = "qMRmFjH7_wxWKfCVU2fIL"
 uri = "file://zipromt-sources.zip"
 type = "unspecified"
 title = "zipromt-sources.zip — исходники проекта"
+
+[[outputs]]
+id = "DnRAf612I6fCublwePMwR"
+uri = "file://artifacts/extension/icons/icon128.png"
+type = "image"
+title = "ZiPromt — логотип 128×128"
