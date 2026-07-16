@@ -4,6 +4,7 @@ import { usersTable, paymentsTable, appSettingsTable } from "@workspace/db/schem
 import { eq, ilike, or, desc, count, sql } from "drizzle-orm";
 import { requireAdmin } from "../middlewares/jwtMiddleware.js";
 import { getSettings, setSetting } from "../lib/settings.js";
+import { tbankToken } from "../lib/tbank.js";
 import { z } from "zod/v4";
 
 const router = Router();
@@ -250,6 +251,168 @@ router.get("/admin/settings/tbank-status", (_req, res) => {
     TBANK_SECRET_KEY: !!process.env.TBANK_SECRET_KEY,
     TBANK_API_URL: !!process.env.TBANK_API_URL,
   });
+});
+
+// ── T-Bank certification helpers ───────────────────────────────────────────
+
+/**
+ * Step 1: Create Init with Recurrent=Y and return PaymentURL.
+ * Pay with the test card on that URL to get a fresh RebillId stored in DB.
+ */
+router.post("/admin/tbank-cert-init", async (req, res) => {
+  const terminalKey = process.env.TBANK_TERMINAL_KEY;
+  const secretKey   = process.env.TBANK_SECRET_KEY;
+  const apiUrl      = (process.env.TBANK_API_URL ?? "").replace(/\/$/, "");
+  const backendUrl  = process.env.BACKEND_URL ?? "https://www.zipromt.ru";
+
+  if (!terminalKey || !secretKey || !apiUrl) {
+    res.status(500).json({ error: "T-Bank не настроен" });
+    return;
+  }
+
+  const userId: string = req.body.userId ?? "";
+  if (!userId) {
+    res.status(400).json({ error: "userId обязателен" });
+    return;
+  }
+
+  const [user] = await db
+    .select({ id: usersTable.id, email: usersTable.email })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+
+  if (!user) {
+    res.status(404).json({ error: "Пользователь не найден" });
+    return;
+  }
+
+  const orderId = `cert5-${Date.now()}`;
+  const amount  = 100;
+
+  const [paymentRow] = await db
+    .insert(paymentsTable)
+    .values({ userId, orderId, amount, currency: "RUB", status: "pending", plan: "monthly" })
+    .returning({ id: paymentsTable.id });
+
+  const initParams: Record<string, unknown> = {
+    TerminalKey: terminalKey,
+    Amount: amount,
+    OrderId: orderId,
+    Description: "Тест сертификации T-Bank #5",
+    Recurrent: "Y",
+    NotificationURL: `${backendUrl}/api/payments/notify`,
+  };
+  const token = tbankToken(initParams, secretKey);
+
+  const initRes = await fetch(`${apiUrl}/Init`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...initParams, EMAIL: user.email, Token: token }),
+  });
+  const initData = await initRes.json() as Record<string, unknown>;
+
+  if (!initData.Success || !initData.PaymentId) {
+    res.status(502).json({ error: "Init не удался", initData });
+    return;
+  }
+
+  await db
+    .update(paymentsTable)
+    .set({ tBankPaymentId: String(initData.PaymentId) })
+    .where(eq(paymentsTable.id, paymentRow.id));
+
+  req.log.info({ orderId, paymentId: initData.PaymentId }, "admin: cert Init created");
+  res.json({
+    orderId,
+    paymentId: initData.PaymentId,
+    paymentUrl: initData.PaymentURL,
+    instruction: "Откройте paymentUrl, введите тестовую карту и оплатите. Сервер получит RebillId в нотификации.",
+  });
+});
+
+/**
+ * Step 2: Init (NEW payment) + Charge with the stored RebillId.
+ * Call this after the card has been saved (rebillKey is in DB).
+ */
+router.post("/admin/tbank-cert-charge", async (req, res) => {
+  const terminalKey = process.env.TBANK_TERMINAL_KEY;
+  const secretKey   = process.env.TBANK_SECRET_KEY;
+  const apiUrl      = (process.env.TBANK_API_URL ?? "").replace(/\/$/, "");
+
+  if (!terminalKey || !secretKey || !apiUrl) {
+    res.status(500).json({ error: "T-Bank не настроен" });
+    return;
+  }
+
+  const userId: string = req.body.userId ?? "";
+  if (!userId) {
+    res.status(400).json({ error: "userId обязателен" });
+    return;
+  }
+
+  const [user] = await db
+    .select({ id: usersTable.id, email: usersTable.email, rebillKey: usersTable.rebillKey })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+
+  if (!user) { res.status(404).json({ error: "Пользователь не найден" }); return; }
+  if (!user.rebillKey) { res.status(400).json({ error: "RebillId не найден у пользователя" }); return; }
+
+  const orderId = `cert6-${Date.now()}`;
+  const amount  = 100;
+
+  const [paymentRow] = await db
+    .insert(paymentsTable)
+    .values({ userId, orderId, amount, currency: "RUB", status: "pending", plan: "monthly" })
+    .returning({ id: paymentsTable.id });
+
+  const initParams: Record<string, unknown> = {
+    TerminalKey: terminalKey,
+    Amount: amount,
+    OrderId: orderId,
+    Description: "Тест сертификации T-Bank #6",
+    Recurrent: "Y",
+  };
+  const initToken = tbankToken(initParams, secretKey);
+  const initRes = await fetch(`${apiUrl}/Init`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...initParams, Token: initToken }),
+  });
+  const initData = await initRes.json() as Record<string, unknown>;
+
+  if (!initData.Success || !initData.PaymentId) {
+    await db.update(paymentsTable).set({ status: "fail" }).where(eq(paymentsTable.id, paymentRow.id));
+    res.status(502).json({ error: "Init не удался", initData });
+    return;
+  }
+
+  const tBankPaymentId = String(initData.PaymentId);
+  await db.update(paymentsTable).set({ tBankPaymentId }).where(eq(paymentsTable.id, paymentRow.id));
+
+  const chargeParams: Record<string, unknown> = {
+    TerminalKey: terminalKey,
+    PaymentId: tBankPaymentId,
+    RebillId: user.rebillKey,
+  };
+  const chargeToken = tbankToken(chargeParams, secretKey);
+  const chargeRes = await fetch(`${apiUrl}/Charge`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...chargeParams, Token: chargeToken }),
+  });
+  const chargeData = await chargeRes.json() as Record<string, unknown>;
+
+  const chargeOk = chargeData.Success === true;
+  await db
+    .update(paymentsTable)
+    .set({ status: chargeOk ? "success" : "fail" })
+    .where(eq(paymentsTable.id, paymentRow.id));
+
+  req.log.info({ orderId, tBankPaymentId, rebillId: user.rebillKey, chargeOk }, "admin: cert Charge done");
+  res.json({ initData, tBankPaymentId, rebillId: user.rebillKey, chargeData });
 });
 
 export default router;
