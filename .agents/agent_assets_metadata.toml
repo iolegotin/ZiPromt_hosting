@@ -41,3 +41,9 @@ id = "DnRAf612I6fCublwePMwR"
 uri = "file://artifacts/extension/icons/icon128.png"
 type = "image"
 title = "ZiPromt — логотип 128×128"
+
+[[outputs]]
+id = "5qfbw-DajVIOxnIHCIVfB"
+uri = "file://artifacts/landing/public/sitemap.xml"
+type = "unspecified"
+title = "sitemap.xml"
