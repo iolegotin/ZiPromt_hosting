@@ -127,7 +127,7 @@ export default function Landing() {
             >
               <span className="text-gradient">Выжми<br />из AI-подписки</span>
               <br />
-              больше пользы
+              все соки
             </motion.h1>
 
             <motion.p
