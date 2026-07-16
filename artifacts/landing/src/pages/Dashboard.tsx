@@ -332,7 +332,32 @@ export default function Dashboard() {
             </div>
           )}
 
-          {/* Auto-renew toggle — временно отключено */}
+          {/* Auto-renew toggle (active subscribers only) */}
+          {isActiveSub && (
+            <div className="border-t border-white/5 pt-4 flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium">Автопродление</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {autoRenew
+                    ? "Подписка продлится автоматически до окончания периода"
+                    : "Подписка не будет продлена автоматически"}
+                </p>
+              </div>
+              <button
+                onClick={() => toggleAutoRenew(!autoRenew)}
+                disabled={togglingAutoRenew}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed ${
+                  autoRenew ? "bg-primary" : "bg-white/10"
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                    autoRenew ? "translate-x-6" : "translate-x-1"
+                  }`}
+                />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Trial activation (free + never used trial) */}
