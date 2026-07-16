@@ -176,7 +176,7 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     OrderId: orderId,
     Description: `Подписка ${shopName} ${planLabel}`,
     NotificationURL: `${backendUrl}/api/payments/callback`,
-    Recurrent: "Y",
+    // Recurrent: "Y", // временно отключено
     ...(successUrl ? { SuccessURL: successUrl } : {}),
     ...(failUrl ? { FailURL: failUrl } : {}),
   };
@@ -379,7 +379,7 @@ router.post("/payments/callback", async (req, res) => {
       subscriptionStatus: "active",
       subscriptionExpiresAt: expiresAt,
       subscriptionPlan: payment.plan ?? "monthly",
-      autoRenew: true,
+      // autoRenew: true, // временно отключено
     };
 
     if (data.RebillId != null) {

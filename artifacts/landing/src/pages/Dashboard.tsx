@@ -332,36 +332,7 @@ export default function Dashboard() {
             </div>
           )}
 
-          {/* Auto-renew (active subscription only) */}
-          {isActiveSub && (
-            <div className="border-t border-white/5 pt-4">
-              <label className="flex items-center justify-between gap-4 cursor-pointer select-none">
-                <div className="flex items-center gap-2.5">
-                  <RefreshCw className={`w-4 h-4 shrink-0 ${autoRenew ? "text-primary" : "text-muted-foreground"}`} />
-                  <div>
-                    <div className="text-sm font-medium">Автопродление</div>
-                    <div className="text-xs text-muted-foreground mt-0.5">
-                      {autoRenew
-                        ? "Подписка продлится автоматически."
-                        : "Включите, чтобы подписка продлялась автоматически."}
-                    </div>
-                  </div>
-                </div>
-                <button
-                  onClick={() => !togglingAutoRenew && toggleAutoRenew(!autoRenew)}
-                  disabled={togglingAutoRenew}
-                  className={`relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-50 ${
-                    autoRenew ? "bg-primary" : "bg-white/10"
-                  }`}
-                  aria-label="Переключить автопродление"
-                >
-                  <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${
-                    autoRenew ? "left-6" : "left-1"
-                  }`} />
-                </button>
-              </label>
-            </div>
-          )}
+          {/* Auto-renew toggle — временно отключено */}
         </div>
 
         {/* Trial activation (free + never used trial) */}

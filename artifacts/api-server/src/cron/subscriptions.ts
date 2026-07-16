@@ -275,7 +275,7 @@ async function chargeUser(user: {
 export function startSubscriptionCron(): void {
   async function tick() {
     await expireSubscriptions();
-    await chargeAutoRenewals();
+    // chargeAutoRenewals() — временно отключено
   }
 
   tick().catch((err: unknown) => logger.error({ err }, "Cron: initial tick failed"));
