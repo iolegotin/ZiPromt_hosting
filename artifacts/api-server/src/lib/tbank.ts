@@ -36,6 +36,37 @@ export function verifyTBankSignature(body: Record<string, unknown>, secretKey: s
 }
 
 /**
+ * Build a Receipt object for T-Bank Init.
+ * Receipt is a nested object — excluded from token calculation by design.
+ *
+ * Taxation: "usn_income" — ИП на УСН «доходы»
+ * Tax: "none"            — без НДС
+ * PaymentObject: "service" — цифровая услуга
+ * PaymentMethod: "full_payment" — полный расчёт
+ */
+export function buildTBankReceipt(params: {
+  email: string;
+  amountKopecks: number;
+  itemName: string;
+}): Record<string, unknown> {
+  return {
+    Email: params.email,
+    Taxation: "usn_income",
+    Items: [
+      {
+        Name: params.itemName,
+        Price: params.amountKopecks,
+        Quantity: 1.00,
+        Amount: params.amountKopecks,
+        PaymentMethod: "full_payment",
+        PaymentObject: "service",
+        Tax: "none",
+      },
+    ],
+  };
+}
+
+/**
  * Fire-and-forget call to T-Bank Cancel API for a given PaymentId.
  * Errors are logged but never propagate to the caller.
  */

@@ -4,7 +4,7 @@ import { usersTable, paymentsTable, appSettingsTable } from "@workspace/db/schem
 import { eq, ilike, or, desc, count, sql } from "drizzle-orm";
 import { requireAdmin } from "../middlewares/jwtMiddleware.js";
 import { getSettings, setSetting } from "../lib/settings.js";
-import { tbankToken } from "../lib/tbank.js";
+import { tbankToken, buildTBankReceipt } from "../lib/tbank.js";
 import { z } from "zod/v4";
 
 const router = Router();
@@ -322,7 +322,15 @@ router.post("/admin/tbank-cert-init", async (req, res) => {
   const initRes = await fetch(`${apiUrl}/Init`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...initParams, EMAIL: user.email, Token: token }),
+    body: JSON.stringify({
+      ...initParams,
+      Token: token,
+      Receipt: buildTBankReceipt({
+        email: user.email,
+        amountKopecks: amount,
+        itemName: "Тест сертификации T-Bank #5",
+      }),
+    }),
   });
   const initData = await initRes.json() as Record<string, unknown>;
 
@@ -391,7 +399,15 @@ router.post("/admin/tbank-cert-charge", async (req, res) => {
     DATA: { OperationInitiatorType: "R" },
   };
   const initToken = tbankToken(initParams, secretKey);
-  const initBody = JSON.stringify({ ...initParams, Token: initToken });
+  const initBody = JSON.stringify({
+    ...initParams,
+    Token: initToken,
+    Receipt: buildTBankReceipt({
+      email: user.email,
+      amountKopecks: amount,
+      itemName: "Тест сертификации T-Bank #6",
+    }),
+  });
   const initUrl = `${apiUrl}/Init`;
   const initHeaders = { "Content-Type": "application/json" };
   req.log.info({ initUrl, initHeaders, initBody }, "admin: cert #6 Init request");

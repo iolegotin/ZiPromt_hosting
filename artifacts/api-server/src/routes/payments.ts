@@ -5,7 +5,7 @@ import { paymentsTable, usersTable } from "@workspace/db/schema";
 import { and, desc, eq, gt, gte, inArray, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/jwtMiddleware.js";
 import { getSetting } from "../lib/settings.js";
-import { tbankConfigured, tbankToken, verifyTBankSignature, cancelTBankPayment } from "../lib/tbank.js";
+import { tbankConfigured, tbankToken, verifyTBankSignature, cancelTBankPayment, buildTBankReceipt } from "../lib/tbank.js";
 import { z } from "zod/v4";
 
 const router = Router();
@@ -186,8 +186,12 @@ router.post("/payments/init", requireAuth, async (req, res) => {
 
   const payload = {
     ...signable,
-    EMAIL: user.email,
     Token: token,
+    Receipt: buildTBankReceipt({
+      email: user.email,
+      amountKopecks,
+      itemName: `Подписка ${shopName} ${planLabel}`,
+    }),
   };
 
   // Track whether the payment row was resolved (success or fail) by normal code paths.

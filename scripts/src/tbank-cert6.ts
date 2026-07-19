@@ -72,6 +72,22 @@ async function main() {
   const amount  = 100;
 
   // ── Шаг 1: Init ──────────────────────────────────────────────────────────
+  const receipt = {
+    Email: process.env.CERT_EMAIL ?? "cert@zipromt.ru",
+    Taxation: "usn_income",
+    Items: [
+      {
+        Name: "Тест сертификации T-Bank #6",
+        Price: amount,
+        Quantity: 1.00,
+        Amount: amount,
+        PaymentMethod: "full_payment",
+        PaymentObject: "service",
+        Tax: "none",
+      },
+    ],
+  };
+
   const initParams: Record<string, unknown> = {
     TerminalKey: terminalKey,
     Amount: amount,
@@ -81,7 +97,7 @@ async function main() {
     DATA: { OperationInitiatorType: "R" },
   };
   const initToken = tbankToken(initParams, secretKey);
-  const initBody  = JSON.stringify({ ...initParams, Token: initToken });
+  const initBody  = JSON.stringify({ ...initParams, Token: initToken, Receipt: receipt });
 
   console.log(`\n── Init Request ─────────────────────────────────`);
   console.log(`URL: ${apiUrl}/Init`);
