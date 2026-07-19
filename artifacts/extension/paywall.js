@@ -1,4 +1,4 @@
-const FREE_TRANSLATIONS_LIMIT = 150;
+const FREE_DAILY_LIMIT = 10;
 
 chrome.runtime.sendMessage({ action: 'getAuthState' }, ({ isAuthenticated, user }) => {
   chrome.runtime.sendMessage({ action: 'getQuota' }, (quota) => {
@@ -7,16 +7,16 @@ chrome.runtime.sendMessage({ action: 'getAuthState' }, ({ isAuthenticated, user 
     const labelEl = document.getElementById('trialLabel');
     const continueBtn = document.getElementById('continueBtn');
 
-    let used = 0;
+    let dailyUsed = 0;
     if (quota) {
-      used = quota.translationsUsed ?? 0;
+      dailyUsed = quota.dailyTranslationsUsed ?? user?.dailyTranslationsUsed ?? 0;
     } else if (user) {
-      used = user.translationsUsed ?? 0;
+      dailyUsed = user.dailyTranslationsUsed ?? 0;
     }
 
-    const remaining = Math.max(0, FREE_TRANSLATIONS_LIMIT - used);
-    const expired = used >= FREE_TRANSLATIONS_LIMIT;
-    const isPaid = user?.subscriptionStatus === 'active';
+    const remaining = Math.max(0, FREE_DAILY_LIMIT - dailyUsed);
+    const expired = dailyUsed >= FREE_DAILY_LIMIT;
+    const isPaid = user?.subscriptionStatus === 'active' || user?.subscriptionStatus === 'trial';
 
     if (isPaid) {
       badge.style.borderColor = '#1a4a2a';
@@ -35,12 +35,14 @@ chrome.runtime.sendMessage({ action: 'getAuthState' }, ({ isAuthenticated, user 
       labelEl.style.display = 'none';
       const txt = document.createElement('div');
       txt.className = 'expired-text';
-      txt.textContent = 'Бесплатный лимит исчерпан';
+      txt.textContent = 'Дневной лимит исчерпан';
       badge.appendChild(txt);
       continueBtn.style.display = 'none';
     } else {
       countEl.textContent = remaining;
-      continueBtn.textContent = `Продолжить (осталось ${remaining})`;
+      countEl.style.color = '#6366f1';
+      labelEl.textContent = 'из ' + FREE_DAILY_LIMIT + ' переводов осталось';
+      continueBtn.textContent = `Продолжить (${remaining}/${FREE_DAILY_LIMIT})`;
     }
 
     continueBtn.addEventListener('click', () => window.close());

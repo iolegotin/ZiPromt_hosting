@@ -60,7 +60,7 @@ export default function VerifyEmail() {
               <CheckCircle className="w-12 h-12 text-green-400 mx-auto mb-4" />
               <h1 className="text-xl font-bold mb-2">Email подтверждён</h1>
               <p className="text-muted-foreground text-sm mb-6">
-                Аккаунт активирован. Теперь вы можете использовать все 150 бесплатных переводов.
+                Аккаунт активирован. Теперь вам доступно 10 AI-переводов в день.
               </p>
               <button
                 onClick={() => setLocation("/dashboard")}

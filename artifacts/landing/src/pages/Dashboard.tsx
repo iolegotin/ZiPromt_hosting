@@ -370,7 +370,7 @@ export default function Dashboard() {
               </p>
             </div>
             <ul className="space-y-1.5">
-              {["AI-оптимизация для каждого промта", "Переводы без дневного лимита", "7 дней без оплаты"].map((f) => (
+              {["AI-оптимизация для каждого промта", "Переводы без дневного лимита", "3 дня без оплаты"].map((f) => (
                 <li key={f} className="flex items-center gap-2 text-xs text-muted-foreground">
                   <CheckCircle className="w-3.5 h-3.5 text-primary shrink-0" />
                   {f}
@@ -505,29 +505,6 @@ export default function Dashboard() {
             )}
           </div>
         )}
-
-        {/* Modes info */}
-        {!user.isAdmin && <div className="bg-card border border-white/5 rounded-2xl p-6">
-          <h2 className="font-semibold mb-4">Как работают тарифы</h2>
-          <div className="space-y-3">
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/5">
-              <div className="w-10 shrink-0 pt-0.5">
-                <span className="text-xs font-bold px-2 py-0.5 rounded bg-white/10 text-muted-foreground">Free</span>
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Локальная очистка текста (Fast): убирает слова-паразиты, нормализует пробелы и кавычки, удаляет повторы. Без AI. До 10 запросов в сутки.
-              </p>
-            </div>
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.03] border border-primary/10">
-              <div className="w-10 shrink-0 pt-0.5">
-                <span className="text-xs font-bold px-2 py-0.5 rounded bg-primary/15 text-primary border border-primary/20">Pro</span>
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                AI-оптимизация: нейросеть глубоко перерабатывает промт, убирает лишнее и переводит на английский за один вызов. Без ограничений по количеству.
-              </p>
-            </div>
-          </div>
-        </div>}
 
         {/* Admin panel link */}
         {user.isAdmin && (
