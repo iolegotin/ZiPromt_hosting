@@ -282,10 +282,12 @@ router.post("/payments/callback", async (req, res) => {
     .limit(1);
 
   if (!payment) {
-    req.log.warn({ orderId: data.OrderId }, "Payment not found for callback");
+    req.log.warn({ orderId: data.OrderId, bodyKeys: Object.keys(req.body) }, "Payment not found for callback");
     res.status(404).json({ error: "Платёж не найден" });
     return;
   }
+
+  req.log.info({ orderId: data.OrderId, status: data.Status, hasRebillId: data.RebillId != null, rebillId: data.RebillId }, "TBank callback received");
 
   const tbankStatus = data.Status.toUpperCase();
   let newStatus: "pending" | "success" | "fail" | "refunded" = "pending";
