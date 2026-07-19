@@ -315,7 +315,7 @@ router.post("/admin/tbank-cert-init", async (req, res) => {
     Description: "Тест сертификации T-Bank #5",
     Recurrent: "Y",
     CustomerKey: user.id,
-    NotificationURL: `${backendUrl}/api/payments/notify`,
+    NotificationURL: `${backendUrl}/api/payments/callback`,
   };
   const token = tbankToken(initParams, secretKey);
 
