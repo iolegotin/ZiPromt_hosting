@@ -392,15 +392,17 @@ router.post("/admin/tbank-cert-charge", async (req, res) => {
   };
   const initToken = tbankToken(initParams, secretKey);
   const initBody = JSON.stringify({ ...initParams, Token: initToken });
-  req.log.info({ initBody }, "admin: cert #6 Init request body");
+  const initUrl = `${apiUrl}/Init`;
+  const initHeaders = { "Content-Type": "application/json" };
+  req.log.info({ initUrl, initHeaders, initBody }, "admin: cert #6 Init request");
 
-  const initRes = await fetch(`${apiUrl}/Init`, {
+  const initRes = await fetch(initUrl, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: initHeaders,
     body: initBody,
   });
   const initData = await initRes.json() as Record<string, unknown>;
-  req.log.info({ initData }, "admin: cert #6 Init response");
+  req.log.info({ initStatus: initRes.status, initData }, "admin: cert #6 Init response");
 
   if (!initData.Success || !initData.PaymentId) {
     await db.update(paymentsTable).set({ status: "fail" }).where(eq(paymentsTable.id, paymentRow.id));
@@ -418,15 +420,17 @@ router.post("/admin/tbank-cert-charge", async (req, res) => {
   };
   const chargeToken = tbankToken(chargeParams, secretKey);
   const chargeBody = JSON.stringify({ ...chargeParams, Token: chargeToken });
-  req.log.info({ chargeBody }, "admin: cert #6 Charge request body");
+  const chargeUrl = `${apiUrl}/Charge`;
+  const chargeHeaders = { "Content-Type": "application/json" };
+  req.log.info({ chargeUrl, chargeHeaders, chargeBody }, "admin: cert #6 Charge request");
 
-  const chargeRes = await fetch(`${apiUrl}/Charge`, {
+  const chargeRes = await fetch(chargeUrl, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: chargeHeaders,
     body: chargeBody,
   });
   const chargeData = await chargeRes.json() as Record<string, unknown>;
-  req.log.info({ chargeData }, "admin: cert #6 Charge response");
+  req.log.info({ chargeStatus: chargeRes.status, chargeData }, "admin: cert #6 Charge response");
 
   const chargeOk = chargeData.Success === true;
   await db
@@ -440,8 +444,18 @@ router.post("/admin/tbank-cert-charge", async (req, res) => {
     tBankPaymentId,
     rebillId: user.rebillKey,
     chargeData,
-    initRequest: initBody,
-    chargeRequest: chargeBody,
+    fullRequest: {
+      init: {
+        url: initUrl,
+        headers: initHeaders,
+        body: JSON.parse(initBody),
+      },
+      charge: {
+        url: chargeUrl,
+        headers: chargeHeaders,
+        body: JSON.parse(chargeBody),
+      },
+    },
     note: chargeData.Success === false && chargeData.ErrorCode === "3"
       ? "T-Bank DEMO: ErrorCode 3 'карта не найдена' — это ожидаемое ограничение DEMO-режима, где нет реальных данных карты. Charge работает только в продакшене."
       : undefined,
