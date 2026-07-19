@@ -41,6 +41,8 @@ export const usersTable = pgTable("users", {
   dailyTranslationsResetAt: timestamp("daily_translations_reset_at", { withTimezone: true }),
   emailVerificationToken: varchar("email_verification_token"),
   emailVerificationExpires: timestamp("email_verification_expires", { withTimezone: true }),
+  passwordResetToken: varchar("password_reset_token"),
+  passwordResetTokenExpiresAt: timestamp("password_reset_token_expires_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

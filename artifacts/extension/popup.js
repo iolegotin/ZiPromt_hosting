@@ -192,6 +192,12 @@ document.getElementById('btnRegister').addEventListener('click', (e) => {
   window.close();
 });
 
+document.getElementById('btnForgotPassword').addEventListener('click', (e) => {
+  e.preventDefault();
+  chrome.tabs.create({ url: 'https://zipromt.ru/forgot-password' });
+  window.close();
+});
+
 // ── Logout ────────────────────────────────────────────────────────────────
 
 document.getElementById('logoutBtn').addEventListener('click', async () => {

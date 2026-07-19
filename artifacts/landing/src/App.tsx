@@ -11,6 +11,8 @@ import Terms from "@/pages/Terms";
 import Refund from "@/pages/Refund";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
+import ForgotPassword from "@/pages/ForgotPassword";
+import ResetPassword from "@/pages/ResetPassword";
 import Dashboard from "@/pages/Dashboard";
 import Admin from "@/pages/Admin";
 import VerifyEmail from "@/pages/VerifyEmail";
@@ -29,6 +31,8 @@ function Router() {
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/admin" component={Admin} />
       <Route path="/verify-email" component={VerifyEmail} />
+      <Route path="/forgot-password" component={ForgotPassword} />
+      <Route path="/reset-password" component={ResetPassword} />
       <Route path="/requisites" component={Requisites} />
       <Route path="/privacy" component={PrivacyPolicy} />
       <Route path="/offer" component={PublicOffer} />

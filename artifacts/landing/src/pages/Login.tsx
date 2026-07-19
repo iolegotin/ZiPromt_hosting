@@ -53,7 +53,12 @@ export default function Login() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1.5">Пароль</label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-sm font-medium">Пароль</label>
+                <a href="/forgot-password" className="text-xs text-muted-foreground hover:text-primary transition-colors">
+                  Забыли пароль?
+                </a>
+              </div>
               <input
                 type="password"
                 autoComplete="current-password"

@@ -5,7 +5,7 @@ import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import { requireAuth, signToken } from "../middlewares/jwtMiddleware.js";
-import { sendVerificationEmail } from "../lib/email.js";
+import { sendVerificationEmail, sendPasswordResetEmail } from "../lib/email.js";
 import { z } from "zod/v4";
 
 const router = Router();
@@ -266,6 +266,82 @@ router.patch("/auth/auto-renew", requireAuth, async (req, res) => {
     .set({ autoRenew: parsed.data.autoRenew })
     .where(eq(usersTable.id, req.jwtUser!.userId));
   res.json({ success: true, autoRenew: parsed.data.autoRenew });
+});
+
+// Forgot password — send reset link
+router.post("/auth/forgot-password", async (req, res) => {
+  const parsed = z.object({ email: z.string().email() }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Некорректный email" });
+    return;
+  }
+  const email = parsed.data.email.toLowerCase();
+
+  // Always respond 200 to avoid leaking account existence
+  const [user] = await db.select({
+    id: usersTable.id,
+    email: usersTable.email,
+  }).from(usersTable).where(eq(usersTable.email, email)).limit(1);
+
+  if (user && process.env.RESEND_API_KEY) {
+    const token = generateVerificationToken();
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+    await db.update(usersTable)
+      .set({ passwordResetToken: token, passwordResetTokenExpiresAt: expiresAt })
+      .where(eq(usersTable.id, user.id));
+
+    sendPasswordResetEmail(user.email, token).catch((err: unknown) => {
+      req.log.error({ err, to: user.email }, "sendPasswordResetEmail failed");
+    });
+  }
+
+  res.json({ success: true });
+});
+
+// Reset password — validate token and set new password
+router.post("/auth/reset-password", async (req, res) => {
+  const parsed = z.object({
+    token: z.string().min(1),
+    password: z.string().min(8, "Пароль должен быть не менее 8 символов"),
+  }).safeParse(req.body);
+
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Ошибка валидации" });
+    return;
+  }
+
+  const { token, password } = parsed.data;
+
+  const [user] = await db.select({
+    id: usersTable.id,
+    passwordResetToken: usersTable.passwordResetToken,
+    passwordResetTokenExpiresAt: usersTable.passwordResetTokenExpiresAt,
+  }).from(usersTable)
+    .where(eq(usersTable.passwordResetToken, token))
+    .limit(1);
+
+  if (!user) {
+    res.status(400).json({ error: "Недействительный или устаревший токен" });
+    return;
+  }
+
+  if (!user.passwordResetTokenExpiresAt || user.passwordResetTokenExpiresAt < new Date()) {
+    res.status(400).json({ error: "Ссылка для сброса пароля устарела. Запросите новую." });
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash(password, 10);
+
+  await db.update(usersTable)
+    .set({
+      passwordHash,
+      passwordResetToken: null,
+      passwordResetTokenExpiresAt: null,
+    })
+    .where(eq(usersTable.id, user.id));
+
+  res.json({ success: true });
 });
 
 router.post("/auth/logout", (_req, res) => {
