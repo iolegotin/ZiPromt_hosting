@@ -189,7 +189,8 @@ async function chargeUser(user: {
       Amount: amountKopecks,
       OrderId: orderId,
       Description: `Подписка ${shopName} (автопродление)`,
-      Recurrent: "Y",
+      CustomerKey: user.id,
+      DATA: { OperationInitiatorType: "1" },
     };
     const initToken = tbankToken(initParams, secretKey);
     const initRes = await fetch(`${apiUrl}/Init`, {

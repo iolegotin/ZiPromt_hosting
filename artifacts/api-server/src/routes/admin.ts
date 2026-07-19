@@ -314,6 +314,7 @@ router.post("/admin/tbank-cert-init", async (req, res) => {
     OrderId: orderId,
     Description: "Тест сертификации T-Bank #5",
     Recurrent: "Y",
+    CustomerKey: user.id,
     NotificationURL: `${backendUrl}/api/payments/notify`,
   };
   const token = tbankToken(initParams, secretKey);
@@ -386,7 +387,8 @@ router.post("/admin/tbank-cert-charge", async (req, res) => {
     Amount: amount,
     OrderId: orderId,
     Description: "Тест сертификации T-Bank #6",
-    Recurrent: "Y",
+    CustomerKey: user.id,
+    DATA: { OperationInitiatorType: "1" },
   };
   const initToken = tbankToken(initParams, secretKey);
   const initBody = JSON.stringify({ ...initParams, Token: initToken });

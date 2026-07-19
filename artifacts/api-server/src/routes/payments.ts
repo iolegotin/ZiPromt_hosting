@@ -177,6 +177,7 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     Description: `Подписка ${shopName} ${planLabel}`,
     NotificationURL: `${backendUrl}/api/payments/callback`,
     Recurrent: "Y",
+    CustomerKey: user.id,
     ...(successUrl ? { SuccessURL: successUrl } : {}),
     ...(failUrl ? { FailURL: failUrl } : {}),
   };
