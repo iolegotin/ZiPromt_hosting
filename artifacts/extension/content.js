@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const FREE_TRANSLATIONS_LIMIT = 150;
+  const FREE_DAILY_LIMIT = 10;
 
   const DEFAULT_SETTINGS = {
     shortcutKey: 'Enter',
@@ -251,7 +251,7 @@
 
   // ── Limit-reached toast ───────────────────────────────────────────────────
 
-  const LIMIT_MSG = 'Упс! Бесплатные переводы закончились. Если вам нравится расширение, оформите подписку в личном кабинете и получите безлимитный доступ к переводам ваших промтов! Переходите: https://zipromt.ru/dashboard';
+  const LIMIT_MSG = 'Упс! Дневной лимит бесплатных переводов исчерпан (10/день). Если вам нравится расширение, оформите подписку в личном кабинете и получите безлимитный доступ к переводам ваших промтов! Переходите: https://zipromt.ru/dashboard';
 
   function showEmailNotVerifiedToast() {
     const existing = document.getElementById('ai-pt-verify-toast');
@@ -304,9 +304,9 @@
       'box-shadow:0 8px 32px rgba(0,0,0,0.5);animation:pt-fadein 0.25s ease';
     div.innerHTML =
       '<style>@keyframes pt-fadein{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}</style>' +
-      '<div style="font-size:13px;font-weight:700;color:#c084fc;margin-bottom:6px">Переводы закончились</div>' +
+      '<div style="font-size:13px;font-weight:700;color:#c084fc;margin-bottom:6px">Дневной лимит исчерпан</div>' +
       '<div style="font-size:12px;color:#c0b8d8;line-height:1.55;margin-bottom:14px">' +
-        'Бесплатный лимит исчерпан. Оформите подписку и получите безлимитный доступ к переводам ваших промтов.' +
+        'Использовано ' + FREE_DAILY_LIMIT + ' AI-переводов за сегодня. Лимит сбрасывается в полночь или оформите подписку для безлимитного доступа.' +
       '</div>' +
       '<div style="display:flex;gap:8px;align-items:center">' +
         '<a id="ai-pt-limit-link" href="https://zipromt.ru/dashboard" target="_blank" ' +
@@ -470,7 +470,7 @@
         <h2 style="font-size:20px;font-weight:700;margin-bottom:8px">Требуется вход в аккаунт</h2>
         <p style="color:#7070a0;font-size:13px;line-height:1.6;margin-bottom:20px">
           Войдите в аккаунт ZiPromt, чтобы использовать расширение.<br>
-          Первые <strong style="color:#e0e0ff">${FREE_TRANSLATIONS_LIMIT} переводов бесплатно</strong>.
+          <strong style="color:#e0e0ff">${FREE_DAILY_LIMIT} AI-переводов в день бесплатно</strong>.
         </p>
         <button id="ai-pw-login" style="width:100%;padding:12px;background:linear-gradient(135deg,#6366f1,#8b5cf6);
           color:white;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:10px">
@@ -484,9 +484,9 @@
       card.innerHTML = `
         <h2 style="font-size:20px;font-weight:700;margin-bottom:8px">Бесплатный лимит исчерпан</h2>
         <p style="color:#7070a0;font-size:13px;line-height:1.6;margin-bottom:20px">
-          Вы использовали все ${FREE_TRANSLATIONS_LIMIT} бесплатных переводов.<br>
+          Достигнут дневной лимит: ${FREE_DAILY_LIMIT} AI-переводов в день.<br>
           Оформите подписку <strong style="color:#e0e0ff">299 ₽ / месяц</strong>
-          для снятия ограничений.
+          и переводите без ограничений.
         </p>
         <button id="ai-pw-pay" style="width:100%;padding:12px;background:linear-gradient(135deg,#6366f1,#8b5cf6);
           color:white;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:10px">
@@ -579,14 +579,15 @@
     }
 
     if (optResult.error === 'network_error') {
-      // Offline fallback: use local counter + translate directly
-      const local = await new Promise((r) => chrome.storage.local.get(['pt_local_count'], r));
-      const localCount = local.pt_local_count || 0;
-      if (localCount >= FREE_TRANSLATIONS_LIMIT) {
+      // Offline fallback: local daily counter (resets at midnight)
+      const today = new Date().toDateString();
+      const local = await new Promise((r) => chrome.storage.local.get(['pt_local_count', 'pt_local_date'], r));
+      const localCount = local.pt_local_date === today ? (local.pt_local_count || 0) : 0;
+      if (localCount >= FREE_DAILY_LIMIT) {
         showPaywall('limit_reached');
         return;
       }
-      chrome.storage.local.set({ pt_local_count: localCount + 1 });
+      chrome.storage.local.set({ pt_local_count: localCount + 1, pt_local_date: today });
       showIndicator('loading');
       try {
         const [translated, detectedLangCode] = await Promise.all([
