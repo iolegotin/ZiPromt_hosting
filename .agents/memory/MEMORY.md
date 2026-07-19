@@ -1,1 +1,3 @@
 - [DeepSeek optimize endpoint](deepseek-optimize.md) — /api/optimize replaces /translations/use + client translate; single call handles quota + optimization.
+- [Dev vs prod databases](dev-prod-db-split.md) — Replit dev and production databases are SEPARATE; executeSql queries dev DB, use environment:"production" for prod.
+- [T-Bank cert6 script](tbank-cert6.md) — cert6 script needs REBILL_KEY + CERT_USER_ID env vars to bypass dev DB; production data queried via executeSql environment:"production".
