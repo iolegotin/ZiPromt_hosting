@@ -218,33 +218,31 @@ router.post("/optimize", requireAuth, async (req, res) => {
   }
 
   // ── Process ───────────────────────────────────────────────────────────────
+  // Both free and pro users get AI optimization via DeepSeek.
+  // Free users are already gated by the dailyLimit check above.
   let result: string;
   let alreadyTranslated = false;
   let usedAi = false;
   let aiUnavailable = false;
 
-  if (isPro) {
-    try {
-      result = await callDeepSeek(text);
-      alreadyTranslated = true;
-      usedAi = true;
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg === "deepseek_not_configured") {
-        result = fastOptimize(text);
-        aiUnavailable = true;
-      } else if (msg === "deepseek_timeout") {
-        req.log.warn({ timeoutMs: DEEPSEEK_TIMEOUT_MS }, "DeepSeek timeout — falling back to fastOptimize");
-        result = fastOptimize(text);
-        aiUnavailable = true;
-      } else {
-        req.log.error({ err }, "DeepSeek error in /api/optimize");
-        res.status(502).json({ error: "Ошибка сервиса оптимизации. Попробуйте позже." });
-        return;
-      }
+  try {
+    result = await callDeepSeek(text);
+    alreadyTranslated = true;
+    usedAi = true;
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg === "deepseek_not_configured") {
+      result = fastOptimize(text);
+      aiUnavailable = true;
+    } else if (msg === "deepseek_timeout") {
+      req.log.warn({ timeoutMs: DEEPSEEK_TIMEOUT_MS }, "DeepSeek timeout — falling back to fastOptimize");
+      result = fastOptimize(text);
+      aiUnavailable = true;
+    } else {
+      req.log.error({ err }, "DeepSeek error in /api/optimize");
+      res.status(502).json({ error: "Ошибка сервиса оптимизации. Попробуйте позже." });
+      return;
     }
-  } else {
-    result = fastOptimize(text);
   }
 
   // ── Increment counters ────────────────────────────────────────────────────
