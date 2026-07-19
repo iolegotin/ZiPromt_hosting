@@ -392,19 +392,25 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* Trial ending soon nudge or post-trial offer */}
-        {(isActiveTrial && trialDaysLeft <= 2) || isExpiredTrial ? (
+        {/* Trial payment block — shown for all trial states and post-trial */}
+        {(isActiveTrial || isExpiredTrial) ? (
           <div className={`bg-card border rounded-2xl p-6 space-y-4 ${
             isExpiredTrial ? "border-white/10" : "border-primary/20"
           }`}>
             <div>
               <h2 className="font-semibold">
-                {isExpiredTrial ? "Пробный период завершён" : "Пробный период скоро закончится"}
+                {isExpiredTrial
+                  ? "Пробный период завершён"
+                  : trialDaysLeft <= 2
+                  ? "Пробный период скоро закончится"
+                  : "Продолжить Pro после пробного периода"}
               </h2>
               <p className="text-sm text-muted-foreground mt-1">
                 {isExpiredTrial
                   ? "Оформите подписку, чтобы продолжить использовать AI-оптимизацию."
-                  : "Оформите подписку, чтобы не потерять доступ к Pro."}
+                  : trialDaysLeft <= 2
+                  ? "Оформите подписку, чтобы не потерять доступ к Pro."
+                  : "Оформите подписку сейчас — доступ Pro продолжится без перерыва."}
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
