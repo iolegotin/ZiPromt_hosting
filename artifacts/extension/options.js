@@ -47,55 +47,9 @@ function updatePreview() {
   document.getElementById(id).addEventListener('change', updatePreview)
 );
 
-// ── Tier section + paywall modal ──────────────────────────────────────────
+// ── Paywall modal ──────────────────────────────────────────────────────────
 
 let _currentUser = null;
-
-function renderTierSection(user) {
-  const freeCard = document.getElementById('tOFree');
-  const proCard  = document.getElementById('tOPro');
-  const infoLine = document.getElementById('tierInfoLine');
-  if (!freeCard || !proCard) return;
-
-  if (!user) {
-    freeCard.classList.remove('active');
-    proCard.classList.remove('active');
-    infoLine.textContent = '';
-    return;
-  }
-
-  const now = new Date();
-  const isActiveSub  = user.subscriptionStatus === 'active' &&
-    (!user.subscriptionExpiresAt || new Date(user.subscriptionExpiresAt) > now);
-  const isActiveTrial = user.subscriptionStatus === 'trial' &&
-    user.subscriptionExpiresAt && new Date(user.subscriptionExpiresAt) > now;
-  const isPro = isActiveSub || isActiveTrial;
-
-  freeCard.classList.toggle('active', !isPro);
-  proCard.classList.toggle('active', isPro);
-
-  if (isPro && user.subscriptionExpiresAt) {
-    const exp = new Date(user.subscriptionExpiresAt);
-    const daysLeft = Math.max(0, Math.ceil((exp - now) / 86400000));
-    const dateLabel = exp.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
-    const form = daysLeft === 1 ? 'день' : daysLeft >= 2 && daysLeft <= 4 ? 'дня' : 'дней';
-    const prefix = isActiveTrial ? 'Пробный период' : 'Pro';
-    infoLine.textContent = daysLeft > 0
-      ? `${prefix}: до ${dateLabel} — ещё ${daysLeft} ${form}`
-      : `${prefix}: истекает сегодня`;
-  } else if (isPro) {
-    infoLine.textContent = 'Pro активен';
-  } else {
-    const daily = user.dailyTranslationsUsed ?? 0;
-    const remaining = Math.max(0, 10 - daily);
-    infoLine.textContent = `Free — осталось ${remaining} из 10 переводов сегодня`;
-  }
-
-  // Pro card click: if not pro → open paywall
-  proCard.onclick = isPro ? null : openPaywall;
-}
-
-// ── Paywall modal ──────────────────────────────────────────────────────────
 
 async function loadPaywallPrices() {
   try {
@@ -128,16 +82,6 @@ document.getElementById('paywallModal').addEventListener('click', (e) => {
 
 document.getElementById('paywallDashBtn').addEventListener('click', async () => {
   await chrome.runtime.sendMessage({ action: 'openDashboard' });
-});
-
-document.getElementById('tOPro').addEventListener('click', () => {
-  if (!_currentUser) return;
-  const now = new Date();
-  const isPro = (
-    (_currentUser.subscriptionStatus === 'active' && (!_currentUser.subscriptionExpiresAt || new Date(_currentUser.subscriptionExpiresAt) > now)) ||
-    (_currentUser.subscriptionStatus === 'trial' && _currentUser.subscriptionExpiresAt && new Date(_currentUser.subscriptionExpiresAt) > now)
-  );
-  if (!isPro) openPaywall();
 });
 
 // ── Account section ───────────────────────────────────────────────────────
@@ -203,7 +147,6 @@ async function renderAccountSection(user, quota) {
   }
 
   _currentUser = user;
-  renderTierSection(user);
 }
 
 // Load account on open

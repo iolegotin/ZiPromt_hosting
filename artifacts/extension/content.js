@@ -396,7 +396,7 @@
         '<div style="width:18px;height:18px;border-radius:50%;background:' + iconBg + ';color:' + iconClr + ';' +
           'display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;flex-shrink:0">i</div>' +
         '<div style="font-size:12px;color:' + textClr + ';line-height:1.5">' +
-          'AI-оптимизация недоступна — использован быстрый режим' +
+          'AI-оптимизация недоступна — перевод выполнен без оптимизации' +
         '</div>' +
       '</div>';
     document.body.appendChild(div);

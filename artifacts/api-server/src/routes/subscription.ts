@@ -6,7 +6,7 @@ import { requireAuth } from "../middlewares/jwtMiddleware.js";
 
 const router = Router();
 
-const TRIAL_DAYS = 7;
+const TRIAL_DAYS = 3;
 
 router.post("/subscription/trial", requireAuth, async (req, res) => {
   const userId = req.jwtUser!.userId;
