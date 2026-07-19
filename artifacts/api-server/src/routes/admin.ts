@@ -388,7 +388,7 @@ router.post("/admin/tbank-cert-charge", async (req, res) => {
     OrderId: orderId,
     Description: "Тест сертификации T-Bank #6",
     CustomerKey: user.id,
-    DATA: { OperationInitiatorType: "1" },
+    DATA: { OperationInitiatorType: "R" },
   };
   const initToken = tbankToken(initParams, secretKey);
   const initBody = JSON.stringify({ ...initParams, Token: initToken });
