@@ -7,6 +7,7 @@
     "hello": "tsx ./src/hello.ts",
     "test:notif-stack": "tsx ./src/test-notif-stack.ts",
     "cert6": "tsx ./src/tbank-cert6.ts",
+    "fix:subscription-2060": "tsx ./src/fix-subscription-2060.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {

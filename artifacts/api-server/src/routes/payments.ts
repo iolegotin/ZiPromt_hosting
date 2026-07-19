@@ -310,6 +310,15 @@ router.post("/payments/callback", async (req, res) => {
     newStatus = "refunded";
   }
 
+  if (newStatus === "success" && payment.status === "success") {
+    req.log.info(
+      { orderId: data.OrderId },
+      "CONFIRMED/AUTHORIZED callback ignored — subscription already extended for this payment",
+    );
+    res.json({ ok: true });
+    return;
+  }
+
   if (newStatus === "success" && payment.status === "refunded") {
     req.log.warn(
       { orderId: data.OrderId, existingStatus: payment.status },
