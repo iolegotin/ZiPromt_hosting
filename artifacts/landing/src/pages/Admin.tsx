@@ -169,6 +169,9 @@ export default function Admin() {
   // Detail panel state
   const [detail, setDetail] = useState<UserDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [resetDailyConfirm, setResetDailyConfirm] = useState(false);
+  const [resetDailyLoading, setResetDailyLoading] = useState(false);
+  const [resetDailyError, setResetDailyError] = useState("");
 
   // Payments tab state
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -269,11 +272,31 @@ export default function Admin() {
   async function openDetail(userId: string) {
     setDetailLoading(true);
     setDetail(null);
+    setResetDailyConfirm(false);
+    setResetDailyError("");
     try {
       const res = await apiFetch(`/admin/users/${userId}`);
       if (res.ok) setDetail(await res.json());
     } finally {
       setDetailLoading(false);
+    }
+  }
+
+  async function resetDailyCount() {
+    if (!detail) return;
+    setResetDailyLoading(true);
+    setResetDailyError("");
+    try {
+      const res = await apiFetch(`/admin/users/${detail.user.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ dailyTranslationsUsed: 0 }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setResetDailyError(data.error ?? "Ошибка"); return; }
+      setDetail((prev) => prev ? { ...prev, user: { ...prev.user, dailyTranslationsUsed: 0 } } : prev);
+      setResetDailyConfirm(false);
+    } finally {
+      setResetDailyLoading(false);
     }
   }
 
@@ -954,7 +977,46 @@ export default function Admin() {
                     {[
                       { label: "Переводов всего", value: detail.user.translationsUsed.toLocaleString("ru-RU") },
                       { label: "Лимит переводов", value: detail.user.translationsLimit.toLocaleString("ru-RU") },
-                      { label: "Сегодня использовано", value: detail.user.dailyTranslationsUsed },
+                    ].map(({ label, value }) => (
+                      <div key={label} className="flex items-start justify-between px-4 py-2.5 gap-3">
+                        <span className="text-xs text-muted-foreground shrink-0">{label}</span>
+                        <span className="text-xs text-foreground text-right">{value}</span>
+                      </div>
+                    ))}
+                    <div className="flex items-center justify-between px-4 py-2.5 gap-3">
+                      <span className="text-xs text-muted-foreground shrink-0">Сегодня использовано</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-foreground">{detail.user.dailyTranslationsUsed}</span>
+                        {!resetDailyConfirm ? (
+                          <button
+                            onClick={() => { setResetDailyConfirm(true); setResetDailyError(""); }}
+                            className="text-[10px] px-2 py-0.5 rounded border border-white/10 text-muted-foreground hover:text-foreground hover:border-white/25 transition-colors"
+                          >
+                            Сбросить
+                          </button>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={resetDailyCount}
+                              disabled={resetDailyLoading}
+                              className="text-[10px] px-2 py-0.5 rounded border border-amber-500/40 text-amber-400 hover:bg-amber-500/10 transition-colors disabled:opacity-50"
+                            >
+                              {resetDailyLoading ? "..." : "Подтвердить"}
+                            </button>
+                            <button
+                              onClick={() => { setResetDailyConfirm(false); setResetDailyError(""); }}
+                              className="text-[10px] px-2 py-0.5 rounded border border-white/10 text-muted-foreground hover:text-foreground transition-colors"
+                            >
+                              Отмена
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    {resetDailyError && (
+                      <div className="px-4 py-2 text-xs text-red-400">{resetDailyError}</div>
+                    )}
+                    {[
                       { label: "Сброс лимита", value: formatDate(detail.user.dailyTranslationsResetAt) },
                       { label: "Последнее обновление", value: formatDate(detail.user.updatedAt) },
                     ].map(({ label, value }) => (

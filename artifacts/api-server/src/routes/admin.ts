@@ -156,6 +156,7 @@ const updateUserSchema = z.object({
   subscriptionStatus: z.enum(["free", "active", "expired"]).optional(),
   translationsLimit: z.number().int().min(0).max(1_000_000).optional(),
   translationsUsed: z.number().int().min(0).optional(),
+  dailyTranslationsUsed: z.number().int().min(0).optional(),
   subscriptionExpiresAt: z.string().nullable().optional(),
   isAdmin: z.boolean().optional(),
   emailVerified: z.boolean().optional(),
@@ -168,12 +169,13 @@ router.patch("/admin/users/:id", async (req, res) => {
     return;
   }
 
-  const { subscriptionStatus, translationsLimit, translationsUsed, subscriptionExpiresAt, isAdmin, emailVerified } = parsed.data;
+  const { subscriptionStatus, translationsLimit, translationsUsed, dailyTranslationsUsed, subscriptionExpiresAt, isAdmin, emailVerified } = parsed.data;
 
   const updates: Record<string, unknown> = {};
   if (subscriptionStatus !== undefined) updates.subscriptionStatus = subscriptionStatus;
   if (translationsLimit !== undefined) updates.translationsLimit = translationsLimit;
   if (translationsUsed !== undefined) updates.translationsUsed = translationsUsed;
+  if (dailyTranslationsUsed !== undefined) updates.dailyTranslationsUsed = dailyTranslationsUsed;
   if (isAdmin !== undefined) updates.isAdmin = isAdmin;
   if (emailVerified !== undefined) updates.emailVerified = emailVerified;
   if (subscriptionExpiresAt !== undefined) {
