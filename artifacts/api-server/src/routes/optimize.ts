@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { usersTable } from "@workspace/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { paymentsTable, usersTable } from "@workspace/db/schema";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/jwtMiddleware.js";
 import { getSetting } from "../lib/settings.js";
 
@@ -189,7 +189,46 @@ router.post("/optimize", requireAuth, async (req, res) => {
     user.subscriptionStatus === "trial" &&
     !!user.subscriptionExpiresAt &&
     user.subscriptionExpiresAt > now;
-  const isPro = isActiveSub || isActiveTrial;
+  let isPro = isActiveSub || isActiveTrial;
+
+  // ── Pending-payment bridge ─────────────────────────────────────────────────
+  // If a user's trial just expired but their T-Bank payment has not yet been
+  // confirmed via webhook, do not drop their Pro access.
+  //
+  // Safety constraints — BOTH must hold to activate the bridge:
+  //   1. Trial expired RECENTLY (subscriptionExpiresAt within the last 30 min).
+  //      Users who expired long ago are never bridged regardless of payment state.
+  //   2. A pending payment exists created within the last 30 min (same window as
+  //      the /payments/init deduplication guard).
+  //
+  // This tightly scopes the bridge to the genuine trial-expiry / webhook-arrival
+  // race condition and prevents an expired user from looping /payments/init to
+  // manufacture indefinite Pro access.
+  const BRIDGE_WINDOW_MS = 30 * 60 * 1000;
+  let trialExpiredWithPendingPayment = false;
+  if (
+    !isPro &&
+    (user.subscriptionStatus === "trial" || user.subscriptionStatus === "expired") &&
+    user.subscriptionExpiresAt &&
+    user.subscriptionExpiresAt.getTime() >= now.getTime() - BRIDGE_WINDOW_MS
+  ) {
+    const bridgeWindowStart = new Date(now.getTime() - BRIDGE_WINDOW_MS);
+    const [recentPending] = await db
+      .select({ id: paymentsTable.id })
+      .from(paymentsTable)
+      .where(
+        and(
+          eq(paymentsTable.userId, userId),
+          eq(paymentsTable.status, "pending"),
+          gte(paymentsTable.createdAt, bridgeWindowStart),
+        ),
+      )
+      .limit(1);
+    if (recentPending) {
+      isPro = true;
+      trialExpiredWithPendingPayment = true;
+    }
+  }
 
   // ── Daily quota check for free users ─────────────────────────────────────
   const todayMidnight = getTodayMidnightUTC();
@@ -209,7 +248,9 @@ router.post("/optimize", requireAuth, async (req, res) => {
   }
 
   // ── Expire trial → update status in background ────────────────────────────
-  if (user.subscriptionStatus === "trial" && !isActiveTrial) {
+  // Skip the "expired" write while the pending-payment bridge is active so the
+  // webhook's subsequent update to "active" can still fire without conflict.
+  if (user.subscriptionStatus === "trial" && !isActiveTrial && !trialExpiredWithPendingPayment) {
     db.update(usersTable)
       .set({ subscriptionStatus: "expired" })
       .where(eq(usersTable.id, userId))

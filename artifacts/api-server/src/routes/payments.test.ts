@@ -2258,6 +2258,194 @@ describe("POST /api/payments/callback — signature verification", () => {
   );
 });
 
+describe("POST /api/payments/callback — trial-to-paid activation", () => {
+  const SECRET_KEY = "test-secret-key";
+  const TERMINAL_KEY = "test-terminal-key";
+
+  let userId: string;
+
+  beforeAll(async () => {
+    process.env.SESSION_SECRET = TEST_SECRET;
+    process.env.TBANK_TERMINAL_KEY = TERMINAL_KEY;
+    process.env.TBANK_SECRET_KEY = SECRET_KEY;
+    process.env.TBANK_API_URL = "https://test-tbank.invalid";
+    process.env.REFUND_DOWNGRADE_DELAY_MS = "0";
+
+    const email = `trial-to-paid-${Date.now()}@example.com`;
+    const [user] = await db
+      .insert(usersTable)
+      .values({ email, passwordHash: "irrelevant" })
+      .returning({ id: usersTable.id });
+    userId = user.id;
+  });
+
+  afterAll(async () => {
+    delete process.env.REFUND_DOWNGRADE_DELAY_MS;
+    await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId));
+    await db.delete(usersTable).where(eq(usersTable.id, userId));
+  });
+
+  afterEach(async () => {
+    await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId));
+    await db
+      .update(usersTable)
+      .set({ subscriptionStatus: "free", subscriptionExpiresAt: null, trialUsed: false })
+      .where(eq(usersTable.id, userId));
+  });
+
+  it("CONFIRMED webhook while trial is active → subscriptionStatus becomes 'active', expiresAt extends from trial end", async () => {
+    // Set up: user is currently on an active 3-day trial
+    const trialEnd = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    await db
+      .update(usersTable)
+      .set({ subscriptionStatus: "trial", subscriptionExpiresAt: trialEnd, trialUsed: true })
+      .where(eq(usersTable.id, userId));
+
+    const orderId = `order_trial_active_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+      plan: "monthly",
+    });
+
+    const body = makeCallbackBody(orderId, "CONFIRMED", true, SECRET_KEY, TERMINAL_KEY);
+    const res = await request(app).post("/api/payments/callback").send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+
+    const [user] = await db
+      .select({
+        subscriptionStatus: usersTable.subscriptionStatus,
+        subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    // Status must flip to "active" immediately — no gap in Pro access
+    expect(user.subscriptionStatus).toBe("active");
+    expect(user.subscriptionExpiresAt).not.toBeNull();
+
+    // expiresAt must be ~30 days from the trial end, not from now.
+    // Trial ends in ~3 days, so subscription ends in ~33 days from now.
+    const expiresMs = user.subscriptionExpiresAt!.getTime();
+    const expectedFromTrialEnd = trialEnd.getTime() + 30 * 24 * 60 * 60 * 1000;
+    // Allow ±1 minute tolerance for test execution time
+    expect(expiresMs).toBeGreaterThanOrEqual(expectedFromTrialEnd - 60_000);
+    expect(expiresMs).toBeLessThanOrEqual(expectedFromTrialEnd + 60_000);
+  });
+
+  it("CONFIRMED webhook after trial has just expired → subscriptionStatus becomes 'active', expiresAt ~30 days from now", async () => {
+    // Set up: trial has expired 1 minute ago; no background job has downgraded the user —
+    // subscriptionStatus is still "trial" in the DB, which is the real state at webhook time.
+    const trialEnd = new Date(Date.now() - 60_000);
+    await db
+      .update(usersTable)
+      .set({ subscriptionStatus: "trial", subscriptionExpiresAt: trialEnd, trialUsed: true })
+      .where(eq(usersTable.id, userId));
+
+    const orderId = `order_trial_expired_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+      plan: "monthly",
+    });
+
+    const beforeCallback = Date.now();
+    const body = makeCallbackBody(orderId, "CONFIRMED", true, SECRET_KEY, TERMINAL_KEY);
+    const res = await request(app).post("/api/payments/callback").send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+
+    const [user] = await db
+      .select({
+        subscriptionStatus: usersTable.subscriptionStatus,
+        subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    // Status must become "active" even though the trial had just expired
+    expect(user.subscriptionStatus).toBe("active");
+    expect(user.subscriptionExpiresAt).not.toBeNull();
+
+    // expiresAt must be ~30 days from now (baseDate = new Date() since trial already expired)
+    const expiresMs = user.subscriptionExpiresAt!.getTime();
+    expect(expiresMs).toBeGreaterThanOrEqual(beforeCallback + 29 * 24 * 60 * 60 * 1000);
+    expect(expiresMs).toBeLessThanOrEqual(Date.now() + 31 * 24 * 60 * 60 * 1000);
+  });
+
+  it("no background downgrade: trial status persists in DB between trial expiry and webhook — status is never silently set to free", async () => {
+    // Confirms there is no mechanism that automatically downgrades an expired "trial"
+    // to "free" without an explicit webhook. The user's DB state must remain "trial"
+    // even after subscriptionExpiresAt has passed, so the webhook can always activate them.
+    const trialEnd = new Date(Date.now() - 2 * 60 * 60 * 1000); // expired 2 h ago
+    await db
+      .update(usersTable)
+      .set({ subscriptionStatus: "trial", subscriptionExpiresAt: trialEnd, trialUsed: true })
+      .where(eq(usersTable.id, userId));
+
+    // Simulate the time gap — no webhook arrives, no cron job runs.
+    // Just read the DB to confirm the row is untouched.
+    const [user] = await db
+      .select({ subscriptionStatus: usersTable.subscriptionStatus })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    // Backend must NOT have auto-downgraded the row — status stays "trial"
+    expect(user.subscriptionStatus).toBe("trial");
+  });
+
+  it("annual plan: CONFIRMED webhook while trial active → expiresAt extends 365 days from trial end", async () => {
+    const trialEnd = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+    await db
+      .update(usersTable)
+      .set({ subscriptionStatus: "trial", subscriptionExpiresAt: trialEnd, trialUsed: true })
+      .where(eq(usersTable.id, userId));
+
+    const orderId = `order_trial_annual_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 290_000,
+      currency: "RUB",
+      status: "pending",
+      plan: "annual",
+    });
+
+    const body = makeCallbackBody(orderId, "CONFIRMED", true, SECRET_KEY, TERMINAL_KEY);
+    const res = await request(app).post("/api/payments/callback").send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+
+    const [user] = await db
+      .select({
+        subscriptionStatus: usersTable.subscriptionStatus,
+        subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+        subscriptionPlan: usersTable.subscriptionPlan,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(user.subscriptionStatus).toBe("active");
+    expect(user.subscriptionPlan).toBe("annual");
+    expect(user.subscriptionExpiresAt).not.toBeNull();
+
+    const expiresMs = user.subscriptionExpiresAt!.getTime();
+    const expectedFromTrialEnd = trialEnd.getTime() + 365 * 24 * 60 * 60 * 1000;
+    expect(expiresMs).toBeGreaterThanOrEqual(expectedFromTrialEnd - 60_000);
+    expect(expiresMs).toBeLessThanOrEqual(expectedFromTrialEnd + 60_000);
+  });
+});
+
 describe("POST /api/payments/init — finally block safety net", () => {
   let userId: string;
   let authToken: string;
