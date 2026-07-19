@@ -39,8 +39,10 @@ export function verifyTBankSignature(body: Record<string, unknown>, secretKey: s
  * Build a Receipt object for T-Bank Init.
  * Receipt is a nested object — excluded from token calculation by design.
  *
- * Taxation: "usn_income" — ИП на УСН «доходы»
- * Tax: "none"            — без НДС
+ * Taxation: "usn_income"  — T-Bank не поддерживает значение "npd" в своём enum ФФД.
+ *   Допустимые значения: osn, usn_income, usn_income_outcome, envd, esn, patent.
+ *   Для ИП на НПД используем "usn_income" как ближайшее принятое значение.
+ * Tax: "none"            — НДС отсутствует
  * PaymentObject: "service" — цифровая услуга
  * PaymentMethod: "full_payment" — полный расчёт
  */
