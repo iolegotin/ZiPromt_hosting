@@ -268,6 +268,8 @@ router.post("/payments/callback", async (req, res) => {
 
   const data = parsed.data;
 
+  req.log.info({ rawBody: req.body }, "TBank callback raw body");
+
   const valid = verifyTBankSignature(req.body as Record<string, unknown>, process.env.TBANK_SECRET_KEY!);
   if (!valid) {
     req.log.warn({ orderId: data.OrderId }, "TBank callback signature mismatch");
