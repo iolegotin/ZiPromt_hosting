@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import {
   Zap, Search, Users, CreditCard, TrendingUp, Calendar,
   ChevronLeft, ChevronRight, X, Check, LogOut, Settings,
-  CheckCircle2, XCircle, Trash2, RefreshCw,
+  CheckCircle2, XCircle, Trash2, RefreshCw, Eye,
 } from "lucide-react";
 
 interface AdminUser {
@@ -42,6 +42,43 @@ interface Stats {
   activeCount: number;
   todayCount: number;
   totalTranslations: number;
+}
+
+interface UserDetailPayment {
+  id: string;
+  orderId: string;
+  amount: number;
+  currency: string;
+  status: "pending" | "success" | "fail" | "refunded";
+  plan: "monthly" | "annual";
+  tBankPaymentId: string | null;
+  createdAt: string;
+}
+
+interface UserDetailUser {
+  id: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  translationsUsed: number;
+  translationsLimit: number;
+  dailyTranslationsUsed: number;
+  dailyTranslationsResetAt: string | null;
+  subscriptionStatus: string;
+  subscriptionExpiresAt: string | null;
+  subscriptionPlan: string | null;
+  autoRenew: boolean;
+  rebillKey: string | null;
+  isAdmin: boolean;
+  emailVerified: boolean;
+  trialUsed: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface UserDetail {
+  user: UserDetailUser;
+  payments: UserDetailPayment[];
 }
 
 interface EditState {
@@ -128,6 +165,10 @@ export default function Admin() {
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+
+  // Detail panel state
+  const [detail, setDetail] = useState<UserDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   // Payments tab state
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -224,6 +265,17 @@ export default function Admin() {
   useEffect(() => {
     if (user?.isAdmin && activeTab === "settings") loadSettings();
   }, [user, activeTab, loadSettings]);
+
+  async function openDetail(userId: string) {
+    setDetailLoading(true);
+    setDetail(null);
+    try {
+      const res = await apiFetch(`/admin/users/${userId}`);
+      if (res.ok) setDetail(await res.json());
+    } finally {
+      setDetailLoading(false);
+    }
+  }
 
   function openEdit(u: AdminUser) {
     setEditing(u);
@@ -484,7 +536,12 @@ export default function Admin() {
                       {users.map((u) => (
                         <tr key={u.id} className="border-b border-white/5 last:border-0 hover:bg-white/2 transition-colors">
                           <td className="px-4 py-3">
-                            <div className="font-medium text-foreground">{u.email}</div>
+                            <button
+                              onClick={() => openDetail(u.id)}
+                              className="font-medium text-foreground hover:text-primary transition-colors underline-offset-2 hover:underline text-left"
+                            >
+                              {u.email}
+                            </button>
                             <div className="text-xs text-muted-foreground mt-0.5">
                               {u.firstName || "—"}
                               {u.isAdmin && <span className="ml-1.5 text-primary">Admin</span>}
@@ -804,6 +861,153 @@ export default function Admin() {
           </div>
         )}
       </main>
+
+      {/* User Detail Panel */}
+      {(detailLoading || detail) && (
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex justify-end"
+          onClick={(e) => { if (e.target === e.currentTarget) setDetail(null); }}
+        >
+          <div className="bg-[#0d0d1a] border-l border-white/10 w-full max-w-lg h-full overflow-y-auto flex flex-col shadow-2xl">
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 sticky top-0 bg-[#0d0d1a] z-10">
+              <div>
+                <div className="font-semibold text-sm truncate max-w-xs">{detail?.user.email ?? "Загрузка..."}</div>
+                {detail && (
+                  <div className="text-xs text-muted-foreground mt-0.5">
+                    Зарегистрирован {formatDate(detail.user.createdAt)}
+                  </div>
+                )}
+              </div>
+              <div className="flex items-center gap-2 shrink-0 ml-4">
+                {detail && (
+                  <button
+                    onClick={() => { setDetail(null); openEdit(users.find(u => u.id === detail.user.id)!); }}
+                    className="flex items-center gap-1.5 text-xs text-primary hover:text-primary/80 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 transition-colors"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    Изменить
+                  </button>
+                )}
+                <button
+                  onClick={() => setDetail(null)}
+                  className="p-1.5 rounded-lg hover:bg-white/10 text-muted-foreground transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {detailLoading && (
+              <div className="flex items-center justify-center flex-1 py-20">
+                <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+              </div>
+            )}
+
+            {detail && (
+              <div className="px-6 py-5 space-y-6">
+                {/* Profile */}
+                <section>
+                  <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Профиль</h3>
+                  <div className="bg-white/3 border border-white/8 rounded-xl divide-y divide-white/5">
+                    {[
+                      { label: "Email", value: detail.user.email },
+                      { label: "Имя", value: [detail.user.firstName, detail.user.lastName].filter(Boolean).join(" ") || "—" },
+                      { label: "Email подтверждён", value: detail.user.emailVerified ? "Да" : "Нет" },
+                      { label: "Администратор", value: detail.user.isAdmin ? "Да" : "Нет" },
+                      { label: "ID", value: <span className="font-mono text-[11px] text-muted-foreground break-all">{detail.user.id}</span> },
+                    ].map(({ label, value }) => (
+                      <div key={label} className="flex items-start justify-between px-4 py-2.5 gap-3">
+                        <span className="text-xs text-muted-foreground shrink-0">{label}</span>
+                        <span className="text-xs text-foreground text-right">{value}</span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Subscription */}
+                <section>
+                  <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Подписка</h3>
+                  <div className="bg-white/3 border border-white/8 rounded-xl divide-y divide-white/5">
+                    {[
+                      { label: "Статус", value: <StatusBadge status={detail.user.subscriptionStatus} /> },
+                      { label: "Тарифный план", value: { monthly: "Месяц", annual: "Год" }[detail.user.subscriptionPlan ?? ""] ?? "—" },
+                      { label: "Действует до", value: formatDate(detail.user.subscriptionExpiresAt) },
+                      { label: "Автопродление", value: detail.user.autoRenew ? "Включено" : "Выключено" },
+                      { label: "Пробный использован", value: detail.user.trialUsed ? "Да" : "Нет" },
+                      { label: "RebillId", value: detail.user.rebillKey
+                        ? <span className="font-mono text-[11px] break-all">{detail.user.rebillKey}</span>
+                        : "—" },
+                    ].map(({ label, value }) => (
+                      <div key={label} className="flex items-start justify-between px-4 py-2.5 gap-3">
+                        <span className="text-xs text-muted-foreground shrink-0">{label}</span>
+                        <span className="text-xs text-foreground text-right">{value}</span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Stats */}
+                <section>
+                  <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Статистика</h3>
+                  <div className="bg-white/3 border border-white/8 rounded-xl divide-y divide-white/5">
+                    {[
+                      { label: "Переводов всего", value: detail.user.translationsUsed.toLocaleString("ru-RU") },
+                      { label: "Лимит переводов", value: detail.user.translationsLimit.toLocaleString("ru-RU") },
+                      { label: "Сегодня использовано", value: detail.user.dailyTranslationsUsed },
+                      { label: "Сброс лимита", value: formatDate(detail.user.dailyTranslationsResetAt) },
+                      { label: "Последнее обновление", value: formatDate(detail.user.updatedAt) },
+                    ].map(({ label, value }) => (
+                      <div key={label} className="flex items-start justify-between px-4 py-2.5 gap-3">
+                        <span className="text-xs text-muted-foreground shrink-0">{label}</span>
+                        <span className="text-xs text-foreground text-right">{value}</span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Payments */}
+                <section>
+                  <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+                    Платежи
+                    {detail.payments.length > 0 && (
+                      <span className="ml-2 text-[10px] font-normal text-muted-foreground normal-case">
+                        ({detail.payments.length})
+                      </span>
+                    )}
+                  </h3>
+                  {detail.payments.length === 0 ? (
+                    <div className="text-xs text-muted-foreground text-center py-6 bg-white/3 border border-white/8 rounded-xl">
+                      Платежей нет
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {detail.payments.map((p) => (
+                        <div key={p.id} className="bg-white/3 border border-white/8 rounded-xl px-4 py-3 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold">{formatAmount(p.amount)}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] text-muted-foreground">
+                                {{ monthly: "Месяц", annual: "Год" }[p.plan]}
+                              </span>
+                              <PaymentStatusBadge status={p.status} />
+                            </div>
+                          </div>
+                          <div className="text-xs text-muted-foreground">{formatDate(p.createdAt)}</div>
+                          <div className="font-mono text-[10px] text-muted-foreground/60 break-all">{p.orderId}</div>
+                          {p.tBankPaymentId && (
+                            <div className="font-mono text-[10px] text-muted-foreground/40">TBank: {p.tBankPaymentId}</div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Edit modal */}
       {editing && editState && (

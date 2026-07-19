@@ -103,6 +103,53 @@ router.get("/admin/users", async (req, res) => {
   res.json({ users: usersWithRevenue, total, page, limit, pages: Math.ceil(Number(total) / limit) });
 });
 
+// ── User detail (with payments) ───────────────────────────────────────────
+
+router.get("/admin/users/:userId", async (req, res) => {
+  const { userId } = req.params;
+
+  const [user] = await db.select({
+    id: usersTable.id,
+    email: usersTable.email,
+    firstName: usersTable.firstName,
+    lastName: usersTable.lastName,
+    translationsUsed: usersTable.translationsUsed,
+    translationsLimit: usersTable.translationsLimit,
+    dailyTranslationsUsed: usersTable.dailyTranslationsUsed,
+    dailyTranslationsResetAt: usersTable.dailyTranslationsResetAt,
+    subscriptionStatus: usersTable.subscriptionStatus,
+    subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+    subscriptionPlan: usersTable.subscriptionPlan,
+    autoRenew: usersTable.autoRenew,
+    rebillKey: usersTable.rebillKey,
+    isAdmin: usersTable.isAdmin,
+    emailVerified: usersTable.emailVerified,
+    trialUsed: usersTable.trialUsed,
+    createdAt: usersTable.createdAt,
+    updatedAt: usersTable.updatedAt,
+  }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+
+  if (!user) {
+    res.status(404).json({ error: "Пользователь не найден" });
+    return;
+  }
+
+  const payments = await db.select({
+    id: paymentsTable.id,
+    orderId: paymentsTable.orderId,
+    amount: paymentsTable.amount,
+    currency: paymentsTable.currency,
+    status: paymentsTable.status,
+    plan: paymentsTable.plan,
+    tBankPaymentId: paymentsTable.tBankPaymentId,
+    createdAt: paymentsTable.createdAt,
+  }).from(paymentsTable)
+    .where(eq(paymentsTable.userId, userId))
+    .orderBy(desc(paymentsTable.createdAt));
+
+  res.json({ user, payments });
+});
+
 // ── Update user ───────────────────────────────────────────────────────────
 
 const updateUserSchema = z.object({
