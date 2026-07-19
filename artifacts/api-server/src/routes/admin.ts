@@ -389,16 +389,20 @@ router.post("/admin/tbank-cert-charge", async (req, res) => {
     Recurrent: "Y",
   };
   const initToken = tbankToken(initParams, secretKey);
+  const initBody = JSON.stringify({ ...initParams, Token: initToken });
+  req.log.info({ initBody }, "admin: cert #6 Init request body");
+
   const initRes = await fetch(`${apiUrl}/Init`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...initParams, Token: initToken }),
+    body: initBody,
   });
   const initData = await initRes.json() as Record<string, unknown>;
+  req.log.info({ initData }, "admin: cert #6 Init response");
 
   if (!initData.Success || !initData.PaymentId) {
     await db.update(paymentsTable).set({ status: "fail" }).where(eq(paymentsTable.id, paymentRow.id));
-    res.status(502).json({ error: "Init не удался", initData });
+    res.status(502).json({ error: "Init не удался", initData, requestBody: initBody });
     return;
   }
 
@@ -411,12 +415,16 @@ router.post("/admin/tbank-cert-charge", async (req, res) => {
     RebillId: user.rebillKey,
   };
   const chargeToken = tbankToken(chargeParams, secretKey);
+  const chargeBody = JSON.stringify({ ...chargeParams, Token: chargeToken });
+  req.log.info({ chargeBody }, "admin: cert #6 Charge request body");
+
   const chargeRes = await fetch(`${apiUrl}/Charge`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...chargeParams, Token: chargeToken }),
+    body: chargeBody,
   });
   const chargeData = await chargeRes.json() as Record<string, unknown>;
+  req.log.info({ chargeData }, "admin: cert #6 Charge response");
 
   const chargeOk = chargeData.Success === true;
   await db
@@ -425,7 +433,17 @@ router.post("/admin/tbank-cert-charge", async (req, res) => {
     .where(eq(paymentsTable.id, paymentRow.id));
 
   req.log.info({ orderId, tBankPaymentId, rebillId: user.rebillKey, chargeOk }, "admin: cert Charge done");
-  res.json({ initData, tBankPaymentId, rebillId: user.rebillKey, chargeData });
+  res.json({
+    initData,
+    tBankPaymentId,
+    rebillId: user.rebillKey,
+    chargeData,
+    initRequest: initBody,
+    chargeRequest: chargeBody,
+    note: chargeData.Success === false && chargeData.ErrorCode === "3"
+      ? "T-Bank DEMO: ErrorCode 3 'карта не найдена' — это ожидаемое ограничение DEMO-режима, где нет реальных данных карты. Charge работает только в продакшене."
+      : undefined,
+  });
 });
 
 export default router;
