@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
 import {
-  Zap, Search, Users, CreditCard, TrendingUp, Calendar,
+  Zap, Search, Users, CreditCard, Calendar,
   ChevronLeft, ChevronRight, X, Check, LogOut, Settings,
   CheckCircle2, XCircle, Trash2, RefreshCw, Eye,
 } from "lucide-react";
@@ -12,7 +12,6 @@ interface AdminUser {
   id: string;
   email: string;
   firstName: string | null;
-  translationsUsed: number;
   subscriptionStatus: "free" | "active" | "expired";
   subscriptionExpiresAt: string | null;
   autoRenew: boolean;
@@ -41,7 +40,6 @@ interface Stats {
   total: number;
   activeCount: number;
   todayCount: number;
-  totalTranslations: number;
 }
 
 interface UserDetailPayment {
@@ -60,8 +58,6 @@ interface UserDetailUser {
   email: string;
   firstName: string | null;
   lastName: string | null;
-  translationsUsed: number;
-  translationsLimit: number;
   dailyTranslationsUsed: number;
   dailyTranslationsResetAt: string | null;
   subscriptionStatus: string;
@@ -83,7 +79,6 @@ interface UserDetail {
 
 interface EditState {
   subscriptionStatus: "free" | "active" | "expired";
-  translationsUsed: string;
   subscriptionExpiresAt: string;
   isAdmin: boolean;
   emailVerified: boolean;
@@ -307,7 +302,6 @@ export default function Admin() {
     setDeleteError("");
     setEditState({
       subscriptionStatus: u.subscriptionStatus,
-      translationsUsed: String(u.translationsUsed),
       subscriptionExpiresAt: u.subscriptionExpiresAt
         ? u.subscriptionExpiresAt.slice(0, 10)
         : "",
@@ -323,7 +317,6 @@ export default function Admin() {
     try {
       const body: Record<string, unknown> = {
         subscriptionStatus: editState.subscriptionStatus,
-        translationsUsed: Number(editState.translationsUsed),
         subscriptionExpiresAt: editState.subscriptionExpiresAt || null,
         isAdmin: editState.isAdmin,
         emailVerified: editState.emailVerified,
@@ -456,12 +449,11 @@ export default function Admin() {
 
         {/* Stats */}
         {stats && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
             {[
               { icon: Users, label: "Всего пользователей", value: stats.total },
               { icon: CreditCard, label: "Активных подписок", value: stats.activeCount },
               { icon: Calendar, label: "Новых за сутки", value: stats.todayCount },
-              { icon: TrendingUp, label: "Переводов всего", value: Number(stats.totalTranslations).toLocaleString("ru-RU") },
             ].map(({ icon: Icon, label, value }) => (
               <div key={label} className="bg-card border border-white/5 rounded-xl p-4 space-y-1">
                 <div className="flex items-center gap-2 text-muted-foreground">
@@ -547,7 +539,6 @@ export default function Admin() {
                         <th className="px-4 py-2.5 font-medium">Пользователь</th>
                         <th className="px-4 py-2.5 font-medium">Статус</th>
                         <th className="px-4 py-2.5 font-medium">Автопродл.</th>
-                        <th className="px-4 py-2.5 font-medium">Переводы</th>
                         <th className="px-4 py-2.5 font-medium">Подписка до</th>
                         <th className="px-4 py-2.5 font-medium">Общий доход</th>
                         <th className="px-4 py-2.5 font-medium">Последний платёж</th>
@@ -582,9 +573,6 @@ export default function Admin() {
                             ) : (
                               <span className="text-xs text-muted-foreground">—</span>
                             )}
-                          </td>
-                          <td className="px-4 py-3">
-                            {u.translationsUsed}
                           </td>
                           <td className="px-4 py-3 text-muted-foreground">{formatDate(u.subscriptionExpiresAt)}</td>
                           <td className="px-4 py-3">
@@ -974,15 +962,6 @@ export default function Admin() {
                 <section>
                   <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Статистика</h3>
                   <div className="bg-white/3 border border-white/8 rounded-xl divide-y divide-white/5">
-                    {[
-                      { label: "Переводов всего", value: detail.user.translationsUsed.toLocaleString("ru-RU") },
-                      { label: "Лимит переводов", value: detail.user.translationsLimit.toLocaleString("ru-RU") },
-                    ].map(({ label, value }) => (
-                      <div key={label} className="flex items-start justify-between px-4 py-2.5 gap-3">
-                        <span className="text-xs text-muted-foreground shrink-0">{label}</span>
-                        <span className="text-xs text-foreground text-right">{value}</span>
-                      </div>
-                    ))}
                     <div className="flex items-center justify-between px-4 py-2.5 gap-3">
                       <span className="text-xs text-muted-foreground shrink-0">Сегодня использовано</span>
                       <div className="flex items-center gap-2">
@@ -1119,17 +1098,6 @@ export default function Admin() {
                   type="date"
                   value={editState.subscriptionExpiresAt}
                   onChange={(e) => setEditState((p) => p ? { ...p, subscriptionExpiresAt: e.target.value } : p)}
-                  className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-muted-foreground mb-1.5">Использовано переводов</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={editState.translationsUsed}
-                  onChange={(e) => setEditState((p) => p ? { ...p, translationsUsed: e.target.value } : p)}
                   className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
                 />
               </div>

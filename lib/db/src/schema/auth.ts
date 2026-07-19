@@ -27,8 +27,6 @@ export const usersTable = pgTable("users", {
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
-  translationsUsed: integer("translations_used").notNull().default(0),
-  translationsLimit: integer("translations_limit").notNull().default(150),
   subscriptionStatus: subscriptionStatusEnum("subscription_status").notNull().default("free"),
   subscriptionExpiresAt: timestamp("subscription_expires_at", { withTimezone: true }),
   isAdmin: boolean("is_admin").notNull().default(false),

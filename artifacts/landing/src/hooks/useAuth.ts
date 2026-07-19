@@ -6,8 +6,6 @@ export interface AuthUser {
   email: string;
   firstName: string | null;
   lastName: string | null;
-  translationsUsed: number;
-  translationsLimit: number;
   subscriptionStatus: "free" | "trial" | "active" | "expired";
   subscriptionExpiresAt: string | null;
   autoRenew: boolean;

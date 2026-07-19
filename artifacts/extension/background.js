@@ -92,7 +92,7 @@ async function useTranslation() {
     // Update cached user quota
     const { pt_user } = await new Promise((r) => chrome.storage.local.get(['pt_user'], r));
     if (pt_user) {
-      chrome.storage.local.set({ pt_user: { ...pt_user, translationsUsed: data.translationsUsed } });
+      chrome.storage.local.set({ pt_user: { ...pt_user } });
     }
     return { success: true, ...data };
   } catch (e) {
@@ -117,7 +117,7 @@ async function optimizeText(text) {
     if (!res.ok) return { error: data.error || 'server_error' };
     const { pt_user } = await new Promise((r) => chrome.storage.local.get(['pt_user'], r));
     if (pt_user) {
-      chrome.storage.local.set({ pt_user: { ...pt_user, translationsUsed: data.translationsUsed, dailyTranslationsUsed: data.dailyTranslationsUsed } });
+      chrome.storage.local.set({ pt_user: { ...pt_user, dailyTranslationsUsed: data.dailyTranslationsUsed } });
     }
     return { success: true, ...data };
   } catch (e) {

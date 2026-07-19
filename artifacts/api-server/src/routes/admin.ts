@@ -28,11 +28,7 @@ router.get("/admin/stats", async (req, res) => {
     .from(usersTable)
     .where(sql`${usersTable.createdAt} >= NOW() - INTERVAL '24 hours'`);
 
-  const [{ totalTranslations }] = await db
-    .select({ totalTranslations: sql<number>`COALESCE(SUM(${usersTable.translationsUsed}), 0)` })
-    .from(usersTable);
-
-  res.json({ total, activeCount, todayCount, totalTranslations });
+  res.json({ total, activeCount, todayCount });
 });
 
 // ── Users list ────────────────────────────────────────────────────────────
@@ -67,7 +63,6 @@ router.get("/admin/users", async (req, res) => {
         id: usersTable.id,
         email: usersTable.email,
         firstName: usersTable.firstName,
-        translationsUsed: usersTable.translationsUsed,
         subscriptionStatus: usersTable.subscriptionStatus,
         subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
         autoRenew: usersTable.autoRenew,
@@ -113,8 +108,6 @@ router.get("/admin/users/:userId", async (req, res) => {
     email: usersTable.email,
     firstName: usersTable.firstName,
     lastName: usersTable.lastName,
-    translationsUsed: usersTable.translationsUsed,
-    translationsLimit: usersTable.translationsLimit,
     dailyTranslationsUsed: usersTable.dailyTranslationsUsed,
     dailyTranslationsResetAt: usersTable.dailyTranslationsResetAt,
     subscriptionStatus: usersTable.subscriptionStatus,
@@ -154,8 +147,6 @@ router.get("/admin/users/:userId", async (req, res) => {
 
 const updateUserSchema = z.object({
   subscriptionStatus: z.enum(["free", "active", "expired"]).optional(),
-  translationsLimit: z.number().int().min(0).max(1_000_000).optional(),
-  translationsUsed: z.number().int().min(0).optional(),
   dailyTranslationsUsed: z.number().int().min(0).optional(),
   subscriptionExpiresAt: z.string().nullable().optional(),
   isAdmin: z.boolean().optional(),
@@ -169,12 +160,10 @@ router.patch("/admin/users/:id", async (req, res) => {
     return;
   }
 
-  const { subscriptionStatus, translationsLimit, translationsUsed, dailyTranslationsUsed, subscriptionExpiresAt, isAdmin, emailVerified } = parsed.data;
+  const { subscriptionStatus, dailyTranslationsUsed, subscriptionExpiresAt, isAdmin, emailVerified } = parsed.data;
 
   const updates: Record<string, unknown> = {};
   if (subscriptionStatus !== undefined) updates.subscriptionStatus = subscriptionStatus;
-  if (translationsLimit !== undefined) updates.translationsLimit = translationsLimit;
-  if (translationsUsed !== undefined) updates.translationsUsed = translationsUsed;
   if (dailyTranslationsUsed !== undefined) updates.dailyTranslationsUsed = dailyTranslationsUsed;
   if (isAdmin !== undefined) updates.isAdmin = isAdmin;
   if (emailVerified !== undefined) updates.emailVerified = emailVerified;
@@ -195,8 +184,6 @@ router.patch("/admin/users/:id", async (req, res) => {
       id: usersTable.id,
       email: usersTable.email,
       firstName: usersTable.firstName,
-      translationsUsed: usersTable.translationsUsed,
-      translationsLimit: usersTable.translationsLimit,
       subscriptionStatus: usersTable.subscriptionStatus,
       subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
       autoRenew: usersTable.autoRenew,

@@ -160,7 +160,6 @@ router.post("/optimize", requireAuth, async (req, res) => {
 
   const [user] = await db
     .select({
-      translationsUsed: usersTable.translationsUsed,
       subscriptionStatus: usersTable.subscriptionStatus,
       subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
       emailVerified: usersTable.emailVerified,
@@ -253,16 +252,13 @@ router.post("/optimize", requireAuth, async (req, res) => {
         ? {
             dailyTranslationsUsed: 1,
             dailyTranslationsResetAt: now,
-            translationsUsed: sql`${usersTable.translationsUsed} + 1`,
           }
         : {
             dailyTranslationsUsed: sql`${usersTable.dailyTranslationsUsed} + 1`,
-            translationsUsed: sql`${usersTable.translationsUsed} + 1`,
           }
     )
     .where(eq(usersTable.id, userId))
     .returning({
-      translationsUsed: usersTable.translationsUsed,
       dailyTranslationsUsed: usersTable.dailyTranslationsUsed,
     });
 
@@ -275,7 +271,6 @@ router.post("/optimize", requireAuth, async (req, res) => {
     tier: isPro ? "pro" : "free",
     dailyTranslationsUsed: updated.dailyTranslationsUsed,
     dailyLimit: isPro ? null : dailyLimit,
-    translationsUsed: updated.translationsUsed,
   });
 });
 

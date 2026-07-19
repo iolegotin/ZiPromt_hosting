@@ -1,4 +1,3 @@
-const FREE_TRANSLATIONS_LIMIT = 150;
 const DEFAULT_API_BASE = 'https://www.zipromt.ru';
 
 const DEFAULT_SETTINGS = {
