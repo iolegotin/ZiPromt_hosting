@@ -262,7 +262,7 @@ export default function Dashboard() {
           {/* Tier description */}
           {!isPro && !isExpiredTrial && (
             <p className="text-xs text-muted-foreground">
-              Бесплатный тариф — локальная очистка промтов (Fast), <span className="text-foreground font-medium">10 переводов в сутки</span>.
+              Бесплатный тариф — <span className="text-foreground font-medium">10 переводов в сутки</span>.
             </p>
           )}
           {isExpiredTrial && (
@@ -366,7 +366,7 @@ export default function Dashboard() {
             <div>
               <h2 className="font-semibold">Попробовать Pro бесплатно</h2>
               <p className="text-sm text-muted-foreground mt-1">
-                7 дней полного доступа — AI оптимизирует и переводит ваши промты на максимуме.
+                3 дня полного доступа — AI оптимизирует и переводит ваши промты на максимуме.
               </p>
             </div>
             <ul className="space-y-1.5">
@@ -386,7 +386,7 @@ export default function Dashboard() {
               {trialActivating ? (
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
-                "Активировать 7 дней Pro"
+                "Активировать 3 дня Pro"
               )}
             </button>
           </div>

@@ -319,7 +319,7 @@ export default function Landing() {
               AI-оптимизация в подписке
             </h2>
             <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-              Pro-тариф включает нейросетевую обработку каждого промта — перед переводом система полностью переосмысливает ваш запрос.
+              Pro-тариф включает безлимитную нейросетевую обработку каждого промта — перед переводом система полностью переосмысливает ваш запрос.
             </p>
           </div>
 
@@ -389,13 +389,13 @@ export default function Landing() {
 
           <div className="text-center">
             <p className="text-sm text-muted-foreground mb-6">
-              На Free-тарифе — быстрая локальная очистка без AI. Pro включает полную нейросетевую оптимизацию.
+              На Free-тарифе — 10 оптимизаций в сутки.
             </p>
             <a
               href="/register"
               className="inline-flex items-center gap-2 h-11 px-7 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:brightness-110 transition-all"
             >
-              Попробовать Pro бесплатно 7 дней
+              Попробовать Pro бесплатно 3 дня
               <ArrowRight className="w-4 h-4" />
             </a>
           </div>
@@ -485,7 +485,7 @@ export default function Landing() {
         <div className="max-w-3xl mx-auto">
           <div className="text-center mb-12">
             <h2 className="text-3xl md:text-5xl font-bold mb-4">Простая цена</h2>
-            <p className="text-muted-foreground">10 переводов в день бесплатно. Pro — без ограничений + AI-оптимизация.</p>
+            <p className="text-muted-foreground">10 переводов в день бесплатно. Pro — AI-оптимизация без ограничений.</p>
           </div>
 
           <div className="grid md:grid-cols-2 gap-6">
@@ -507,7 +507,7 @@ export default function Landing() {
                   "AI-оптимизация каждого промта",
                   "Переводы без ограничений",
                   "Работает в 11 AI-сервисах",
-                  "7 дней пробного периода",
+                  "3 дня пробного периода",
                 ].map((item, i) => (
                   <li key={i} className="flex items-start gap-2.5 text-sm">
                     <Check className="w-4 h-4 text-primary mt-0.5 shrink-0" />
@@ -546,7 +546,7 @@ export default function Landing() {
                   "AI-оптимизация каждого промта",
                   "Переводы без ограничений",
                   "Работает в 11 AI-сервисах",
-                  "7 дней пробного периода",
+                  "3 дня пробного периода",
                 ].map((item, i) => (
                   <li key={i} className="flex items-start gap-2.5 text-sm">
                     <Check className="w-4 h-4 text-primary mt-0.5 shrink-0" />
