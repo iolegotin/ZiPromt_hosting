@@ -8,6 +8,7 @@
     "test:notif-stack": "tsx ./src/test-notif-stack.ts",
     "cert6": "tsx ./src/tbank-cert6.ts",
     "fix:subscription-2060": "tsx ./src/fix-subscription-2060.ts",
+    "test:email-delivery": "tsx ./src/test-email-delivery.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
@@ -18,6 +19,7 @@
   "dependencies": {
     "@types/pg": "^8.20.0",
     "pg": "^8.22.0",
-    "playwright": "^1.61.1"
+    "playwright": "^1.61.1",
+    "resend": "^6.17.2"
   }
 }
