@@ -262,6 +262,12 @@ router.patch("/auth/auto-renew", requireAuth, async (req, res) => {
   res.json({ success: true, autoRenew: parsed.data.autoRenew });
 });
 
+const RESET_COOLDOWN_MS = 60 * 1000; // 60 seconds
+// In-memory cooldown map keyed by normalized email.
+// Applied to ALL emails (existing or not) so there is no account-enumeration
+// side channel — both existing and non-existing emails receive the same 429.
+const resetRequestCooldowns = new Map<string, number>();
+
 // Forgot password — send reset link
 router.post("/auth/forgot-password", async (req, res) => {
   const parsed = z.object({ email: z.string().email() }).safeParse(req.body);
@@ -271,6 +277,21 @@ router.post("/auth/forgot-password", async (req, res) => {
   }
   const email = parsed.data.email.toLowerCase();
 
+  const now = Date.now();
+  const lastRequest = resetRequestCooldowns.get(email) ?? 0;
+  const elapsed = now - lastRequest;
+
+  if (elapsed < RESET_COOLDOWN_MS) {
+    const secondsLeft = Math.ceil((RESET_COOLDOWN_MS - elapsed) / 1000);
+    res.status(429).json({
+      error: `Пожалуйста, подождите ${secondsLeft} сек. перед повторным запросом`,
+    });
+    return;
+  }
+
+  // Stamp the cooldown for this email regardless of whether an account exists
+  resetRequestCooldowns.set(email, now);
+
   // Always respond 200 to avoid leaking account existence
   const [user] = await db.select({
     id: usersTable.id,
@@ -279,10 +300,14 @@ router.post("/auth/forgot-password", async (req, res) => {
 
   if (user && process.env.RESEND_API_KEY) {
     const token = generateVerificationToken();
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    const expiresAt = new Date(now + 60 * 60 * 1000); // 1 hour
 
     await db.update(usersTable)
-      .set({ passwordResetToken: token, passwordResetTokenExpiresAt: expiresAt })
+      .set({
+        passwordResetToken: token,
+        passwordResetTokenExpiresAt: expiresAt,
+        lastPasswordResetRequestAt: new Date(now),
+      })
       .where(eq(usersTable.id, user.id));
 
     sendPasswordResetEmail(user.email, token).catch((err: unknown) => {
