@@ -131,7 +131,9 @@ async function callDeepSeek(text: string): Promise<string> {
 
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(`DeepSeek ${res.status}: ${body.slice(0, 200)}`);
+    const err = new Error(`DeepSeek ${res.status}: ${body.slice(0, 200)}`);
+    (err as Error & { deepseekStatus: number }).deepseekStatus = res.status;
+    throw err;
   }
 
   const data = (await res.json()) as {
@@ -271,11 +273,21 @@ router.post("/optimize", requireAuth, async (req, res) => {
     usedAi = true;
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
+    const dsStatus = (err as Error & { deepseekStatus?: number }).deepseekStatus;
+    const isRecoverable =
+      dsStatus === 402 ||
+      dsStatus === 429 ||
+      (dsStatus !== undefined && dsStatus >= 500);
+
     if (msg === "deepseek_not_configured") {
       result = fastOptimize(text);
       aiUnavailable = true;
     } else if (msg === "deepseek_timeout") {
       req.log.warn({ timeoutMs: DEEPSEEK_TIMEOUT_MS }, "DeepSeek timeout — falling back to fastOptimize");
+      result = fastOptimize(text);
+      aiUnavailable = true;
+    } else if (isRecoverable) {
+      req.log.warn({ deepseekStatus: dsStatus, err }, "DeepSeek transient error — falling back to fastOptimize");
       result = fastOptimize(text);
       aiUnavailable = true;
     } else {
