@@ -25,6 +25,22 @@ export default function Dashboard() {
     if (user) setAutoRenew(user.autoRenew ?? false);
   }, [user]);
 
+  // Refresh user state when trial/subscription expiry is detected mid-session.
+  // A 5-minute grace period prevents an instant "Free" flicker at the exact
+  // moment the client clock crosses subscriptionExpiresAt; after the grace
+  // period we re-fetch so the UI reflects the real server state.
+  useEffect(() => {
+    if (!user?.subscriptionExpiresAt) return;
+    const GRACE_MS = 5 * 60 * 1000;
+    const expiresAt = new Date(user.subscriptionExpiresAt).getTime();
+    const msUntilRefetch = expiresAt + GRACE_MS - Date.now();
+    if (msUntilRefetch <= 0) return; // already past grace window; server state is source of truth
+    const timer = setTimeout(() => {
+      refetch();
+    }, msUntilRefetch);
+    return () => clearTimeout(timer);
+  }, [user?.subscriptionExpiresAt, refetch]);
+
   useEffect(() => {
     apiFetch("/settings/public")
       .then((r) => r.json())
@@ -112,13 +128,19 @@ export default function Dashboard() {
   if (!user) return null;
 
   const now = new Date();
+  // Add a 5-minute client-side grace period so the UI does not flicker to
+  // "Free" at the exact millisecond the clock crosses subscriptionExpiresAt.
+  // The useEffect above schedules a refetch() after the grace window ends, so
+  // the UI will catch up to real server state shortly after.
+  const GRACE_MS = 5 * 60 * 1000;
+  const gracedNow = new Date(now.getTime() - GRACE_MS);
   const isActiveSub =
     user.subscriptionStatus === "active" &&
-    (!user.subscriptionExpiresAt || new Date(user.subscriptionExpiresAt) > now);
+    (!user.subscriptionExpiresAt || new Date(user.subscriptionExpiresAt) > gracedNow);
   const isActiveTrial =
     user.subscriptionStatus === "trial" &&
     !!user.subscriptionExpiresAt &&
-    new Date(user.subscriptionExpiresAt) > now;
+    new Date(user.subscriptionExpiresAt) > gracedNow;
   const isPro = isActiveSub || isActiveTrial;
   const isExpiredTrial =
     user.trialUsed &&
