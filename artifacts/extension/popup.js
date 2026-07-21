@@ -211,3 +211,12 @@ document.getElementById('logoutBtn').addEventListener('click', async () => {
 document.getElementById('openOptions').addEventListener('click', () => {
   chrome.runtime.openOptionsPage();
 });
+
+
+// ── Privacy policy link ───────────────────────────────────────────────────
+
+document.getElementById('privacyLinkPopup').addEventListener('click', (e) => {
+  e.preventDefault();
+  chrome.tabs.create({ url: 'https://zipromt.ru/privacy' });
+  window.close();
+});
