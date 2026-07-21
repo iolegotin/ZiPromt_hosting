@@ -9,6 +9,8 @@ import { getSetting } from "../lib/settings.js";
 const RENEWAL_WINDOW_MS = 24 * 60 * 60 * 1000;
 const DEDUP_WINDOW_MS = 25 * 60 * 60 * 1000;
 const CRON_INTERVAL_MS = 60 * 60 * 1000;
+const STALE_PAYMENT_WINDOW_MS = 30 * 60 * 1000;
+const STALE_PAYMENT_INTERVAL_MS = 10 * 60 * 1000;
 
 function generateOrderId(): string {
   return `auto_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
@@ -271,6 +273,33 @@ async function chargeUser(user: {
 }
 
 /**
+ * Mark pending payments older than 30 minutes as failed.
+ * These are payments where the user never completed the redirect flow
+ * or where something went wrong before the webhook arrived.
+ */
+export async function cancelStalePendingPayments(): Promise<void> {
+  try {
+    const cutoff = new Date(Date.now() - STALE_PAYMENT_WINDOW_MS);
+    const cancelled = await db
+      .update(paymentsTable)
+      .set({ status: "fail" })
+      .where(
+        and(
+          eq(paymentsTable.status, "pending"),
+          lt(paymentsTable.createdAt, cutoff),
+        ),
+      )
+      .returning({ id: paymentsTable.id });
+
+    if (cancelled.length > 0) {
+      logger.info({ count: cancelled.length }, "Cron: stale pending payments cancelled");
+    }
+  } catch (err) {
+    logger.error({ err }, "Cron: cancelStalePendingPayments failed");
+  }
+}
+
+/**
  * Run both cron tasks immediately, then on an hourly interval.
  */
 export function startSubscriptionCron(): void {
@@ -285,5 +314,18 @@ export function startSubscriptionCron(): void {
     tick().catch((err: unknown) => logger.error({ err }, "Cron: tick failed"));
   }, CRON_INTERVAL_MS);
 
-  logger.info({ intervalMs: CRON_INTERVAL_MS }, "Cron: subscription cron started");
+  cancelStalePendingPayments().catch((err: unknown) =>
+    logger.error({ err }, "Cron: initial stale-payment sweep failed"),
+  );
+
+  setInterval(() => {
+    cancelStalePendingPayments().catch((err: unknown) =>
+      logger.error({ err }, "Cron: stale-payment sweep failed"),
+    );
+  }, STALE_PAYMENT_INTERVAL_MS);
+
+  logger.info(
+    { subscriptionIntervalMs: CRON_INTERVAL_MS, stalePaymentIntervalMs: STALE_PAYMENT_INTERVAL_MS },
+    "Cron: subscription cron started",
+  );
 }
