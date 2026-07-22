@@ -1,8 +1,15 @@
+import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { XCircle, Zap } from "lucide-react";
 
 export default function PaymentFail() {
   const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    // Payment failed — discard the predicted expiry stored before the redirect so
+    // it doesn't show as a stale date if the user retries and lands on PaymentSuccess.
+    sessionStorage.removeItem("pendingSubscriptionExpiresAt");
+  }, []);
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">

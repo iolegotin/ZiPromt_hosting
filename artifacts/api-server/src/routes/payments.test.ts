@@ -2797,3 +2797,141 @@ describe("POST /api/payments/callback — autoRenew flag", () => {
     expect(user.autoRenew).toBe(true);
   });
 });
+
+describe("POST /api/payments/init — predictedExpiresAt", () => {
+  const TERMINAL_KEY = "test-terminal-key";
+  const SECRET_KEY = "test-secret-key";
+
+  let userId: string;
+  let authToken: string;
+  let userEmail: string;
+
+  beforeAll(async () => {
+    process.env.SESSION_SECRET = TEST_SECRET;
+    process.env.TBANK_TERMINAL_KEY = TERMINAL_KEY;
+    process.env.TBANK_SECRET_KEY = SECRET_KEY;
+    process.env.TBANK_API_URL = "https://test-tbank.invalid";
+
+    userEmail = `predicted-expiry-${Date.now()}@example.com`;
+    const [user] = await db
+      .insert(usersTable)
+      .values({ email: userEmail, passwordHash: "irrelevant" })
+      .returning({ id: usersTable.id });
+    userId = user.id;
+    authToken = makeAuthToken(userId, userEmail);
+  });
+
+  afterAll(async () => {
+    await deleteUserAndPayments(userId);
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId));
+    await db
+      .update(usersTable)
+      .set({ subscriptionStatus: "free", subscriptionExpiresAt: null, trialUsed: false })
+      .where(eq(usersTable.id, userId));
+  });
+
+  it("user on active trial → predictedExpiresAt extends from trial end, not from now", async () => {
+    // Arrange: user is 3 days into a trial that ends in 3 days
+    const trialEnd = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    await db
+      .update(usersTable)
+      .set({ subscriptionStatus: "trial", subscriptionExpiresAt: trialEnd, trialUsed: true })
+      .where(eq(usersTable.id, userId));
+
+    mockFetch();
+
+    const beforeInit = Date.now();
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ plan: "monthly" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.predictedExpiresAt).toBeDefined();
+
+    const predicted = new Date(res.body.predictedExpiresAt).getTime();
+    // Must be ~30 days from the trial end, not from now.
+    // Trial ends in ~3 days, so predicted expiry must be ~33 days from beforeInit.
+    const expectedFromTrialEnd = trialEnd.getTime() + 30 * 24 * 60 * 60 * 1000;
+    expect(predicted).toBeGreaterThanOrEqual(expectedFromTrialEnd - 60_000);
+    expect(predicted).toBeLessThanOrEqual(expectedFromTrialEnd + 60_000);
+
+    // Must NOT be close to now + 30 days (which would be ~27 days less)
+    const nowPlus30 = beforeInit + 30 * 24 * 60 * 60 * 1000;
+    // predicted should be at least 2 days beyond now+30 (since trial ends 3 days from now)
+    expect(predicted).toBeGreaterThan(nowPlus30 + 2 * 24 * 60 * 60 * 1000);
+  });
+
+  it("user not on trial (free) → predictedExpiresAt is ~30 days from now", async () => {
+    // Arrange: user is on free plan with no active trial
+    mockFetch();
+
+    const beforeInit = Date.now();
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ plan: "monthly" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.predictedExpiresAt).toBeDefined();
+
+    const predicted = new Date(res.body.predictedExpiresAt).getTime();
+    expect(predicted).toBeGreaterThanOrEqual(beforeInit + 29 * 24 * 60 * 60 * 1000);
+    expect(predicted).toBeLessThanOrEqual(Date.now() + 31 * 24 * 60 * 60 * 1000);
+  });
+
+  it("annual plan on active trial → predictedExpiresAt is 365 days from trial end", async () => {
+    const trialEnd = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+    await db
+      .update(usersTable)
+      .set({ subscriptionStatus: "trial", subscriptionExpiresAt: trialEnd, trialUsed: true })
+      .where(eq(usersTable.id, userId));
+
+    mockFetch();
+
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ plan: "annual" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.predictedExpiresAt).toBeDefined();
+
+    const predicted = new Date(res.body.predictedExpiresAt).getTime();
+    const expectedFromTrialEnd = trialEnd.getTime() + 365 * 24 * 60 * 60 * 1000;
+    expect(predicted).toBeGreaterThanOrEqual(expectedFromTrialEnd - 60_000);
+    expect(predicted).toBeLessThanOrEqual(expectedFromTrialEnd + 60_000);
+  });
+
+  it("expired trial (subscriptionExpiresAt in the past) → predictedExpiresAt is ~30 days from now", async () => {
+    // Trial expired 1 hour ago; backend should treat baseDate as now
+    const trialEnd = new Date(Date.now() - 60 * 60 * 1000);
+    await db
+      .update(usersTable)
+      .set({ subscriptionStatus: "trial", subscriptionExpiresAt: trialEnd, trialUsed: true })
+      .where(eq(usersTable.id, userId));
+
+    mockFetch();
+
+    const beforeInit = Date.now();
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ plan: "monthly" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.predictedExpiresAt).toBeDefined();
+
+    const predicted = new Date(res.body.predictedExpiresAt).getTime();
+    // Must be ~30 days from now, not from the past trial end
+    expect(predicted).toBeGreaterThanOrEqual(beforeInit + 29 * 24 * 60 * 60 * 1000);
+    expect(predicted).toBeLessThanOrEqual(Date.now() + 31 * 24 * 60 * 60 * 1000);
+    // Must NOT be before now (trial end was in the past, so baseDate = now)
+    expect(predicted).toBeGreaterThan(Date.now());
+  });
+});

@@ -3,14 +3,67 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { CheckCircle, Zap } from "lucide-react";
 
+/** Poll /auth/me up to this many times after the initial fetch, waiting for the
+ *  webhook-driven subscription update to propagate. 5 × 3 s = 15 s max. */
+const MAX_EXTRA_POLLS = 5;
+const POLL_INTERVAL_MS = 3_000;
+
 export default function PaymentSuccess() {
   const { user, refetch } = useAuth();
   const [, setLocation] = useLocation();
-  const [refreshed, setRefreshed] = useState(false);
 
+  // Read the predicted expiry date stored by Dashboard before the payment redirect.
+  // It is computed as trial_end + plan_days (not now + plan_days) so trial users
+  // see the correct date immediately, before the webhook updates /auth/me.
+  const [predictedExpiresAt] = useState<string | null>(() =>
+    sessionStorage.getItem("pendingSubscriptionExpiresAt"),
+  );
+
+  // Track how many extra polls we have fired after the initial fetch.
+  const [pollCount, setPollCount] = useState(0);
+
+  // Server has converged once its reported expiresAt is at or beyond the predicted date.
+  // If there is no predicted date (direct navigation, not coming from a payment), treat
+  // the server as already converged whenever it has any subscriptionExpiresAt.
+  const serverConverged =
+    !!user?.subscriptionExpiresAt &&
+    (!predictedExpiresAt ||
+      new Date(user.subscriptionExpiresAt) >= new Date(predictedExpiresAt));
+
+  // Initial fetch on mount — useAuth starts with whatever the JWT cached.
   useEffect(() => {
-    refetch().then(() => setRefreshed(true));
-  }, [refetch]);
+    refetch();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep polling until the subscription is confirmed updated on the server, or until
+  // we hit the retry limit (after which we fall through to whatever the server returned).
+  useEffect(() => {
+    if (serverConverged) return;
+    if (!predictedExpiresAt) return; // no pending prediction — no need to poll
+    if (pollCount >= MAX_EXTRA_POLLS) return;
+
+    const timer = setTimeout(() => {
+      refetch().then(() => setPollCount((n) => n + 1));
+    }, POLL_INTERVAL_MS);
+    return () => clearTimeout(timer);
+  }, [serverConverged, pollCount, predictedExpiresAt, refetch]);
+
+  // Clear sessionStorage only after the server confirms a date >= predictedExpiresAt.
+  // Clearing unconditionally after the first refetch would erase the fallback too early,
+  // before the webhook has had time to update the subscription.
+  useEffect(() => {
+    if (serverConverged && predictedExpiresAt) {
+      sessionStorage.removeItem("pendingSubscriptionExpiresAt");
+    }
+  }, [serverConverged, predictedExpiresAt]);
+
+  // Prefer the server-confirmed date once it reflects the new subscription;
+  // otherwise show the predicted date (trial_end + days) so trial users see the
+  // correct expiry immediately, without waiting for the webhook.
+  const displayDate = serverConverged
+    ? user!.subscriptionExpiresAt!
+    : predictedExpiresAt;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
@@ -40,11 +93,11 @@ export default function PaymentSuccess() {
             </p>
           </div>
 
-          {refreshed && user?.subscriptionExpiresAt && (
+          {displayDate && (
             <div className="bg-card border border-white/5 rounded-xl px-5 py-4 text-sm">
               <span className="text-muted-foreground">Подписка активна до </span>
               <span className="font-semibold text-foreground">
-                {new Date(user.subscriptionExpiresAt).toLocaleDateString("ru-RU", {
+                {new Date(displayDate).toLocaleDateString("ru-RU", {
                   day: "2-digit",
                   month: "long",
                   year: "numeric",

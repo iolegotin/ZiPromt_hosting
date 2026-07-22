@@ -104,6 +104,11 @@ export default function Dashboard() {
         setPayingPlan(null);
         return;
       }
+      // Store predicted expiry so PaymentSuccess can show the correct date immediately,
+      // before the webhook arrives and /auth/me returns the updated subscription.
+      if (data.predictedExpiresAt) {
+        sessionStorage.setItem("pendingSubscriptionExpiresAt", data.predictedExpiresAt);
+      }
       window.location.href = data.paymentUrl;
     } catch {
       setPayError("Ошибка соединения. Попробуйте позже.");

@@ -62,7 +62,7 @@ router.post("/payments/init", requireAuth, async (req, res) => {
 
   const userId = req.jwtUser!.userId;
   const [user] = await db
-    .select({ id: usersTable.id, email: usersTable.email, subscriptionStatus: usersTable.subscriptionStatus })
+    .select({ id: usersTable.id, email: usersTable.email, subscriptionStatus: usersTable.subscriptionStatus, subscriptionExpiresAt: usersTable.subscriptionExpiresAt })
     .from(usersTable)
     .where(eq(usersTable.id, userId))
     .limit(1);
@@ -76,6 +76,20 @@ router.post("/payments/init", requireAuth, async (req, res) => {
   const monthlyKopecks = Math.round(parseFloat(priceStr) * 100);
   const amountKopecks = plan === "annual" ? monthlyKopecks * 10 : monthlyKopecks;
   const shopName = await getSetting("shop_name");
+
+  // Compute the predicted subscription end date so the frontend can show it immediately
+  // after payment redirect, before the webhook arrives.
+  // Mirror the same baseDate logic used in the callback handler: if the user has an active
+  // trial (or any future expiry), extend from that date rather than from now.
+  const subscriptionDaysStr = await getSetting("subscription_days");
+  const monthlyDays = Math.min(parseInt(subscriptionDaysStr, 10) || 30, 3650);
+  const planDays = plan === "annual" ? 365 : monthlyDays;
+  const baseDate =
+    user.subscriptionExpiresAt && user.subscriptionExpiresAt > new Date()
+      ? user.subscriptionExpiresAt
+      : new Date();
+  const predictedExpiresAt = new Date(baseDate);
+  predictedExpiresAt.setDate(predictedExpiresAt.getDate() + planDays);
   const planLabel = plan === "annual" ? "на год" : "на месяц";
 
   const DEDUP_WINDOW_MS = 30 * 60 * 1000;
@@ -223,7 +237,7 @@ router.post("/payments/init", requireAuth, async (req, res) => {
       .where(eq(paymentsTable.id, paymentId));
     rowResolved = true;
 
-    res.json({ paymentUrl: tbankData.PaymentURL, orderId });
+    res.json({ paymentUrl: tbankData.PaymentURL, orderId, predictedExpiresAt: predictedExpiresAt.toISOString() });
   } catch (err) {
     req.log.error({ err }, "TBank Init request failed");
     try {
