@@ -1557,6 +1557,12 @@ describe("POST /api/payments/callback — signature verification", () => {
 
     expect(oldPayment.status).toBe("refunded");
 
+    // With REFUND_DOWNGRADE_DELAY_MS=0 the deferred downgrade fires on the next event-loop
+    // tick. We must wait here so the async DB check inside the setTimeout has time to complete
+    // before we assert. The subscription should remain "active" because the deferred logic
+    // finds a newer successful payment (newOrderId) and skips the downgrade.
+    await new Promise((r) => setTimeout(r, 300));
+
     const [user] = await db
       .select({ subscriptionStatus: usersTable.subscriptionStatus, subscriptionExpiresAt: usersTable.subscriptionExpiresAt })
       .from(usersTable)
