@@ -1,4 +1,5 @@
 const FREE_DAILY_LIMIT = 10;
+const GRACE_MS = 5 * 60 * 1000; // 5-minute grace period after expiry
 
 const DEFAULT_SETTINGS = {
   shortcutKey: 'Enter',
@@ -22,13 +23,33 @@ function renderLoggedIn(user, quota) {
   const emailVerified = user.emailVerified !== false;
   document.getElementById('verifyBanner').classList.toggle('hidden', emailVerified);
 
-  // Tier: isPro = active subscription OR active trial
+  // Tier: isPro = active subscription OR active trial, with 5-minute grace period
   const now = new Date();
+  const expiryWithGrace = (expiresAt) =>
+    new Date(new Date(expiresAt).getTime() + GRACE_MS) > now;
   const isActiveSub = user.subscriptionStatus === 'active' &&
-    (!user.subscriptionExpiresAt || new Date(user.subscriptionExpiresAt) > now);
+    (!user.subscriptionExpiresAt || expiryWithGrace(user.subscriptionExpiresAt));
   const isActiveTrial = user.subscriptionStatus === 'trial' &&
-    user.subscriptionExpiresAt && new Date(user.subscriptionExpiresAt) > now;
+    user.subscriptionExpiresAt && expiryWithGrace(user.subscriptionExpiresAt);
   const isPro = isActiveSub || isActiveTrial;
+
+  // If we're inside the grace window (already expired but grace not yet over),
+  // schedule a re-sync once the grace period ends so the UI updates automatically.
+  if (isPro && user.subscriptionExpiresAt) {
+    const expiry = new Date(user.subscriptionExpiresAt);
+    if (expiry <= now) {
+      const msUntilGraceEnd = expiry.getTime() + GRACE_MS - now.getTime();
+      setTimeout(async () => {
+        try {
+          const [fresh, quota] = await Promise.all([
+            chrome.runtime.sendMessage({ action: 'fetchMe' }),
+            chrome.runtime.sendMessage({ action: 'getQuota' }),
+          ]);
+          renderLoggedIn(fresh.user || user, quota);
+        } catch { /* popup may have closed — safe to ignore */ }
+      }, msUntilGraceEnd);
+    }
+  }
 
   // Subscription badge
   const subBadge = document.getElementById('subBadge');
