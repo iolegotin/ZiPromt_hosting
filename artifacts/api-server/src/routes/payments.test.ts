@@ -2538,6 +2538,50 @@ describe("POST /api/payments/init — finally block safety net", () => {
     expect(retryRes.status).toBe(200);
     expect(retryRes.body).toHaveProperty("paymentUrl");
   });
+
+  it("returns 502 and emits no unhandled rejection when BOTH the catch-block and finally-block db.update calls throw", async () => {
+    // Arrange: T-Bank fetch always throws (network failure)
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("simulated network failure"); }));
+
+    // Spy on db.update:
+    //   call #1 — inside the catch block — rejects
+    //   call #2 — inside the finally safety-net — also rejects (fire-and-forget, swallowed by .catch())
+    let dbUpdateCallCount = 0;
+    vi.spyOn(db, "update").mockImplementation((..._args: Parameters<typeof db.update>) => {
+      dbUpdateCallCount++;
+      const failChain = {
+        set: () => failChain,
+        where: () => Promise.reject(new Error(`simulated DB error on call #${dbUpdateCallCount}`)),
+      } as unknown as ReturnType<typeof db.update>;
+      return failChain;
+    });
+
+    // Capture any unhandled promise rejections emitted during this test
+    const unhandledRejections: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandledRejections.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+
+    // Act
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send();
+
+    // Give the fire-and-forget finally .catch() a tick to settle
+    await new Promise(r => setTimeout(r, 100));
+
+    process.off("unhandledRejection", onUnhandled);
+
+    // Route must still return 502 with the connection-error message
+    expect(res.status).toBe(502);
+    expect(res.body.error).toMatch(/платёжн/i);
+
+    // db.update was attempted twice: once in catch, once in finally (both threw)
+    expect(dbUpdateCallCount).toBe(2);
+
+    // No unhandled rejection must have leaked — the finally .catch() swallowed it
+    expect(unhandledRejections).toHaveLength(0);
+  });
 });
 
 describe("POST /api/payments/callback — autoRenew flag", () => {
