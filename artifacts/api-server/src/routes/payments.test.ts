@@ -2643,4 +2643,157 @@ describe("POST /api/payments/callback — autoRenew flag", () => {
       .where(eq(usersTable.id, userId));
     expect(afterSecond.autoRenew).toBe(true);
   });
+
+  it("REFUNDED callback → after deferred downgrade fires, autoRenew is false in the DB", async () => {
+    // Start the user as active with autoRenew=true (as if a previous CONFIRMED ran)
+    await db
+      .update(usersTable)
+      .set({
+        subscriptionStatus: "active",
+        subscriptionExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        autoRenew: true,
+      })
+      .where(eq(usersTable.id, userId));
+
+    const orderId = `order_autorenew_refunded_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "success",
+      plan: "monthly",
+    });
+
+    const body = makeCallbackBody(orderId, "REFUNDED", true, SECRET_KEY, TERMINAL_KEY);
+    const res = await request(app).post("/api/payments/callback").send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+
+    // REFUND_DOWNGRADE_DELAY_MS=0 — wait for the deferred async DB update to land
+    await new Promise((r) => setTimeout(r, 300));
+
+    const [user] = await db
+      .select({
+        subscriptionStatus: usersTable.subscriptionStatus,
+        subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+        autoRenew: usersTable.autoRenew,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(user.subscriptionStatus).toBe("free");
+    expect(user.subscriptionExpiresAt).toBeNull();
+    // Core assertion: autoRenew must be false after a full refund cancels the subscription
+    expect(user.autoRenew).toBe(false);
+  });
+
+  it("REVERSED callback → after deferred downgrade fires, autoRenew is false in the DB", async () => {
+    // Start the user as active with autoRenew=true
+    await db
+      .update(usersTable)
+      .set({
+        subscriptionStatus: "active",
+        subscriptionExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        autoRenew: true,
+      })
+      .where(eq(usersTable.id, userId));
+
+    const orderId = `order_autorenew_reversed_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "success",
+      plan: "monthly",
+    });
+
+    const body = makeCallbackBody(orderId, "REVERSED", true, SECRET_KEY, TERMINAL_KEY);
+    const res = await request(app).post("/api/payments/callback").send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+
+    // REFUND_DOWNGRADE_DELAY_MS=0 — wait for the deferred async DB update to land
+    await new Promise((r) => setTimeout(r, 300));
+
+    const [user] = await db
+      .select({
+        subscriptionStatus: usersTable.subscriptionStatus,
+        subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+        autoRenew: usersTable.autoRenew,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(user.subscriptionStatus).toBe("free");
+    expect(user.subscriptionExpiresAt).toBeNull();
+    // Core assertion: autoRenew must be false after a REVERSED cancels the subscription
+    expect(user.autoRenew).toBe(false);
+  });
+
+  it("REFUNDED callback for old order does NOT reset autoRenew when a newer success payment exists", async () => {
+    // Sequence:
+    //   P_old (success, t=-10d) ← REFUNDED callback targets this payment
+    //   P_new (success, t=-5d)  ← newer success protects the subscription
+    //
+    // The deferred downgrade must find P_new and skip the update, so autoRenew stays true.
+
+    const oldOrderId = `order_autorenew_old_${Date.now()}`;
+    const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: oldOrderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "success",
+      createdAt: tenDaysAgo,
+    });
+
+    // Small gap so the new payment's createdAt is strictly after the old one
+    await new Promise((r) => setTimeout(r, 10));
+
+    const newOrderId = `order_autorenew_new_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId: newOrderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "success",
+    });
+
+    // User is active with autoRenew=true — protected by the newer payment
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    await db
+      .update(usersTable)
+      .set({ subscriptionStatus: "active", subscriptionExpiresAt: expiresAt, autoRenew: true })
+      .where(eq(usersTable.id, userId));
+
+    // REFUNDED callback arrives for the OLD payment
+    const body = makeCallbackBody(oldOrderId, "REFUNDED", true, SECRET_KEY, TERMINAL_KEY);
+    const res = await request(app).post("/api/payments/callback").send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+
+    // Wait for the deferred downgrade to run (REFUND_DOWNGRADE_DELAY_MS=0)
+    await new Promise((r) => setTimeout(r, 300));
+
+    const [user] = await db
+      .select({
+        subscriptionStatus: usersTable.subscriptionStatus,
+        subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+        autoRenew: usersTable.autoRenew,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    // Subscription must remain active because the newer payment protects it
+    expect(user.subscriptionStatus).toBe("active");
+    expect(user.subscriptionExpiresAt).not.toBeNull();
+    // Core assertion: autoRenew must NOT have been reset — the newer payment guards it
+    expect(user.autoRenew).toBe(true);
+  });
 });
