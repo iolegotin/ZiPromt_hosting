@@ -2539,3 +2539,108 @@ describe("POST /api/payments/init — finally block safety net", () => {
     expect(retryRes.body).toHaveProperty("paymentUrl");
   });
 });
+
+describe("POST /api/payments/callback — autoRenew flag", () => {
+  const SECRET_KEY = "test-secret-key";
+  const TERMINAL_KEY = "test-terminal-key";
+
+  let userId: string;
+
+  beforeAll(async () => {
+    process.env.SESSION_SECRET = TEST_SECRET;
+    process.env.TBANK_TERMINAL_KEY = TERMINAL_KEY;
+    process.env.TBANK_SECRET_KEY = SECRET_KEY;
+    process.env.TBANK_API_URL = "https://test-tbank.invalid";
+    process.env.REFUND_DOWNGRADE_DELAY_MS = "0";
+
+    const email = `autorenew-${Date.now()}@example.com`;
+    const [user] = await db
+      .insert(usersTable)
+      .values({ email, passwordHash: "irrelevant", autoRenew: false })
+      .returning({ id: usersTable.id });
+    userId = user.id;
+  });
+
+  afterAll(async () => {
+    delete process.env.REFUND_DOWNGRADE_DELAY_MS;
+    await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId));
+    await db.delete(usersTable).where(eq(usersTable.id, userId));
+  });
+
+  afterEach(async () => {
+    await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId));
+    await db
+      .update(usersTable)
+      .set({ subscriptionStatus: "free", subscriptionExpiresAt: null, autoRenew: false })
+      .where(eq(usersTable.id, userId));
+  });
+
+  it("CONFIRMED callback for new user with autoRenew=false → autoRenew is set to true", async () => {
+    // Precondition: user starts with autoRenew explicitly false
+    const [before] = await db
+      .select({ autoRenew: usersTable.autoRenew })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+    expect(before.autoRenew).toBe(false);
+
+    const orderId = `order_autorenew_first_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+      plan: "monthly",
+    });
+
+    const body = makeCallbackBody(orderId, "CONFIRMED", true, SECRET_KEY, TERMINAL_KEY);
+    const res = await request(app).post("/api/payments/callback").send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+
+    const [user] = await db
+      .select({ subscriptionStatus: usersTable.subscriptionStatus, autoRenew: usersTable.autoRenew })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(user.subscriptionStatus).toBe("active");
+    expect(user.autoRenew).toBe(true);
+  });
+
+  it("repeated CONFIRMED callback for the same order → autoRenew stays true (idempotent)", async () => {
+    const orderId = `order_autorenew_idem_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "pending",
+      plan: "monthly",
+    });
+
+    const body = makeCallbackBody(orderId, "CONFIRMED", true, SECRET_KEY, TERMINAL_KEY);
+
+    // First callback — activates the subscription and sets autoRenew=true
+    const firstRes = await request(app).post("/api/payments/callback").send(body);
+    expect(firstRes.status).toBe(200);
+    expect(firstRes.body.ok).toBe(true);
+
+    const [afterFirst] = await db
+      .select({ autoRenew: usersTable.autoRenew })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+    expect(afterFirst.autoRenew).toBe(true);
+
+    // Second identical callback — handler short-circuits (payment already success), autoRenew must remain true
+    const secondRes = await request(app).post("/api/payments/callback").send(body);
+    expect(secondRes.status).toBe(200);
+    expect(secondRes.body.ok).toBe(true);
+
+    const [afterSecond] = await db
+      .select({ autoRenew: usersTable.autoRenew })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+    expect(afterSecond.autoRenew).toBe(true);
+  });
+});
