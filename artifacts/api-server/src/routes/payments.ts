@@ -74,7 +74,7 @@ router.post("/payments/init", requireAuth, async (req, res) => {
 
   const priceStr = await getSetting("subscription_price_rub");
   const monthlyKopecks = Math.round(parseFloat(priceStr) * 100);
-  const amountKopecks = plan === "annual" ? monthlyKopecks * 10 : monthlyKopecks;
+  const amountKopecks = plan === "annual" ? monthlyKopecks * 8 : monthlyKopecks;
   const shopName = await getSetting("shop_name");
 
   // Compute the predicted subscription end date so the frontend can show it immediately
@@ -83,7 +83,7 @@ router.post("/payments/init", requireAuth, async (req, res) => {
   // trial (or any future expiry), extend from that date rather than from now.
   const subscriptionDaysStr = await getSetting("subscription_days");
   const monthlyDays = Math.min(parseInt(subscriptionDaysStr, 10) || 30, 3650);
-  const planDays = plan === "annual" ? monthlyDays * 16 : monthlyDays;
+  const planDays = plan === "annual" ? monthlyDays * 12 : monthlyDays;
   const baseDate =
     user.subscriptionExpiresAt && user.subscriptionExpiresAt > new Date()
       ? user.subscriptionExpiresAt
@@ -392,7 +392,7 @@ router.post("/payments/callback", async (req, res) => {
 
     const subscriptionDaysStr = await getSetting("subscription_days");
     const monthlyDays = Math.min(parseInt(subscriptionDaysStr, 10) || 30, 3650);
-    const days = payment.plan === "annual" ? monthlyDays * 16 : monthlyDays;
+    const days = payment.plan === "annual" ? monthlyDays * 12 : monthlyDays;
 
     // Fetch current subscription expiry to extend from it (not from now) on renewal
     const [currentUser] = await db

@@ -2409,7 +2409,7 @@ describe("POST /api/payments/callback — trial-to-paid activation", () => {
     expect(user.subscriptionStatus).toBe("trial");
   });
 
-  it("annual plan: CONFIRMED webhook while trial active → expiresAt extends 480 days from trial end", async () => {
+  it("annual plan: CONFIRMED webhook while trial active → expiresAt extends 360 days from trial end", async () => {
     const trialEnd = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
     await db
       .update(usersTable)
@@ -2446,7 +2446,7 @@ describe("POST /api/payments/callback — trial-to-paid activation", () => {
     expect(user.subscriptionExpiresAt).not.toBeNull();
 
     const expiresMs = user.subscriptionExpiresAt!.getTime();
-    const expectedFromTrialEnd = trialEnd.getTime() + 480 * 24 * 60 * 60 * 1000;
+    const expectedFromTrialEnd = trialEnd.getTime() + 360 * 24 * 60 * 60 * 1000;
     expect(expiresMs).toBeGreaterThanOrEqual(expectedFromTrialEnd - 60_000);
     expect(expiresMs).toBeLessThanOrEqual(expectedFromTrialEnd + 60_000);
   });
@@ -2978,7 +2978,7 @@ describe("POST /api/payments/init — predictedExpiresAt", () => {
     expect(predicted).toBeLessThanOrEqual(Date.now() + 31 * 24 * 60 * 60 * 1000);
   });
 
-  it("annual plan on active trial → predictedExpiresAt is 480 days from trial end", async () => {
+  it("annual plan on active trial → predictedExpiresAt is 360 days from trial end", async () => {
     const trialEnd = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
     await db
       .update(usersTable)
@@ -2996,7 +2996,7 @@ describe("POST /api/payments/init — predictedExpiresAt", () => {
     expect(res.body.predictedExpiresAt).toBeDefined();
 
     const predicted = new Date(res.body.predictedExpiresAt).getTime();
-    const expectedFromTrialEnd = trialEnd.getTime() + 480 * 24 * 60 * 60 * 1000;
+    const expectedFromTrialEnd = trialEnd.getTime() + 360 * 24 * 60 * 60 * 1000;
     expect(predicted).toBeGreaterThanOrEqual(expectedFromTrialEnd - 60_000);
     expect(predicted).toBeLessThanOrEqual(expectedFromTrialEnd + 60_000);
   });
