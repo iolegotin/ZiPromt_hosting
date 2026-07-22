@@ -209,11 +209,27 @@ router.get("/auth/verify-email", async (req, res) => {
 
 // Resend verification email
 router.post("/auth/resend-verification", requireAuth, async (req, res) => {
+  const userId = req.jwtUser!.userId;
+
+  const now = Date.now();
+  const lastRequest = verificationRequestCooldowns.get(userId) ?? 0;
+  const elapsed = now - lastRequest;
+
+  if (elapsed < RESET_COOLDOWN_MS) {
+    const secondsLeft = Math.ceil((RESET_COOLDOWN_MS - elapsed) / 1000);
+    res.status(429).json({
+      error: `Пожалуйста, подождите ${secondsLeft} сек. перед повторным запросом`,
+    });
+    return;
+  }
+
+  verificationRequestCooldowns.set(userId, now);
+
   const [user] = await db.select({
     id: usersTable.id,
     email: usersTable.email,
     emailVerified: usersTable.emailVerified,
-  }).from(usersTable).where(eq(usersTable.id, req.jwtUser!.userId)).limit(1);
+  }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
 
   if (!user) {
     res.status(404).json({ error: "Пользователь не найден" });
@@ -267,6 +283,9 @@ const RESET_COOLDOWN_MS = 60 * 1000; // 60 seconds
 // Applied to ALL emails (existing or not) so there is no account-enumeration
 // side channel — both existing and non-existing emails receive the same 429.
 const resetRequestCooldowns = new Map<string, number>();
+
+// In-memory cooldown map for resend-verification, keyed by userId.
+const verificationRequestCooldowns = new Map<string, number>();
 
 // Forgot password — send reset link
 router.post("/auth/forgot-password", async (req, res) => {
