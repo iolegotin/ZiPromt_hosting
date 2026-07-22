@@ -456,6 +456,7 @@ router.post("/payments/callback", async (req, res) => {
                 subscriptionStatus: "free",
                 subscriptionExpiresAt: null,
                 autoRenew: false,
+                rebillKey: null,
               })
               .where(eq(usersTable.id, payment.userId));
           }

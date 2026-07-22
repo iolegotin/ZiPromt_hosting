@@ -2778,6 +2778,55 @@ describe("POST /api/payments/callback — autoRenew flag", () => {
     expect(user.autoRenew).toBe(false);
   });
 
+  it("REFUNDED callback → after deferred downgrade fires, rebillKey is null in the DB", async () => {
+    // Start the user as active with a rebillKey set (as if a previous CONFIRMED with RebillId ran)
+    await db
+      .update(usersTable)
+      .set({
+        subscriptionStatus: "active",
+        subscriptionExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        autoRenew: true,
+        rebillKey: "rbk-stale-12345",
+      })
+      .where(eq(usersTable.id, userId));
+
+    const orderId = `order_rebillkey_refunded_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 29900,
+      currency: "RUB",
+      status: "success",
+      plan: "monthly",
+    });
+
+    const body = makeCallbackBody(orderId, "REFUNDED", true, SECRET_KEY, TERMINAL_KEY);
+    const res = await request(app).post("/api/payments/callback").send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+
+    // REFUND_DOWNGRADE_DELAY_MS=0 — wait for the deferred async DB update to land
+    await new Promise((r) => setTimeout(r, 300));
+
+    const [user] = await db
+      .select({
+        subscriptionStatus: usersTable.subscriptionStatus,
+        subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+        autoRenew: usersTable.autoRenew,
+        rebillKey: usersTable.rebillKey,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+
+    expect(user.subscriptionStatus).toBe("free");
+    expect(user.subscriptionExpiresAt).toBeNull();
+    expect(user.autoRenew).toBe(false);
+    // Core assertion: rebillKey must be cleared to prevent a stale key from triggering
+    // an unintended auto-charge against a user who is now on the free plan.
+    expect(user.rebillKey).toBeNull();
+  });
+
   it("REFUNDED callback for old order does NOT reset autoRenew when a newer success payment exists", async () => {
     // Sequence:
     //   P_old (success, t=-10d) ← REFUNDED callback targets this payment
