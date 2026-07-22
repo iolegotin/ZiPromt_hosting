@@ -533,14 +533,14 @@ export default function Landing() {
               className="p-8 rounded-2xl bg-[#0A0A0F] border border-primary/50 relative shadow-[0_0_60px_-20px_rgba(0,240,255,0.2)] flex flex-col"
             >
               <div className="absolute top-0 right-6 -translate-y-1/2 px-3 py-1 bg-primary text-primary-foreground text-xs font-bold rounded-full uppercase tracking-wider">
-                2 месяца бесплатно
+                4 месяца бесплатно
               </div>
               <div className="text-sm font-semibold text-muted-foreground mb-6">На год</div>
               <div className="flex items-end gap-2 mb-1">
                 <span className="text-5xl font-bold">{Number(priceAnnual).toLocaleString("ru-RU")}</span>
                 <span className="text-xl font-bold text-muted-foreground mb-1">₽</span>
               </div>
-              <p className="text-xs text-primary font-medium mb-1">{pricePerMonth} ₽/мес — 2 месяца в подарок</p>              
+              <p className="text-xs text-primary font-medium mb-1">{pricePerMonth} ₽/мес — 4 месяца в подарок</p>              
               <ul className="space-y-3 mb-8 flex-1">
                 {[
                   "AI-оптимизация каждого промта",

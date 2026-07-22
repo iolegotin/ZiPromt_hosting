@@ -167,7 +167,7 @@ async function chargeUser(user: {
   const monthlyKopecks = Math.round(parseFloat(priceStr) * 100);
   const amountKopecks = plan === "annual" ? monthlyKopecks * 10 : monthlyKopecks;
   const monthlyDays = Math.min(parseInt(subscriptionDaysStr, 10) || 30, 3650);
-  const days = plan === "annual" ? 365 : monthlyDays;
+  const days = plan === "annual" ? monthlyDays * 16 : monthlyDays;
   const orderId = generateOrderId();
 
   let paymentRowId: string;
