@@ -1,38 +1,42 @@
 // ── Config ────────────────────────────────────────────────────────────────
 const DEFAULT_API_BASE = 'https://www.zipromt.ru';
 
-function getApiBase() {
-  return Promise.resolve(DEFAULT_API_BASE);
-}
-
 // ── Storage helpers ───────────────────────────────────────────────────────
+// In-memory auth cache — avoids a storage round-trip on every API call.
+// Populated lazily on first read; invalidated on login/logout.
+let _authCache = null;
+
 function getAuthData() {
+  if (_authCache !== null) return Promise.resolve(_authCache);
   return new Promise((resolve) => {
     chrome.storage.local.get(['pt_token', 'pt_user'], (data) => {
-      resolve({ token: data.pt_token || null, user: data.pt_user || null });
+      _authCache = { token: data.pt_token || null, user: data.pt_user || null };
+      resolve(_authCache);
     });
   });
 }
 
 function saveAuthData(token, user) {
+  _authCache = { token, user };
   return new Promise((resolve) => {
     chrome.storage.local.set({ pt_token: token, pt_user: user }, resolve);
   });
 }
 
 function clearAuthData() {
+  _authCache = { token: null, user: null };
   return new Promise((resolve) => {
     chrome.storage.local.remove(['pt_token', 'pt_user'], resolve);
   });
 }
 
 // ── API calls ─────────────────────────────────────────────────────────────
-async function apiRequest(path, options = {}) {
-  const apiBase = await getApiBase();
-  const { token } = await getAuthData();
+// Accepts an optional pre-fetched token to avoid a second getAuthData() call.
+async function apiRequest(path, options = {}, _token) {
+  const token = _token !== undefined ? _token : (await getAuthData()).token;
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
-  const res = await fetch(`${apiBase}/api${path}`, { ...options, headers });
+  const res = await fetch(`${DEFAULT_API_BASE}/api${path}`, { ...options, headers });
   return res;
 }
 
@@ -105,19 +109,21 @@ async function optimizeText(text) {
   const { token } = await getAuthData();
   if (!token) return { error: 'not_authenticated' };
   try {
+    // Pass token directly — avoids a second getAuthData() storage read inside apiRequest
     const res = await apiRequest('/optimize', {
       method: 'POST',
       body: JSON.stringify({ text }),
-    });
+    }, token);
     let data = {};
     try { data = await res.json(); } catch { /* ignore parse errors */ }
     if (res.status === 402) return { ...data, error: 'limit_reached' };
     if (res.status === 401) { await clearAuthData(); return { error: 'not_authenticated' }; }
     if (res.status === 403 && data.error === 'email_not_verified') return { error: 'email_not_verified' };
     if (!res.ok) return { error: data.error || 'server_error' };
-    const { pt_user } = await new Promise((r) => chrome.storage.local.get(['pt_user'], r));
-    if (pt_user) {
-      chrome.storage.local.set({ pt_user: { ...pt_user, dailyTranslationsUsed: data.dailyTranslationsUsed } });
+    // Update cache and storage in one shot (no extra get needed)
+    if (_authCache && _authCache.user) {
+      _authCache.user = { ..._authCache.user, dailyTranslationsUsed: data.dailyTranslationsUsed };
+      chrome.storage.local.set({ pt_user: _authCache.user });
     }
     return { success: true, ...data };
   } catch (e) {

@@ -37,6 +37,22 @@
     if (area === 'sync') loadSettings();
   });
 
+  // Script-based language detection — no network request needed.
+  // Returns a BCP-47 code for scripts that are unambiguously non-English,
+  // or null for pure ASCII text that needs a fetch to determine the language.
+  function getFastLangCode(text) {
+    if (/[\u0400-\u04FF]/.test(text)) return 'ru';   // Cyrillic (Russian, Ukrainian, etc.)
+    if (/[\u4E00-\u9FFF\u3400-\u4DBF]/.test(text)) return 'zh'; // CJK
+    if (/[\u3040-\u30FF]/.test(text)) return 'ja';   // Hiragana / Katakana
+    if (/[\uAC00-\uD7AF]/.test(text)) return 'ko';   // Hangul
+    if (/[\u0600-\u06FF]/.test(text)) return 'ar';   // Arabic
+    if (/[\u0900-\u097F]/.test(text)) return 'hi';   // Devanagari (Hindi)
+    if (/[\u0E00-\u0E7F]/.test(text)) return 'th';   // Thai
+    if (/[\u0370-\u03FF]/.test(text)) return 'el';   // Greek
+    if (/[\u0590-\u05FF]/.test(text)) return 'he';   // Hebrew
+    return null; // Pure ASCII — language unknown without a network request
+  }
+
   async function isEffectivelyEnglish(text) {
     // Fast path: any non-ASCII character (Cyrillic, umlauts, CJK, Arabic, etc.)
     // means the text is definitely not English — translate immediately.
@@ -553,25 +569,53 @@
     const text = getTextFromElement(el).trim();
     if (!text) return;
 
-    if (await isEffectivelyEnglish(text)) return;
+    // ── Step 1: language detection (zero network requests for Cyrillic/CJK/etc.) ──
+    // getFastLangCode returns a code for scripts that are unambiguously non-English,
+    // or null for pure-ASCII text that needs a fetch to confirm.
+    const fastLang = getFastLangCode(text);
 
+    let knownLangCode = fastLang; // reused later for the suffix — no second fetch needed
+
+    if (fastLang === null) {
+      // Pure ASCII: must check whether it's already English before doing anything.
+      // detectSourceLanguage result is cached in knownLangCode for the suffix.
+      knownLangCode = await detectSourceLanguage(text);
+      if (knownLangCode === 'en') return;
+    }
+
+    // Text is non-English — commit to translating.
     e.preventDefault();
     e.stopImmediatePropagation();
 
-    // Optimize + check quota in one server call
-    const optResult = await chrome.runtime.sendMessage({ action: 'optimizeText', text });
+    // ── Step 2: show feedback immediately, then fire requests in parallel ──
+    showIndicator('loading');
+
+    // optimizeText (server round-trip) and, if the lang is still unknown after fast
+    // detection, a lang-detect fetch run at the same time. For Cyrillic/CJK this
+    // second promise resolves instantly from the already-known code.
+    const langPromise = settings.respondInSourceLang
+      ? (knownLangCode ? Promise.resolve(knownLangCode) : detectSourceLanguage(text))
+      : Promise.resolve(null);
+
+    const [optResult, detectedLangCode] = await Promise.all([
+      chrome.runtime.sendMessage({ action: 'optimizeText', text }),
+      langPromise,
+    ]);
 
     if (optResult.error === 'not_authenticated') {
+      removeIndicator();
       showPaywall('not_authenticated');
       return;
     }
 
     if (optResult.error === 'email_not_verified') {
+      removeIndicator();
       showEmailNotVerifiedToast();
       return;
     }
 
     if (optResult.error === 'limit_reached') {
+      removeIndicator();
       const targetEl = getActiveInputElement() || el;
       setTextInElement(targetEl, LIMIT_MSG);
       showLimitToast();
@@ -584,23 +628,18 @@
       const local = await new Promise((r) => chrome.storage.local.get(['pt_local_count', 'pt_local_date'], r));
       const localCount = local.pt_local_date === today ? (local.pt_local_count || 0) : 0;
       if (localCount >= FREE_DAILY_LIMIT) {
+        removeIndicator();
         showPaywall('limit_reached');
         return;
       }
       chrome.storage.local.set({ pt_local_count: localCount + 1, pt_local_date: today });
-      showIndicator('loading');
       try {
-        const [translated, detectedLangCode] = await Promise.all([
+        // In offline mode lang was already detected above; reuse it.
+        const [translated, offlineLang] = await Promise.all([
           translateText(text),
-          settings.respondInSourceLang ? detectSourceLanguage(text) : Promise.resolve(null),
+          detectedLangCode ? Promise.resolve(detectedLangCode) : detectSourceLanguage(text),
         ]);
-        const suffixParts = [];
-        if (settings.respondInSourceLang) {
-          const langName = detectedLangCode ? (LANG_NAMES[detectedLangCode] || null) : null;
-          suffixParts.push(langName ? `Respond in ${langName}` : 'Respond in the same language as the original message');
-        }
-        if (settings.respondBriefly) suffixParts.push('Be as concise as possible');
-        if (settings.customAppendText) suffixParts.push(settings.customAppendText);
+        const suffixParts = buildSuffixParts(offlineLang);
         const suffix = suffixParts.join('\n');
         const targetEl = getActiveInputElement() || el;
         setTextInElement(targetEl, suffix ? `${translated}\n\n${suffix}` : translated);
@@ -616,36 +655,22 @@
     }
 
     if (!optResult.success) {
+      removeIndicator();
       showIndicator('error');
       return;
     }
 
-    showIndicator('loading');
-
     try {
       const optimizedText = optResult.result || text;
 
-      // If DeepSeek already translated to English — use directly.
-      // Otherwise, pass the optimized (but still Russian) text through the local provider.
-      let finalTranslated;
-      if (optResult.alreadyTranslated) {
-        finalTranslated = optimizedText;
-      } else {
-        finalTranslated = await translateText(optimizedText);
-      }
+      // If the server already translated (DeepSeek path) — use directly.
+      // Otherwise pass the optimized-but-still-source text through the local provider.
+      const finalTranslated = optResult.alreadyTranslated
+        ? optimizedText
+        : await translateText(optimizedText);
 
-      // Language detection always from the original text so the suffix is correct
-      const detectedLangCode = settings.respondInSourceLang
-        ? await detectSourceLanguage(text)
-        : null;
-
-      const suffixParts = [];
-      if (settings.respondInSourceLang) {
-        const langName = detectedLangCode ? (LANG_NAMES[detectedLangCode] || null) : null;
-        suffixParts.push(langName ? `Respond in ${langName}` : 'Respond in the same language as the original message');
-      }
-      if (settings.respondBriefly) suffixParts.push('Be as concise as possible');
-      if (settings.customAppendText) suffixParts.push(settings.customAppendText);
+      // detectedLangCode came from Step 1 or the parallel langPromise — no extra fetch.
+      const suffixParts = buildSuffixParts(detectedLangCode);
       const suffix = suffixParts.join('\n');
       const finalText = suffix ? `${finalTranslated}\n\n${suffix}` : finalTranslated;
 
@@ -661,6 +686,18 @@
       removeIndicator();
       showIndicator('error');
     }
+  }
+
+  // Helper: build suffix parts from a detected language code.
+  function buildSuffixParts(langCode) {
+    const parts = [];
+    if (settings.respondInSourceLang) {
+      const langName = langCode ? (LANG_NAMES[langCode] || null) : null;
+      parts.push(langName ? `Respond in ${langName}` : 'Respond in the same language as the original message');
+    }
+    if (settings.respondBriefly) parts.push('Be as concise as possible');
+    if (settings.customAppendText) parts.push(settings.customAppendText);
+    return parts;
   }
 
   document.addEventListener('keydown', handleTranslation, true);
