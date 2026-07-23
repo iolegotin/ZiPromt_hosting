@@ -184,72 +184,119 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Demo / How it works */}
+      {/* Token savings comparison */}
       <section id="how-it-works" className="py-24 md:py-32 px-6 relative">
         <div className="absolute inset-0 bg-grid-pattern opacity-[0.02]" />
 
-        <div className="max-w-6xl mx-auto relative z-10">
+        <div className="max-w-4xl mx-auto relative z-10">
           <div className="text-center mb-16">
             <h2 className="text-3xl md:text-5xl font-bold mb-4">
-              Один клик — <span className="text-primary">готовый промт</span>
+              Меньше токенов —{" "}
+              <span className="text-primary">точнее ответ</span>
             </h2>
             <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-              Вы пишете промт на русском прямо в чате, нажимаете комбинацию кнопок — получаете готовый перевод на английский и тут же отправляете.
+              Один и тот же смысл по-русски занимает в 2–3 раза больше токенов. AI-модели понимают его хуже и тратят больше контекста впустую.
             </p>
           </div>
 
-          <div className="grid md:grid-cols-12 gap-8 items-center">
-
-            {/* Left: Russian input */}
-            <motion.div
-              initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }}
-              className="md:col-span-5 bg-card rounded-xl border border-white/5 overflow-hidden shadow-2xl"
-            >
-              <div className="px-4 py-3 border-b border-white/5 bg-white/[0.02] flex items-center gap-2">
-                <Copy className="w-4 h-4 text-muted-foreground" />
-                <span className="text-xs font-mono text-muted-foreground">Ваш промт на русском</span>
-              </div>
-              <div className="p-6">
-                <p className="font-mono text-sm text-foreground/80 leading-relaxed">
-                  «Пожалуйста, объясни мне простыми словами, что такое квантовые вычисления, чем они принципиально отличаются от обычных компьютеров и для каких практических задач они могут реально пригодиться в ближайшие несколько лет.»
-                </p>
-              </div>
-            </motion.div>
-
-            {/* Center: Arrow */}
-            <div className="md:col-span-2 flex justify-center">
+          {/* Comparison cards */}
+          <div className="space-y-5">
+            {[
+              {
+                label: "Системный промт",
+                ru: { text: "Действуй как опытный инженер-программист. Проведи рефакторинг этого кода для оптимальной производительности.", tokens: 37 },
+                en: { text: "Act as an expert software engineer. Refactor this code for optimal performance.", tokens: 13 },
+                ratio: "2.8",
+              },
+              {
+                label: "Инструкция JSON",
+                ru: { text: "Извлеки сущности и верни результат строго в виде валидного JSON-объекта.", tokens: 35 },
+                en: { text: "Extract entities and return the result strictly as a valid JSON object.", tokens: 12 },
+                ratio: "2.9",
+              },
+            ].map((row, i) => (
               <motion.div
-                initial={{ scale: 0.8, opacity: 0 }} whileInView={{ scale: 1, opacity: 1 }} viewport={{ once: true }}
-                className="w-16 h-16 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center relative shadow-[0_0_30px_-5px_rgba(0,240,255,0.3)]"
+                key={i}
+                initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
+                transition={{ delay: i * 0.1 }}
+                className="bg-card rounded-2xl border border-white/5 overflow-hidden"
               >
-                <div className="absolute inset-0 rounded-full border border-primary animate-ping opacity-20" />
-                <Zap className="w-6 h-6 text-primary" />
-              </motion.div>
-            </div>
+                {/* Header */}
+                <div className="px-5 py-3 border-b border-white/5 bg-white/[0.02] flex items-center justify-between">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{row.label}</span>
+                  <span className="text-xs font-bold text-primary bg-primary/10 border border-primary/25 px-2.5 py-0.5 rounded-full">
+                    в {row.ratio}× меньше токенов
+                  </span>
+                </div>
 
-            {/* Right: English output */}
-            <motion.div
-              initial={{ opacity: 0, x: 30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }}
-              className="md:col-span-5 bg-[#0A0A0F] rounded-xl border border-primary/30 overflow-hidden shadow-[0_0_40px_-15px_rgba(0,240,255,0.2)]"
-            >
-              <div className="px-4 py-3 border-b border-white/5 bg-primary/5 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-primary" />
-                  <span className="text-xs font-mono text-primary">Переведено — готово к отправке</span>
+                {/* Two columns */}
+                <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/5">
+                  {/* Russian */}
+                  <div className="p-5 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-red-400/60" />
+                      <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Русский</span>
+                    </div>
+                    <p className="text-sm text-foreground/70 leading-relaxed font-mono">
+                      {row.ru.text}
+                    </p>
+                    {/* Token bar */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] text-muted-foreground">Токены</span>
+                        <span className="text-sm font-bold text-foreground/80">{row.ru.tokens}</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-white/5 overflow-hidden">
+                        <div className="h-full rounded-full bg-red-400/40" style={{ width: "100%" }} />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* English */}
+                  <div className="p-5 space-y-3 bg-primary/[0.03]">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-primary/80" />
+                      <span className="text-[11px] font-medium text-primary/70 uppercase tracking-wide">English (после ZiPromt)</span>
+                    </div>
+                    <p className="text-sm text-foreground/90 leading-relaxed font-mono">
+                      {row.en.text}
+                    </p>
+                    {/* Token bar */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] text-muted-foreground">Токены</span>
+                        <span className="text-sm font-bold text-primary">{row.en.tokens}</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-white/5 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-primary/60 shadow-[0_0_8px_0_rgba(0,240,255,0.4)]"
+                          style={{ width: `${(row.en.tokens / row.ru.tokens) * 100}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-red-500/50" />
-                  <span className="w-2 h-2 rounded-full bg-yellow-500/50" />
-                  <span className="w-2 h-2 rounded-full bg-green-500/50" />
-                </div>
-              </div>
-              <div className="p-6">
-                <p className="font-mono text-sm text-accent leading-relaxed opacity-90">
-                  "Explain quantum computing in simple terms: how it differs from classical computers and what practical use cases it will have in the next few years."
-                </p>
-              </div>
-            </motion.div>
+              </motion.div>
+            ))}
           </div>
+
+          {/* Bottom stat row */}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
+            transition={{ delay: 0.25 }}
+            className="mt-8 grid grid-cols-3 gap-4 text-center"
+          >
+            {[
+              { value: "≈ 2.8×", label: "меньше токенов в промте" },
+              { value: "↑ точность", label: "ответов модели" },
+              { value: "↓ цена", label: "при оплате по токенам" },
+            ].map((s, i) => (
+              <div key={i} className="bg-card rounded-xl border border-white/5 py-4 px-3">
+                <div className="text-xl font-bold text-primary mb-1">{s.value}</div>
+                <div className="text-xs text-muted-foreground">{s.label}</div>
+              </div>
+            ))}
+          </motion.div>
         </div>
       </section>
 
