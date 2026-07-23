@@ -511,7 +511,7 @@ export default function Dashboard() {
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-1">
                     <div className="text-sm text-muted-foreground">На год</div>
-                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/25">2 месяца бесплатно</span>
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/25">4 месяца бесплатно</span>
                   </div>
                   <div className="text-2xl font-bold">{Number(priceAnnual).toLocaleString("ru-RU")} <span className="text-base font-normal text-muted-foreground">₽</span></div>
                   <div className="text-xs text-muted-foreground mt-0.5">{pricePerMonthAnnual} ₽/мес</div>
