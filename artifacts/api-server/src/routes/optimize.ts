@@ -85,8 +85,8 @@ function fastOptimize(text: string): string {
 
 // ── DeepSeek call ─────────────────────────────────────────────────────────
 
-const _parsedTimeout = parseInt(process.env.DEEPSEEK_TIMEOUT_MS ?? "20000", 10);
-const DEEPSEEK_TIMEOUT_MS = Number.isFinite(_parsedTimeout) && _parsedTimeout > 0 ? _parsedTimeout : 20000;
+const _parsedTimeout = parseInt(process.env.DEEPSEEK_TIMEOUT_MS ?? "6000", 10);
+const DEEPSEEK_TIMEOUT_MS = Number.isFinite(_parsedTimeout) && _parsedTimeout > 0 ? _parsedTimeout : 6000;
 
 async function callDeepSeek(text: string): Promise<string> {
   const apiKey = process.env.DEEPSEEK_API_KEY;
@@ -160,17 +160,21 @@ router.post("/optimize", requireAuth, async (req, res) => {
     return;
   }
 
-  const [user] = await db
-    .select({
-      subscriptionStatus: usersTable.subscriptionStatus,
-      subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
-      emailVerified: usersTable.emailVerified,
-      dailyTranslationsUsed: usersTable.dailyTranslationsUsed,
-      dailyTranslationsResetAt: usersTable.dailyTranslationsResetAt,
-    })
-    .from(usersTable)
-    .where(eq(usersTable.id, userId))
-    .limit(1);
+  // Run user lookup and daily limit fetch in parallel — they're independent.
+  const [[user], dailyLimit] = await Promise.all([
+    db
+      .select({
+        subscriptionStatus: usersTable.subscriptionStatus,
+        subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+        emailVerified: usersTable.emailVerified,
+        dailyTranslationsUsed: usersTable.dailyTranslationsUsed,
+        dailyTranslationsResetAt: usersTable.dailyTranslationsResetAt,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1),
+    getDailyLimit(),
+  ]);
 
   if (!user) {
     res.status(404).json({ error: "Пользователь не найден" });
@@ -237,8 +241,6 @@ router.post("/optimize", requireAuth, async (req, res) => {
   const needsDailyReset =
     !user.dailyTranslationsResetAt || user.dailyTranslationsResetAt < todayMidnight;
   const dailyUsed = needsDailyReset ? 0 : user.dailyTranslationsUsed;
-
-  const dailyLimit = await getDailyLimit();
 
   if (!isPro && dailyUsed >= dailyLimit) {
     res.status(402).json({

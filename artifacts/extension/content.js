@@ -587,15 +587,25 @@
     e.preventDefault();
     e.stopImmediatePropagation();
 
-    // ── Step 2: show feedback immediately, then fire requests in parallel ──
+    // ── Step 2: show feedback immediately, then fire all requests in parallel ──
     showIndicator('loading');
 
-    // optimizeText (server round-trip) and, if the lang is still unknown after fast
-    // detection, a lang-detect fetch run at the same time. For Cyrillic/CJK this
-    // second promise resolves instantly from the already-known code.
+    // Three things run simultaneously:
+    //  a) Server optimize (quota check + DeepSeek) — the main bottleneck
+    //  b) Eager local translate of the original text — ready for the aiUnavailable
+    //     fallback without any extra wait; discarded when DeepSeek succeeds
+    //  c) Lang detection (instant for Cyrillic/CJK from Step 1; fetch only for ASCII)
     const langPromise = settings.respondInSourceLang
       ? (knownLangCode ? Promise.resolve(knownLangCode) : detectSourceLanguage(text))
       : Promise.resolve(null);
+
+    // Start eager local translate only for providers that don't hit third-party
+    // paid APIs (google free is fine to call speculatively).
+    const p = settings.translationProvider || 'google';
+    const eagerLocalTranslate =
+      (p === 'google' || p === 'google_api')
+        ? translateText(text).catch(() => null)
+        : null;
 
     const [optResult, detectedLangCode] = await Promise.all([
       chrome.runtime.sendMessage({ action: 'optimizeText', text }),
@@ -663,11 +673,20 @@
     try {
       const optimizedText = optResult.result || text;
 
-      // If the server already translated (DeepSeek path) — use directly.
-      // Otherwise pass the optimized-but-still-source text through the local provider.
-      const finalTranslated = optResult.alreadyTranslated
-        ? optimizedText
-        : await translateText(optimizedText);
+      // Pick the fastest available result:
+      //  • alreadyTranslated  → DeepSeek did it; eager local result discarded
+      //  • aiUnavailable      → DeepSeek was skipped; eager local translate ran in
+      //                         parallel and is likely already done → await resolves
+      //                         instantly instead of adding a sequential round-trip
+      //  • else               → optimizedText differs from original; need fresh translate
+      let finalTranslated;
+      if (optResult.alreadyTranslated) {
+        finalTranslated = optimizedText;
+      } else if (optResult.aiUnavailable && eagerLocalTranslate) {
+        finalTranslated = (await eagerLocalTranslate) ?? await translateText(optimizedText);
+      } else {
+        finalTranslated = await translateText(optimizedText);
+      }
 
       // detectedLangCode came from Step 1 or the parallel langPromise — no extra fetch.
       const suffixParts = buildSuffixParts(detectedLangCode);
