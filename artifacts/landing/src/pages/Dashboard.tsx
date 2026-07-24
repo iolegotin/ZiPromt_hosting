@@ -491,10 +491,11 @@ export default function Dashboard() {
         </div>
 
 
-        {/* Token efficiency stats card */}
-        {tokenStats && tokenStats.totalTranslations > 0 && (() => {
-          const tokensEn  = Math.round(tokenStats.totalCharsOutput / CHARS_PER_TOKEN_EN);
-          const tokensRu  = Math.round(tokenStats.totalCharsInput  / CHARS_PER_TOKEN_RU);
+        {/* Token efficiency stats card — always shown once stats are loaded */}
+        {tokenStats !== null && (() => {
+          const hasData   = tokenStats.totalTranslations > 0;
+          const tokensEn  = hasData ? Math.round(tokenStats.totalCharsOutput / CHARS_PER_TOKEN_EN) : 0;
+          const tokensRu  = hasData ? Math.round(tokenStats.totalCharsInput  / CHARS_PER_TOKEN_RU) : 0;
           const saved     = Math.max(0, tokensRu - tokensEn);
           const savingsPct = tokensRu > 0 ? Math.round((saved / tokensRu) * 100) : 0;
           const expansion  = tokensEn > 0 ? Math.round((tokensRu / tokensEn - 1) * 100) : 0;
@@ -502,51 +503,60 @@ export default function Dashboard() {
             <div className="bg-card border border-white/5 rounded-2xl p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="font-semibold">Эффективность промтов</h2>
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-                  <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-xs font-semibold text-emerald-400">+{expansion}% контекст</span>
-                </div>
+                {hasData && (
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20">
+                    <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="text-xs font-semibold text-emerald-400">+{expansion}%&nbsp;контекст</span>
+                  </div>
+                )}
               </div>
 
-              {/* Main metrics row */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-white/3 rounded-xl p-4 space-y-1">
-                  <p className="text-xs text-muted-foreground">Токенов использовано</p>
-                  <p className="text-2xl font-bold tracking-tight">{formatTokenCount(tokensEn)}</p>
-                  <p className="text-[11px] text-muted-foreground/60">оптимизированные промты</p>
-                </div>
-                <div className="bg-white/3 rounded-xl p-4 space-y-1">
-                  <p className="text-xs text-muted-foreground">Было бы на русском</p>
-                  <p className="text-2xl font-bold tracking-tight text-muted-foreground">{formatTokenCount(tokensRu)}</p>
-                  <p className="text-[11px] text-muted-foreground/60">без оптимизации</p>
-                </div>
-              </div>
+              {!hasData ? (
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Статистика появится после первой оптимизации промта через расширение.
+                  Здесь будут отображаться сэкономленные токены и расширение контекстного окна по сравнению с русскоязычными промтами.
+                </p>
+              ) : (
+                <>
+                  {/* Main metrics row */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="bg-white/3 rounded-xl p-4 space-y-1">
+                      <p className="text-xs text-muted-foreground">Токенов использовано</p>
+                      <p className="text-2xl font-bold tracking-tight">{formatTokenCount(tokensEn)}</p>
+                      <p className="text-[11px] text-muted-foreground/60">оптимизированные промты</p>
+                    </div>
+                    <div className="bg-white/3 rounded-xl p-4 space-y-1">
+                      <p className="text-xs text-muted-foreground">Было бы на русском</p>
+                      <p className="text-2xl font-bold tracking-tight text-muted-foreground">{formatTokenCount(tokensRu)}</p>
+                      <p className="text-[11px] text-muted-foreground/60">без оптимизации</p>
+                    </div>
+                  </div>
 
-              {/* Savings bar */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Экономия токенов</span>
-                  <span className="font-semibold text-emerald-400">
-                    −{formatTokenCount(saved)} ({savingsPct}%)
-                  </span>
-                </div>
-                <div className="h-2 bg-white/5 rounded-full overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400 transition-all"
-                    style={{ width: `${Math.min(savingsPct, 100)}%` }}
-                  />
-                </div>
-              </div>
+                  {/* Savings bar */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">Экономия токенов</span>
+                      <span className="font-semibold text-emerald-400">
+                        −{formatTokenCount(saved)}&nbsp;({savingsPct}%)
+                      </span>
+                    </div>
+                    <div className="h-2 bg-white/5 rounded-full overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400 transition-all"
+                        style={{ width: `${Math.min(savingsPct, 100)}%` }}
+                      />
+                    </div>
+                  </div>
 
-              {/* Footer stat */}
-              <div className="flex items-center justify-between border-t border-white/5 pt-3">
-                <span className="text-xs text-muted-foreground">
-                  Всего оптимизировано промтов
-                </span>
-                <span className="text-sm font-semibold">
-                  {tokenStats.totalTranslations.toLocaleString("ru-RU")}
-                </span>
-              </div>
+                  {/* Footer stat */}
+                  <div className="flex items-center justify-between border-t border-white/5 pt-3">
+                    <span className="text-xs text-muted-foreground">Всего оптимизировано промтов</span>
+                    <span className="text-sm font-semibold">
+                      {tokenStats.totalTranslations.toLocaleString("ru-RU")}
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
           );
         })()}
