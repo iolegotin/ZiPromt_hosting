@@ -435,6 +435,21 @@
     (document.head || document.documentElement).appendChild(s);
   }
 
+  // Classic CSS ring spinner element in the app's brand colour
+  function makeRingSpinner(size) {
+    ensureSpinStyle();
+    const ring = document.createElement('div');
+    const stroke = Math.max(2, Math.round(size * 0.12));
+    ring.style.cssText =
+      'width:' + size + 'px;height:' + size + 'px;' +
+      'border-radius:50%;' +
+      'border:' + stroke + 'px solid rgba(99,102,241,0.22);' +
+      'border-top-color:#6366f1;' +
+      'box-sizing:border-box;' +
+      'animation:ai-pt-spin 0.75s linear infinite;';
+    return ring;
+  }
+
   // Rect captured when loading starts — reused for done/error badge placement
   let _indicatorRect = null;
 
@@ -466,17 +481,11 @@
         badge.style.left   = left + 'px';
         badge.style.width  = SIZE + 'px';
         badge.style.height = SIZE + 'px';
-        badge.style.borderRadius = '50%';
-        badge.style.overflow = 'hidden';
-        badge.style.boxShadow =
-          '0 0 0 1.5px rgba(99,102,241,0.55),0 2px 10px rgba(0,0,0,0.45)';
+        badge.style.display = 'flex';
+        badge.style.alignItems = 'center';
+        badge.style.justifyContent = 'center';
 
-        const img = document.createElement('img');
-        img.src = chrome.runtime.getURL('icons/icon48.png');
-        img.style.cssText =
-          'width:' + SIZE + 'px;height:' + SIZE + 'px;display:block;' +
-          'animation:ai-pt-spin 0.85s linear infinite;';
-        badge.appendChild(img);
+        badge.appendChild(makeRingSpinner(SIZE));
       } else {
         // Fallback: plain text toast when no element coordinates are available
         badge.style.cssText +=
