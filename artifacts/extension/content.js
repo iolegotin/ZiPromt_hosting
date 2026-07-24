@@ -294,7 +294,7 @@
         '<a id="ai-pt-verify-link" href="https://zipromt.ru/dashboard" target="_blank" ' +
           'style="flex:1;display:block;text-align:center;padding:9px;' +
           'background:linear-gradient(135deg,#b45309,#d97706);color:#fff;' +
-          'border-radius:8px;font-size:12px;font-weight:700;text-decoration:none">Личный кабинет →</a>' +
+          'border-radius:8px;font-size:12px;font-weight:700;text-decoration:none">Личный кабинет и подписка →</a>' +
         '<button id="ai-pt-verify-close" ' +
           'style="padding:9px 12px;background:#1e1035;border:1px solid #3a2060;border-radius:8px;' +
           'color:#8080b0;font-size:11px;cursor:pointer;white-space:nowrap">Закрыть</button>' +
@@ -328,7 +328,7 @@
         '<a id="ai-pt-limit-link" href="https://zipromt.ru/dashboard" target="_blank" ' +
           'style="flex:1;display:block;text-align:center;padding:8px;' +
           'background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;' +
-          'border-radius:8px;font-size:12px;font-weight:700;text-decoration:none">Личный кабинет →</a>' +
+          'border-radius:8px;font-size:12px;font-weight:700;text-decoration:none">Личный кабинет и подписка →</a>' +
         '<button id="ai-pt-limit-close" ' +
           'style="padding:8px 10px;background:#1e1035;border:1px solid #3a2060;border-radius:8px;' +
           'color:#8080b0;font-size:11px;cursor:pointer;white-space:nowrap">Закрыть</button>' +
