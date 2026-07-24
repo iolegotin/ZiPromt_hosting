@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./auth";
@@ -25,6 +25,7 @@ export const paymentsTable = pgTable(
     plan: varchar("plan").$type<"monthly" | "annual">().notNull().default("monthly"),
     tBankPaymentId: varchar("tbank_payment_id"),
     paymentUrl: text("payment_url"),
+    appliedPromoCodeId: varchar("applied_promo_code_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
   },
@@ -44,6 +45,16 @@ export const appSettingsTable = pgTable("app_settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
 
+export const promoCodesTable = pgTable("promo_codes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  code: varchar("code", { length: 64 }).notNull().unique(),
+  discountPriceRub: integer("discount_price_rub").notNull(),
+  maxUses: integer("max_uses"),
+  usesCount: integer("uses_count").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const insertPaymentSchema = createInsertSchema(paymentsTable).omit({
   id: true,
   createdAt: true,
@@ -56,3 +67,5 @@ export type InsertPayment = z.infer<typeof insertPaymentSchema>;
 export type Payment = typeof paymentsTable.$inferSelect;
 
 export type AppSetting = typeof appSettingsTable.$inferSelect;
+
+export type PromoCode = typeof promoCodesTable.$inferSelect;

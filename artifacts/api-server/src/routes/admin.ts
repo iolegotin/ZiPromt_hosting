@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { usersTable, paymentsTable, appSettingsTable } from "@workspace/db/schema";
+import { usersTable, paymentsTable, appSettingsTable, promoCodesTable } from "@workspace/db/schema";
 import { eq, ilike, or, desc, count, sql } from "drizzle-orm";
 import { requireAdmin } from "../middlewares/jwtMiddleware.js";
 import { getSettings, setSetting } from "../lib/settings.js";
@@ -293,6 +293,71 @@ router.patch("/admin/settings", async (req, res) => {
 
   const settings = await getSettings();
   res.json({ settings });
+});
+
+// ── Promo codes ───────────────────────────────────────────────────────────
+
+router.get("/admin/promo-codes", async (_req, res) => {
+  const codes = await db
+    .select()
+    .from(promoCodesTable)
+    .orderBy(desc(promoCodesTable.createdAt));
+  res.json({ codes });
+});
+
+const createPromoSchema = z.object({
+  code: z.string().min(1).max(64).transform((s) => s.trim().toUpperCase()),
+  discountPriceRub: z.number().int().min(1),
+  maxUses: z.number().int().min(1).nullable().optional(),
+});
+
+router.post("/admin/promo-codes", async (req, res) => {
+  const parsed = createPromoSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Ошибка валидации" });
+    return;
+  }
+
+  const { code, discountPriceRub, maxUses } = parsed.data;
+
+  try {
+    const [promo] = await db
+      .insert(promoCodesTable)
+      .values({ code, discountPriceRub, maxUses: maxUses ?? null })
+      .returning();
+    res.json({ promo });
+  } catch (err: unknown) {
+    const isUnique =
+      typeof err === "object" && err !== null && "code" in err && (err as { code: unknown }).code === "23505";
+    if (isUnique) {
+      res.status(409).json({ error: "Промо-код с таким именем уже существует" });
+    } else {
+      throw err;
+    }
+  }
+});
+
+router.patch("/admin/promo-codes/:id", async (req, res) => {
+  const { id } = req.params;
+  const { isActive } = req.body as { isActive?: boolean };
+
+  if (typeof isActive !== "boolean") {
+    res.status(400).json({ error: "isActive обязателен (boolean)" });
+    return;
+  }
+
+  const [promo] = await db
+    .update(promoCodesTable)
+    .set({ isActive })
+    .where(eq(promoCodesTable.id, id))
+    .returning();
+
+  if (!promo) {
+    res.status(404).json({ error: "Промо-код не найден" });
+    return;
+  }
+
+  res.json({ promo });
 });
 
 router.get("/admin/settings/tbank-status", (_req, res) => {

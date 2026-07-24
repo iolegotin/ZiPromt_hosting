@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import {
   Zap, Search, Users, CreditCard, Calendar,
   ChevronLeft, ChevronRight, X, Check, LogOut, Settings,
-  CheckCircle2, XCircle, Trash2, RefreshCw, Eye,
+  CheckCircle2, XCircle, Trash2, RefreshCw, Eye, Tag,
 } from "lucide-react";
 
 interface AdminUser {
@@ -99,7 +99,17 @@ interface TBankStatus {
   TBANK_API_URL: boolean;
 }
 
-type Tab = "users" | "payments" | "settings";
+interface PromoCode {
+  id: string;
+  code: string;
+  discountPriceRub: number;
+  maxUses: number | null;
+  usesCount: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+type Tab = "users" | "payments" | "settings" | "promo";
 
 function formatDate(iso: string | null) {
   if (!iso) return "—";
@@ -178,6 +188,17 @@ export default function Admin() {
   const [paymentsLoading, setPaymentsLoading] = useState(false);
   const [activatingUserId, setActivatingUserId] = useState<string | null>(null);
 
+  // Promo codes tab state
+  const [promoCodes, setPromoCodes] = useState<PromoCode[]>([]);
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoCreateCode, setPromoCreateCode] = useState("");
+  const [promoCreatePrice, setPromoCreatePrice] = useState("");
+  const [promoCreateMaxUses, setPromoCreateMaxUses] = useState("");
+  const [promoCreating, setPromoCreating] = useState(false);
+  const [promoCreateError, setPromoCreateError] = useState("");
+  const [promoCreateSuccess, setPromoCreateSuccess] = useState(false);
+  const [promoToggling, setPromoToggling] = useState<string | null>(null);
+
   // Settings tab state
   const [settingsForm, setSettingsForm] = useState<AppSettings>({
     subscription_price_rub: "299",
@@ -246,6 +267,19 @@ export default function Admin() {
     }
   }, []);
 
+  const loadPromoCodes = useCallback(async () => {
+    setPromoLoading(true);
+    try {
+      const res = await apiFetch("/admin/promo-codes");
+      if (res.ok) {
+        const data = await res.json();
+        setPromoCodes(data.codes);
+      }
+    } finally {
+      setPromoLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!isLoading) {
       if (!user) { setLocation("/login"); return; }
@@ -265,6 +299,52 @@ export default function Admin() {
   useEffect(() => {
     if (user?.isAdmin && activeTab === "settings") loadSettings();
   }, [user, activeTab, loadSettings]);
+
+  useEffect(() => {
+    if (user?.isAdmin && activeTab === "promo") loadPromoCodes();
+  }, [user, activeTab, loadPromoCodes]);
+
+  async function createPromoCode(e: React.FormEvent) {
+    e.preventDefault();
+    setPromoCreating(true);
+    setPromoCreateError("");
+    setPromoCreateSuccess(false);
+    try {
+      const res = await apiFetch("/admin/promo-codes", {
+        method: "POST",
+        body: JSON.stringify({
+          code: promoCreateCode,
+          discountPriceRub: parseInt(promoCreatePrice, 10),
+          maxUses: promoCreateMaxUses ? parseInt(promoCreateMaxUses, 10) : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setPromoCreateError(data.error ?? "Ошибка создания"); return; }
+      setPromoCodes((prev) => [data.promo, ...prev]);
+      setPromoCreateCode("");
+      setPromoCreatePrice("");
+      setPromoCreateMaxUses("");
+      setPromoCreateSuccess(true);
+      setTimeout(() => setPromoCreateSuccess(false), 3000);
+    } finally {
+      setPromoCreating(false);
+    }
+  }
+
+  async function togglePromoCode(id: string, isActive: boolean) {
+    setPromoToggling(id);
+    try {
+      const res = await apiFetch(`/admin/promo-codes/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ isActive }),
+      });
+      if (res.ok) {
+        setPromoCodes((prev) => prev.map((c) => (c.id === id ? { ...c, isActive } : c)));
+      }
+    } finally {
+      setPromoToggling(null);
+    }
+  }
 
   async function openDetail(userId: string) {
     setDetailLoading(true);
@@ -423,6 +503,7 @@ export default function Admin() {
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     { id: "users", label: "Пользователи", icon: <Users className="w-4 h-4" /> },
     { id: "payments", label: "Платежи", icon: <CreditCard className="w-4 h-4" /> },
+    { id: "promo", label: "Промо-коды", icon: <Tag className="w-4 h-4" /> },
     { id: "settings", label: "Настройки", icon: <Settings className="w-4 h-4" /> },
   ];
 
@@ -746,6 +827,152 @@ export default function Admin() {
               )}
             </div>
           </>
+        )}
+
+        {/* Promo codes tab */}
+        {activeTab === "promo" && (
+          <div className="space-y-6 max-w-2xl">
+            {/* Create promo code form */}
+            <div className="bg-card border border-white/5 rounded-xl p-6 space-y-4">
+              <h2 className="font-semibold text-sm">Создать промо-код</h2>
+              <form onSubmit={createPromoCode} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-1">
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Код</label>
+                    <input
+                      type="text"
+                      value={promoCreateCode}
+                      onChange={(e) => setPromoCreateCode(e.target.value.toUpperCase())}
+                      placeholder="SUMMER50"
+                      maxLength={64}
+                      required
+                      className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm font-mono tracking-widest uppercase outline-none focus:border-primary/50 transition-colors"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Цена (₽/мес)</label>
+                    <input
+                      type="number"
+                      value={promoCreatePrice}
+                      onChange={(e) => setPromoCreatePrice(e.target.value)}
+                      placeholder="149"
+                      min={1}
+                      required
+                      className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Лимит использований</label>
+                    <input
+                      type="number"
+                      value={promoCreateMaxUses}
+                      onChange={(e) => setPromoCreateMaxUses(e.target.value)}
+                      placeholder="∞ без лимита"
+                      min={1}
+                      className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
+                    />
+                  </div>
+                </div>
+
+                {promoCreateError && <p className="text-xs text-red-400">{promoCreateError}</p>}
+
+                <button
+                  type="submit"
+                  disabled={promoCreating}
+                  className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-lg hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                >
+                  {promoCreating ? (
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : promoCreateSuccess ? (
+                    <><Check className="w-4 h-4" /> Создан</>
+                  ) : (
+                    "Создать"
+                  )}
+                </button>
+              </form>
+            </div>
+
+            {/* Promo codes list */}
+            <div className="bg-card border border-white/5 rounded-xl overflow-hidden">
+              <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">
+                  {promoCodes.length > 0 ? `${promoCodes.length} кодов` : "Нет промо-кодов"}
+                </span>
+                <button
+                  onClick={loadPromoCodes}
+                  disabled={promoLoading}
+                  className="p-1.5 rounded hover:bg-white/10 disabled:opacity-50 transition-colors text-muted-foreground"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${promoLoading ? "animate-spin" : ""}`} />
+                </button>
+              </div>
+
+              {promoLoading && promoCodes.length === 0 ? (
+                <div className="flex items-center justify-center py-12">
+                  <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                </div>
+              ) : promoCodes.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground text-sm">Промо-коды ещё не созданы</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-muted-foreground border-b border-white/5">
+                        <th className="px-4 py-2.5 font-medium">Код</th>
+                        <th className="px-4 py-2.5 font-medium">Цена</th>
+                        <th className="px-4 py-2.5 font-medium">Использований</th>
+                        <th className="px-4 py-2.5 font-medium">Статус</th>
+                        <th className="px-4 py-2.5 font-medium">Создан</th>
+                        <th className="px-4 py-2.5" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {promoCodes.map((pc) => (
+                        <tr key={pc.id} className="border-b border-white/5 last:border-0 hover:bg-white/2 transition-colors">
+                          <td className="px-4 py-3">
+                            <span className="font-mono text-sm font-semibold tracking-widest">{pc.code}</span>
+                          </td>
+                          <td className="px-4 py-3 font-medium">{pc.discountPriceRub} ₽/мес</td>
+                          <td className="px-4 py-3 text-muted-foreground">
+                            {pc.usesCount}
+                            {pc.maxUses !== null && (
+                              <span className="text-foreground"> / {pc.maxUses}</span>
+                            )}
+                            {pc.maxUses === null && <span className="text-xs ml-1">∞</span>}
+                          </td>
+                          <td className="px-4 py-3">
+                            {pc.isActive ? (
+                              <span className="text-xs font-medium px-2 py-0.5 rounded-full border bg-emerald-500/10 text-emerald-400 border-emerald-500/20">
+                                Активен
+                              </span>
+                            ) : (
+                              <span className="text-xs font-medium px-2 py-0.5 rounded-full border bg-white/5 text-muted-foreground border-white/10">
+                                Отключён
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-muted-foreground">{formatDate(pc.createdAt)}</td>
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              onClick={() => togglePromoCode(pc.id, !pc.isActive)}
+                              disabled={promoToggling === pc.id}
+                              className={`text-xs transition-colors disabled:opacity-50 ${
+                                pc.isActive
+                                  ? "text-red-400 hover:text-red-300"
+                                  : "text-emerald-400 hover:text-emerald-300"
+                              }`}
+                            >
+                              {promoToggling === pc.id ? "..." : pc.isActive ? "Отключить" : "Включить"}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
         )}
 
         {/* Settings tab */}

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import crypto from "crypto";
 import { db } from "@workspace/db";
-import { paymentsTable, usersTable } from "@workspace/db/schema";
+import { paymentsTable, usersTable, promoCodesTable } from "@workspace/db/schema";
 import { and, desc, eq, gt, gte, inArray, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/jwtMiddleware.js";
 import { getSetting } from "../lib/settings.js";
@@ -62,7 +62,13 @@ router.post("/payments/init", requireAuth, async (req, res) => {
 
   const userId = req.jwtUser!.userId;
   const [user] = await db
-    .select({ id: usersTable.id, email: usersTable.email, subscriptionStatus: usersTable.subscriptionStatus, subscriptionExpiresAt: usersTable.subscriptionExpiresAt })
+    .select({
+      id: usersTable.id,
+      email: usersTable.email,
+      subscriptionStatus: usersTable.subscriptionStatus,
+      subscriptionExpiresAt: usersTable.subscriptionExpiresAt,
+      appliedPromoCode: usersTable.appliedPromoCode,
+    })
     .from(usersTable)
     .where(eq(usersTable.id, userId))
     .limit(1);
@@ -72,9 +78,30 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     return;
   }
 
+  // Resolve promo code price (monthly only) — clear applied code after resolving
+  let appliedPromoCodeId: string | null = null;
+  let promoDiscountPriceRub: number | null = null;
+
+  if (plan === "monthly" && user.appliedPromoCode) {
+    const [promoCode] = await db
+      .select({ id: promoCodesTable.id, discountPriceRub: promoCodesTable.discountPriceRub, isActive: promoCodesTable.isActive, maxUses: promoCodesTable.maxUses, usesCount: promoCodesTable.usesCount })
+      .from(promoCodesTable)
+      .where(eq(promoCodesTable.id, user.appliedPromoCode))
+      .limit(1);
+
+    if (promoCode && promoCode.isActive && (promoCode.maxUses === null || promoCode.usesCount < promoCode.maxUses)) {
+      appliedPromoCodeId = promoCode.id;
+      promoDiscountPriceRub = promoCode.discountPriceRub;
+    }
+
+    // Always clear the applied code from the user — it's a one-shot per payment
+    await db.update(usersTable).set({ appliedPromoCode: null }).where(eq(usersTable.id, userId));
+  }
+
   const priceStr = await getSetting("subscription_price_rub");
-  const monthlyKopecks = Math.round(parseFloat(priceStr) * 100);
-  const amountKopecks = plan === "annual" ? monthlyKopecks * 8 : monthlyKopecks;
+  const monthlyRub = promoDiscountPriceRub !== null ? promoDiscountPriceRub : parseFloat(priceStr);
+  const monthlyKopecks = Math.round(monthlyRub * 100);
+  const amountKopecks = plan === "annual" ? Math.round(parseFloat(priceStr) * 100) * 8 : monthlyKopecks;
   const shopName = await getSetting("shop_name");
 
   // Compute the predicted subscription end date so the frontend can show it immediately
@@ -149,7 +176,7 @@ router.post("/payments/init", requireAuth, async (req, res) => {
     const orderId = generateOrderId();
     const [newPayment] = await tx
       .insert(paymentsTable)
-      .values({ userId, orderId, amount: amountKopecks, currency: "RUB", status: "pending", plan })
+      .values({ userId, orderId, amount: amountKopecks, currency: "RUB", status: "pending", plan, appliedPromoCodeId })
       .returning({ id: paymentsTable.id, orderId: paymentsTable.orderId });
 
     return { kind: "new", paymentId: newPayment.id, orderId: newPayment.orderId, tBankIdsToCancel };
@@ -422,6 +449,14 @@ router.post("/payments/callback", async (req, res) => {
       .update(usersTable)
       .set(updateFields)
       .where(eq(usersTable.id, payment.userId));
+
+    // Increment promo code usage count if one was applied to this payment
+    if (payment.appliedPromoCodeId) {
+      await db
+        .update(promoCodesTable)
+        .set({ usesCount: sql`${promoCodesTable.usesCount} + 1` })
+        .where(eq(promoCodesTable.id, payment.appliedPromoCodeId));
+    }
 
     res.json({ ok: true });
     return;

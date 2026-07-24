@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
-import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, RefreshCw, MessageCircle } from "lucide-react";
+import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, RefreshCw, MessageCircle, Tag } from "lucide-react";
 
 const DAILY_LIMIT = 10;
 
@@ -20,6 +20,11 @@ export default function Dashboard() {
   const [pricePerMonthAnnual, setPricePerMonthAnnual] = useState("241");
   const [trialActivating, setTrialActivating] = useState(false);
   const [trialError, setTrialError] = useState("");
+  const [promoInput, setPromoInput] = useState("");
+  const [promoApplying, setPromoApplying] = useState(false);
+  const [promoError, setPromoError] = useState("");
+  const [promoSuccess, setPromoSuccess] = useState("");
+  const [promoDiscountPrice, setPromoDiscountPrice] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) setAutoRenew(user.autoRenew ?? false);
@@ -78,6 +83,45 @@ export default function Dashboard() {
     } finally {
       setTrialActivating(false);
     }
+  }
+
+  async function handleApplyPromo() {
+    const code = promoInput.trim();
+    if (!code) return;
+    setPromoApplying(true);
+    setPromoError("");
+    setPromoSuccess("");
+    try {
+      const res = await apiFetch("/promo/apply", {
+        method: "POST",
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPromoError(data.error ?? "Ошибка применения кода");
+        return;
+      }
+      setPromoDiscountPrice(String(data.discountPriceRub));
+      setPromoSuccess(`Промо-код применён — цена ${data.discountPriceRub} ₽/мес`);
+      setPriceMonthly(String(data.discountPriceRub));
+    } catch {
+      setPromoError("Ошибка соединения. Попробуйте позже.");
+    } finally {
+      setPromoApplying(false);
+    }
+  }
+
+  async function handleClearPromo() {
+    setPromoDiscountPrice(null);
+    setPromoSuccess("");
+    setPromoInput("");
+    setPromoError("");
+    apiFetch("/promo/apply", { method: "DELETE" }).catch(() => {});
+    // Restore original price
+    apiFetch("/settings/public")
+      .then((r) => r.json())
+      .then((d) => { if (d.subscriptionPriceRub) setPriceMonthly(d.subscriptionPriceRub); })
+      .catch(() => {});
   }
 
   async function handlePay(plan: "monthly" | "annual") {
@@ -536,6 +580,56 @@ export default function Dashboard() {
             {payUnavailable && (
               <p className="text-center text-xs text-muted-foreground">Подключаем Т-Банк Эквайринг — скоро откроем оплату</p>
             )}
+          </div>
+        )}
+
+        {/* Promo code input — shown when user is not yet subscribed (free / trial / expired) */}
+        {!isActiveSub && (
+          <div className="bg-card border border-white/5 rounded-2xl p-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <Tag className="w-4 h-4 text-muted-foreground" />
+              <h2 className="font-semibold text-sm">Промо-код</h2>
+            </div>
+
+            {promoDiscountPrice ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-sm text-emerald-400">
+                  <CheckCircle className="w-4 h-4 shrink-0" />
+                  <span>{promoSuccess}</span>
+                </div>
+                <button
+                  onClick={handleClearPromo}
+                  className="text-xs text-muted-foreground hover:text-foreground transition-colors underline underline-offset-2"
+                >
+                  Убрать промо-код
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={promoInput}
+                  onChange={(e) => { setPromoInput(e.target.value.toUpperCase()); setPromoError(""); }}
+                  onKeyDown={(e) => e.key === "Enter" && handleApplyPromo()}
+                  placeholder="Введите код"
+                  maxLength={64}
+                  className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors font-mono uppercase tracking-widest placeholder:normal-case placeholder:tracking-normal placeholder:text-muted-foreground"
+                />
+                <button
+                  onClick={handleApplyPromo}
+                  disabled={promoApplying || !promoInput.trim()}
+                  className="px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5 shrink-0"
+                >
+                  {promoApplying ? (
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    "Применить"
+                  )}
+                </button>
+              </div>
+            )}
+
+            {promoError && <p className="text-xs text-red-400">{promoError}</p>}
           </div>
         )}
 
