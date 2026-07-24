@@ -166,7 +166,7 @@ async function callQwen3(text: string): Promise<string> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "qwen3-235b-a22b",
+        model: "qwen3-30b-a3b",
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: text },
