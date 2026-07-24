@@ -18,6 +18,8 @@ export default function Dashboard() {
   const [priceMonthly, setPriceMonthly] = useState("290");
   const [priceAnnual, setPriceAnnual] = useState("2900");
   const [pricePerMonthAnnual, setPricePerMonthAnnual] = useState("241");
+  const [origPriceMonthly, setOrigPriceMonthly] = useState("290");
+  const [origPriceAnnual, setOrigPriceAnnual] = useState("2900");
   const [trialActivating, setTrialActivating] = useState(false);
   const [trialError, setTrialError] = useState("");
   const [promoInput, setPromoInput] = useState("");
@@ -55,8 +57,8 @@ export default function Dashboard() {
     apiFetch("/settings/public")
       .then((r) => r.json())
       .then((d) => {
-        if (d.subscriptionPriceRub) setPriceMonthly(d.subscriptionPriceRub);
-        if (d.subscriptionPriceAnnualRub) setPriceAnnual(d.subscriptionPriceAnnualRub);
+        if (d.subscriptionPriceRub) { setPriceMonthly(d.subscriptionPriceRub); setOrigPriceMonthly(d.subscriptionPriceRub); }
+        if (d.subscriptionPriceAnnualRub) { setPriceAnnual(d.subscriptionPriceAnnualRub); setOrigPriceAnnual(d.subscriptionPriceAnnualRub); }
         if (d.subscriptionPricePerMonthAnnualRub) setPricePerMonthAnnual(d.subscriptionPricePerMonthAnnualRub);
       })
       .catch(() => {});
@@ -539,8 +541,14 @@ export default function Dashboard() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="bg-[#0A0A0F] border border-white/10 rounded-xl p-4 flex flex-col">
                 <div className="flex-1">
-                  <div className="text-xs text-muted-foreground mb-1">На месяц</div>
-                  <div className="text-xl font-bold">{priceMonthly} <span className="text-sm font-normal text-muted-foreground">₽</span></div>
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <div className="text-xs text-muted-foreground">На месяц</div>
+                    {promoDiscountPrice && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-400 border border-orange-500/25">Promo</span>}
+                  </div>
+                  <div className="text-xl font-bold">
+                    {promoDiscountPrice && <span className="text-sm font-normal text-muted-foreground line-through mr-1">{origPriceMonthly}</span>}
+                    {priceMonthly} <span className="text-sm font-normal text-muted-foreground">₽</span>
+                  </div>
                 </div>
                 {payUnavailable ? (
                   <button disabled className="mt-3 h-9 rounded-lg bg-white/5 text-sm opacity-60 cursor-not-allowed">Скоро</button>
@@ -556,12 +564,16 @@ export default function Dashboard() {
               </div>
               <div className="bg-[#0A0A0F] border border-primary/40 rounded-xl p-4 flex flex-col shadow-[0_0_20px_-8px_rgba(0,240,255,0.12)]">
                 <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <div className="text-xs text-muted-foreground">На год</div>
                     <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/25">2 мес. бесплатно</span>
+                    {promoDiscountPrice && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-400 border border-orange-500/25">Promo</span>}
                   </div>
-                  <div className="text-xl font-bold">{Number(priceAnnual).toLocaleString("ru-RU")} <span className="text-sm font-normal text-muted-foreground">₽</span></div>
-                  <div className="text-xs text-muted-foreground mt-0.5">{pricePerMonthAnnual} ₽/мес</div>
+                  <div className="text-xl font-bold">
+                    {promoDiscountPrice && <span className="text-sm font-normal text-muted-foreground line-through mr-1">{Number(origPriceAnnual).toLocaleString("ru-RU")}</span>}
+                    {promoDiscountPrice ? Number(promoDiscountPrice) * 10 : Number(priceAnnual).toLocaleString("ru-RU")} <span className="text-sm font-normal text-muted-foreground">₽</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-0.5">{promoDiscountPrice ? promoDiscountPrice : pricePerMonthAnnual} ₽/мес</div>
                 </div>
                 {payUnavailable ? (
                   <button disabled className="mt-3 h-9 rounded-lg bg-primary/40 text-sm opacity-60 cursor-not-allowed">Скоро</button>
@@ -588,8 +600,14 @@ export default function Dashboard() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="bg-[#0A0A0F] border border-white/10 rounded-2xl p-5 flex flex-col">
                 <div className="flex-1">
-                  <div className="text-sm text-muted-foreground mb-1">На месяц</div>
-                  <div className="text-2xl font-bold">{priceMonthly} <span className="text-base font-normal text-muted-foreground">₽</span></div>
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <div className="text-sm text-muted-foreground">На месяц</div>
+                    {promoDiscountPrice && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-400 border border-orange-500/25">Promo</span>}
+                  </div>
+                  <div className="text-2xl font-bold">
+                    {promoDiscountPrice && <span className="text-base font-normal text-muted-foreground line-through mr-1">{origPriceMonthly}</span>}
+                    {priceMonthly} <span className="text-base font-normal text-muted-foreground">₽</span>
+                  </div>
                 </div>
                 {payUnavailable ? (
                   <button disabled className="mt-4 h-10 rounded-lg bg-white/5 text-sm opacity-60 cursor-not-allowed">Скоро</button>
@@ -605,12 +623,16 @@ export default function Dashboard() {
               </div>
               <div className="bg-[#0A0A0F] border border-primary/40 rounded-2xl p-5 flex flex-col shadow-[0_0_30px_-10px_rgba(0,240,255,0.12)]">
                 <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <div className="text-sm text-muted-foreground">На год</div>
                     <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/25">4 месяца бесплатно</span>
+                    {promoDiscountPrice && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-400 border border-orange-500/25">Promo</span>}
                   </div>
-                  <div className="text-2xl font-bold">{Number(priceAnnual).toLocaleString("ru-RU")} <span className="text-base font-normal text-muted-foreground">₽</span></div>
-                  <div className="text-xs text-muted-foreground mt-0.5">{pricePerMonthAnnual} ₽/мес</div>
+                  <div className="text-2xl font-bold">
+                    {promoDiscountPrice && <span className="text-base font-normal text-muted-foreground line-through mr-1">{Number(origPriceAnnual).toLocaleString("ru-RU")}</span>}
+                    {promoDiscountPrice ? Number(promoDiscountPrice) * 10 : Number(priceAnnual).toLocaleString("ru-RU")} <span className="text-base font-normal text-muted-foreground">₽</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-0.5">{promoDiscountPrice ? promoDiscountPrice : pricePerMonthAnnual} ₽/мес</div>
                 </div>
                 {payUnavailable ? (
                   <button disabled className="mt-4 h-10 rounded-lg bg-primary/40 text-sm opacity-60 cursor-not-allowed">Скоро</button>
