@@ -49,6 +49,7 @@ const PLATFORMS = [
 export default function Landing() {
   const { isAuthenticated } = useAuth();
   const [price, setPrice] = useState("299");
+  const [basePrice, setBasePrice] = useState("290");
   const [priceAnnual, setPriceAnnual] = useState("2990");
   const [pricePerMonth, setPricePerMonth] = useState("249");
 
@@ -57,11 +58,14 @@ export default function Landing() {
       .then((r) => r.json())
       .then((d) => {
         if (d.subscriptionPriceRub) setPrice(d.subscriptionPriceRub);
+        if (d.subscriptionBasePriceRub) setBasePrice(d.subscriptionBasePriceRub);
         if (d.subscriptionPriceAnnualRub) setPriceAnnual(d.subscriptionPriceAnnualRub);
         if (d.subscriptionPricePerMonthAnnualRub) setPricePerMonth(d.subscriptionPricePerMonthAnnualRub);
       })
       .catch(() => {});
   }, []);
+
+  const isPromo = Number(price) < Number(basePrice);
 
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden selection:bg-primary/30 selection:text-primary">
@@ -566,6 +570,16 @@ export default function Landing() {
               className="p-8 rounded-2xl bg-card border border-white/10 flex flex-col"
             >
               <div className="text-sm font-semibold text-muted-foreground mb-6">На месяц</div>
+
+              {isPromo && (
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-base text-muted-foreground line-through">{basePrice} ₽</span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 text-[11px] font-bold uppercase tracking-wide">
+                    Promo
+                  </span>
+                </div>
+              )}
+
               <div className="flex items-end gap-2 mb-2">
                 <span className="text-5xl font-bold">{price}</span>
                 <span className="text-xl font-bold text-muted-foreground mb-1">₽</span>
