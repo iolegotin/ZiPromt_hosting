@@ -2,14 +2,31 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
-import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, RefreshCw, MessageCircle, Tag } from "lucide-react";
+import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, RefreshCw, MessageCircle, Tag, TrendingUp } from "lucide-react";
 
 const DAILY_LIMIT = 10;
+
+// Token density estimates (GPT cl100k_base tokeniser)
+const CHARS_PER_TOKEN_RU = 2; // Cyrillic: ~2 chars / token
+const CHARS_PER_TOKEN_EN = 4; // Latin:    ~4 chars / token
+
+interface TokenStats {
+  totalCharsInput: number;
+  totalCharsOutput: number;
+  totalTranslations: number;
+}
+
+function formatTokenCount(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000)     return `${(n / 1_000).toFixed(1)}K`;
+  return String(n);
+}
 
 export default function Dashboard() {
   const { user, isLoading, isAuthenticated, logout, refetch } = useAuth();
   const [, setLocation] = useLocation();
   const [resendStatus, setResendStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [tokenStats, setTokenStats] = useState<TokenStats | null>(null);
   const [payingPlan, setPayingPlan] = useState<"monthly" | "annual" | null>(null);
   const [payError, setPayError] = useState("");
   const [payUnavailable, setPayUnavailable] = useState(false);
@@ -50,6 +67,14 @@ export default function Dashboard() {
     }, msUntilRefetch);
     return () => clearTimeout(timer);
   }, [user?.subscriptionExpiresAt, refetch]);
+
+  useEffect(() => {
+    if (!user) return;
+    apiFetch("/stats/tokens")
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => { if (d) setTokenStats(d); })
+      .catch(() => {});
+  }, [user]);
 
   useEffect(() => {
     apiFetch("/settings/public")
@@ -465,6 +490,66 @@ export default function Dashboard() {
           )}
         </div>
 
+
+        {/* Token efficiency stats card */}
+        {tokenStats && tokenStats.totalTranslations > 0 && (() => {
+          const tokensEn  = Math.round(tokenStats.totalCharsOutput / CHARS_PER_TOKEN_EN);
+          const tokensRu  = Math.round(tokenStats.totalCharsInput  / CHARS_PER_TOKEN_RU);
+          const saved     = Math.max(0, tokensRu - tokensEn);
+          const savingsPct = tokensRu > 0 ? Math.round((saved / tokensRu) * 100) : 0;
+          const expansion  = tokensEn > 0 ? Math.round((tokensRu / tokensEn - 1) * 100) : 0;
+          return (
+            <div className="bg-card border border-white/5 rounded-2xl p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold">Эффективность промтов</h2>
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20">
+                  <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-xs font-semibold text-emerald-400">+{expansion}% контекст</span>
+                </div>
+              </div>
+
+              {/* Main metrics row */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-white/3 rounded-xl p-4 space-y-1">
+                  <p className="text-xs text-muted-foreground">Токенов использовано</p>
+                  <p className="text-2xl font-bold tracking-tight">{formatTokenCount(tokensEn)}</p>
+                  <p className="text-[11px] text-muted-foreground/60">оптимизированные промты</p>
+                </div>
+                <div className="bg-white/3 rounded-xl p-4 space-y-1">
+                  <p className="text-xs text-muted-foreground">Было бы на русском</p>
+                  <p className="text-2xl font-bold tracking-tight text-muted-foreground">{formatTokenCount(tokensRu)}</p>
+                  <p className="text-[11px] text-muted-foreground/60">без оптимизации</p>
+                </div>
+              </div>
+
+              {/* Savings bar */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">Экономия токенов</span>
+                  <span className="font-semibold text-emerald-400">
+                    −{formatTokenCount(saved)} ({savingsPct}%)
+                  </span>
+                </div>
+                <div className="h-2 bg-white/5 rounded-full overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400 transition-all"
+                    style={{ width: `${Math.min(savingsPct, 100)}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Footer stat */}
+              <div className="flex items-center justify-between border-t border-white/5 pt-3">
+                <span className="text-xs text-muted-foreground">
+                  Всего оптимизировано промтов
+                </span>
+                <span className="text-sm font-semibold">
+                  {tokenStats.totalTranslations.toLocaleString("ru-RU")}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Trial payment block — shown for all trial states and post-trial */}
         {(isActiveTrial || isExpiredTrial) ? (

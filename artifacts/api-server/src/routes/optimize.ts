@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { paymentsTable, usersTable } from "@workspace/db/schema";
+import { paymentsTable, usersTable, userTokenStatsTable } from "@workspace/db/schema";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/jwtMiddleware.js";
 import { getSetting } from "../lib/settings.js";
@@ -375,22 +375,46 @@ router.post("/optimize", requireAuth, async (req, res) => {
   }
 
   // ── Increment counters ────────────────────────────────────────────────────
-  const [updated] = await db
-    .update(usersTable)
-    .set(
-      needsDailyReset
-        ? {
-            dailyTranslationsUsed: 1,
-            dailyTranslationsResetAt: now,
-          }
-        : {
-            dailyTranslationsUsed: sql`${usersTable.dailyTranslationsUsed} + 1`,
-          }
-    )
-    .where(eq(usersTable.id, userId))
-    .returning({
-      dailyTranslationsUsed: usersTable.dailyTranslationsUsed,
-    });
+  const inputLen  = text.trim().length;
+  const outputLen = result.length;
+
+  const [[updated]] = await Promise.all([
+    db
+      .update(usersTable)
+      .set(
+        needsDailyReset
+          ? {
+              dailyTranslationsUsed: 1,
+              dailyTranslationsResetAt: now,
+            }
+          : {
+              dailyTranslationsUsed: sql`${usersTable.dailyTranslationsUsed} + 1`,
+            }
+      )
+      .where(eq(usersTable.id, userId))
+      .returning({
+        dailyTranslationsUsed: usersTable.dailyTranslationsUsed,
+      }),
+
+    // Upsert token-efficiency stats for this user
+    db
+      .insert(userTokenStatsTable)
+      .values({
+        userId,
+        totalCharsInput:  inputLen,
+        totalCharsOutput: outputLen,
+        totalTranslations: 1,
+      })
+      .onConflictDoUpdate({
+        target: userTokenStatsTable.userId,
+        set: {
+          totalCharsInput:   sql`${userTokenStatsTable.totalCharsInput}  + ${inputLen}`,
+          totalCharsOutput:  sql`${userTokenStatsTable.totalCharsOutput} + ${outputLen}`,
+          totalTranslations: sql`${userTokenStatsTable.totalTranslations} + 1`,
+          updatedAt: now,
+        },
+      }),
+  ]);
 
   res.json({
     success: true,
