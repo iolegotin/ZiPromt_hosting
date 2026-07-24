@@ -20,8 +20,6 @@ export default function Dashboard() {
   const [pricePerMonthAnnual, setPricePerMonthAnnual] = useState("241");
   const [origPriceMonthly, setOrigPriceMonthly] = useState("290");
   const [origPriceAnnual, setOrigPriceAnnual] = useState("2900");
-  const [trialActivating, setTrialActivating] = useState(false);
-  const [trialError, setTrialError] = useState("");
   const [promoInput, setPromoInput] = useState("");
   const [promoApplying, setPromoApplying] = useState(false);
   const [promoError, setPromoError] = useState("");
@@ -71,24 +69,6 @@ export default function Dashboard() {
       setResendStatus(res.ok ? "sent" : "error");
     } catch {
       setResendStatus("error");
-    }
-  }
-
-  async function handleActivateTrial() {
-    setTrialActivating(true);
-    setTrialError("");
-    try {
-      const res = await apiFetch("/subscription/trial", { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) {
-        setTrialError(data.error ?? "Ошибка активации");
-        return;
-      }
-      await refetch();
-    } catch {
-      setTrialError("Ошибка соединения. Попробуйте позже.");
-    } finally {
-      setTrialActivating(false);
     }
   }
 
@@ -485,37 +465,6 @@ export default function Dashboard() {
           )}
         </div>
 
-        {/* Trial activation (free + never used trial) */}
-        {!isPro && !user.trialUsed && (
-          <div className="bg-card border border-primary/20 rounded-2xl p-6 space-y-4 shadow-[0_0_30px_-10px_rgba(0,240,255,0.08)]">
-            <div>
-              <h2 className="font-semibold">Попробовать Pro бесплатно</h2>
-              <p className="text-sm text-muted-foreground mt-1">
-                3 дня полного доступа — AI оптимизирует и переводит ваши промты на максимуме.
-              </p>
-            </div>
-            <ul className="space-y-1.5">
-              {["AI-оптимизация для каждого промта", "Переводы без дневного лимита", "3 дня без оплаты"].map((f) => (
-                <li key={f} className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <CheckCircle className="w-3.5 h-3.5 text-primary shrink-0" />
-                  {f}
-                </li>
-              ))}
-            </ul>
-            {trialError && <p className="text-xs text-red-400">{trialError}</p>}
-            <button
-              onClick={handleActivateTrial}
-              disabled={trialActivating}
-              className="w-full h-10 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
-            >
-              {trialActivating ? (
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              ) : (
-                "Активировать 3 дня Pro"
-              )}
-            </button>
-          </div>
-        )}
 
         {/* Trial payment block — shown for all trial states and post-trial */}
         {(isActiveTrial || isExpiredTrial) ? (
