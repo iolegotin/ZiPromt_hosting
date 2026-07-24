@@ -3,7 +3,7 @@ import request from "supertest";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { db } from "@workspace/db";
-import { paymentsTable, promoCodesTable, usersTable } from "@workspace/db/schema";
+import { paymentsTable, promoCodesTable, promoCodeUsagesTable, usersTable } from "@workspace/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
 import app from "../app.js";
 import { _testHooks } from "../routes/payments.js";
@@ -3206,5 +3206,119 @@ describe("POST /api/payments/init — invalid applied promo code at payment time
       .limit(1);
     // The code remains on the user since annual doesn't consume it
     expect(updatedUser.appliedPromoCode).toBe(promoCodeId);
+  });
+});
+
+describe("Promo code reuse blocked after pay → refund cycle", () => {
+  const TERMINAL_KEY = "test-terminal-key";
+  const SECRET_KEY = "test-secret-key";
+
+  let userId: string;
+  let authToken: string;
+  let promoCodeId: string;
+  let orderId: string;
+
+  beforeAll(async () => {
+    process.env.SESSION_SECRET = TEST_SECRET;
+    process.env.TBANK_TERMINAL_KEY = TERMINAL_KEY;
+    process.env.TBANK_SECRET_KEY = SECRET_KEY;
+    process.env.TBANK_API_URL = "https://test-tbank.invalid";
+
+    const email = `promo-reuse-refund-${Date.now()}@example.com`;
+    const [user] = await db
+      .insert(usersTable)
+      .values({ email, passwordHash: "irrelevant" })
+      .returning({ id: usersTable.id });
+    userId = user.id;
+    authToken = makeAuthToken(userId, email);
+
+    // Create an active promo code
+    const [promoCode] = await db
+      .insert(promoCodesTable)
+      .values({ code: `REUSE-REFUND-${Date.now()}`, discountPriceRub: 149, isActive: true, maxUses: null, usesCount: 0 })
+      .returning({ id: promoCodesTable.id });
+    promoCodeId = promoCode.id;
+  });
+
+  afterAll(async () => {
+    await db.delete(promoCodeUsagesTable).where(eq(promoCodeUsagesTable.promoCodeId, promoCodeId));
+    await db.delete(promoCodesTable).where(eq(promoCodesTable.id, promoCodeId));
+    await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId));
+    await db.delete(usersTable).where(eq(usersTable.id, userId));
+  });
+
+  it("user cannot reuse a promo code after paying with it and then being refunded", async () => {
+    // ── Step 1: apply the promo code ───────────────────────────────────────────
+    const applyRes = await request(app)
+      .post("/api/promo/apply")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ code: `REUSE-REFUND-${promoCodeId.slice(-8)}` }); // code may differ — use direct DB set instead
+
+    // Apply via DB directly (the code value was generated with Date.now() above;
+    // simpler to set appliedPromoCode directly than reconstruct the exact string)
+    await db
+      .update(usersTable)
+      .set({ appliedPromoCode: promoCodeId })
+      .where(eq(usersTable.id, userId));
+
+    // ── Step 2: insert a pending payment row referencing the promo code ────────
+    orderId = `order_reuse_refund_${Date.now()}`;
+    await db.insert(paymentsTable).values({
+      userId,
+      orderId,
+      amount: 14900,
+      currency: "RUB",
+      status: "pending",
+      plan: "monthly",
+      appliedPromoCodeId: promoCodeId,
+    });
+
+    // ── Step 3: simulate CONFIRMED callback → writes promo_code_usages ─────────
+    process.env.REFUND_DOWNGRADE_DELAY_MS = "0";
+    const confirmedBody = makeCallbackBody(orderId, "CONFIRMED", true, SECRET_KEY, TERMINAL_KEY, "pay-reuse-refund-1");
+    const confirmedRes = await request(app)
+      .post("/api/payments/callback")
+      .send(confirmedBody);
+
+    expect(confirmedRes.status).toBe(200);
+    expect(confirmedRes.body.ok).toBe(true);
+
+    // promo_code_usages should now contain a record for this user + code
+    const [usageAfterPayment] = await db
+      .select({ promoCodeId: promoCodeUsagesTable.promoCodeId })
+      .from(promoCodeUsagesTable)
+      .where(
+        and(
+          eq(promoCodeUsagesTable.promoCodeId, promoCodeId),
+          eq(promoCodeUsagesTable.userId, userId),
+        ),
+      )
+      .limit(1);
+    expect(usageAfterPayment).toBeDefined();
+
+    // ── Step 4: simulate REFUNDED callback ────────────────────────────────────
+    const refundedBody = makeCallbackBody(orderId, "REFUNDED", true, SECRET_KEY, TERMINAL_KEY, "pay-reuse-refund-1");
+    const refundedRes = await request(app)
+      .post("/api/payments/callback")
+      .send(refundedBody);
+
+    expect(refundedRes.status).toBe(200);
+    expect(refundedRes.body.ok).toBe(true);
+
+    // ── Step 5: try to apply the same promo code again ─────────────────────────
+    // Fetch the actual code string from DB
+    const [codeRow] = await db
+      .select({ code: promoCodesTable.code })
+      .from(promoCodesTable)
+      .where(eq(promoCodesTable.id, promoCodeId))
+      .limit(1);
+
+    const reapplyRes = await request(app)
+      .post("/api/promo/apply")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ code: codeRow.code });
+
+    expect(reapplyRes.status).toBe(409);
+    expect(reapplyRes.body.error).toBe("Вы уже использовали этот промо-код");
   });
 });
