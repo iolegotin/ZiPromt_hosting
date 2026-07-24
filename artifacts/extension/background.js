@@ -186,8 +186,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         chrome.runtime.openOptionsPage();
         return { success: true };
       case 'openDashboard': {
-        const apiBase = await getApiBase();
-        chrome.tabs.create({ url: `${apiBase}/dashboard` });
+        chrome.tabs.create({ url: `${DEFAULT_API_BASE}/dashboard` });
         return { success: true };
       }
       case 'resendVerification': {
