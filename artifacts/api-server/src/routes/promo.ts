@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { usersTable, promoCodesTable } from "@workspace/db/schema";
+import { usersTable, promoCodesTable, promoCodeUsagesTable, paymentsTable } from "@workspace/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/jwtMiddleware.js";
 import { z } from "zod/v4";
@@ -40,6 +40,36 @@ router.post("/promo/apply", requireAuth, async (req, res) => {
 
   if (promoCode.maxUses !== null && promoCode.usesCount >= promoCode.maxUses) {
     res.status(409).json({ error: "Промо-код исчерпан" });
+    return;
+  }
+
+  // Check whether this user has already used this promo code
+  // Check both promo_code_usages (new records) and historical payments (pre-rollout)
+  const [existingUsage] = await db
+    .select({ promoCodeId: promoCodeUsagesTable.promoCodeId })
+    .from(promoCodeUsagesTable)
+    .where(
+      and(
+        eq(promoCodeUsagesTable.promoCodeId, promoCode.id),
+        eq(promoCodeUsagesTable.userId, userId),
+      ),
+    )
+    .limit(1);
+
+  const [historicalUsage] = existingUsage ? [] : await db
+    .select({ id: paymentsTable.id })
+    .from(paymentsTable)
+    .where(
+      and(
+        eq(paymentsTable.userId, userId),
+        eq(paymentsTable.appliedPromoCodeId, promoCode.id),
+        eq(paymentsTable.status, "success"),
+      ),
+    )
+    .limit(1);
+
+  if (existingUsage || historicalUsage) {
+    res.status(409).json({ error: "Вы уже использовали этот промо-код" });
     return;
   }
 

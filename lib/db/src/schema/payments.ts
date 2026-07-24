@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, varchar, primaryKey } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./auth";
@@ -54,6 +54,25 @@ export const promoCodesTable = pgTable("promo_codes", {
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const promoCodeUsagesTable = pgTable(
+  "promo_code_usages",
+  {
+    promoCodeId: varchar("promo_code_id")
+      .notNull()
+      .references(() => promoCodesTable.id, { onDelete: "cascade" }),
+    userId: varchar("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.promoCodeId, table.userId] }),
+    index("IDX_promo_code_usages_user_id").on(table.userId),
+  ],
+);
+
+export type PromoCodeUsage = typeof promoCodeUsagesTable.$inferSelect;
 
 export const insertPaymentSchema = createInsertSchema(paymentsTable).omit({
   id: true,

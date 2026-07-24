@@ -1,7 +1,7 @@
 import { Router } from "express";
 import crypto from "crypto";
 import { db } from "@workspace/db";
-import { paymentsTable, usersTable, promoCodesTable } from "@workspace/db/schema";
+import { paymentsTable, usersTable, promoCodesTable, promoCodeUsagesTable } from "@workspace/db/schema";
 import { and, desc, eq, gt, gte, inArray, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/jwtMiddleware.js";
 import { getSetting } from "../lib/settings.js";
@@ -107,6 +107,37 @@ router.post("/payments/init", requireAuth, async (req, res) => {
       // Code was exhausted after the user applied it — clear the stale reference
       await db.update(usersTable).set({ appliedPromoCode: null }).where(eq(usersTable.id, userId));
       res.status(422).json({ error: "Промо-код исчерпан. Пожалуйста, продолжите оплату без промо-кода или воспользуйтесь другим." });
+      return;
+    }
+
+    // Guard against re-use: check promo_code_usages (new records) and historical payments (pre-rollout)
+    const [existingUsage] = await db
+      .select({ promoCodeId: promoCodeUsagesTable.promoCodeId })
+      .from(promoCodeUsagesTable)
+      .where(
+        and(
+          eq(promoCodeUsagesTable.promoCodeId, promoCode.id),
+          eq(promoCodeUsagesTable.userId, userId),
+        ),
+      )
+      .limit(1);
+
+    const [historicalUsage] = existingUsage ? [] : await db
+      .select({ id: paymentsTable.id })
+      .from(paymentsTable)
+      .where(
+        and(
+          eq(paymentsTable.userId, userId),
+          eq(paymentsTable.appliedPromoCodeId, promoCode.id),
+          eq(paymentsTable.status, "success"),
+        ),
+      )
+      .limit(1);
+
+    if (existingUsage || historicalUsage) {
+      // User already used this code — clear the stale applied reference and reject
+      await db.update(usersTable).set({ appliedPromoCode: null }).where(eq(usersTable.id, userId));
+      res.status(422).json({ error: "Вы уже использовали этот промо-код. Пожалуйста, продолжите оплату без промо-кода или воспользуйтесь другим." });
       return;
     }
 
@@ -469,12 +500,18 @@ router.post("/payments/callback", async (req, res) => {
       .set(updateFields)
       .where(eq(usersTable.id, payment.userId));
 
-    // Increment promo code usage count if one was applied to this payment
+    // Increment promo code usage count and record per-user usage if one was applied
     if (payment.appliedPromoCodeId) {
       await db
         .update(promoCodesTable)
         .set({ usesCount: sql`${promoCodesTable.usesCount} + 1` })
         .where(eq(promoCodesTable.id, payment.appliedPromoCodeId));
+
+      // Record that this user has used the code (ignore if already exists — idempotent)
+      await db
+        .insert(promoCodeUsagesTable)
+        .values({ promoCodeId: payment.appliedPromoCodeId, userId: payment.userId })
+        .onConflictDoNothing();
     }
 
     res.json({ ok: true });
