@@ -815,7 +815,7 @@ export default function Admin() {
                 <div className="flex gap-2">
                   {([
                     { value: "deepseek", label: "DeepSeek", sub: "deepseek-chat" },
-                    { value: "qwen3",    label: "Qwen3",    sub: "qwen3-30b-a3b" },
+                    { value: "qwen3",    label: "Qwen3",    sub: "qwen3.5-flash" },
                   ] as const).map(({ value, label, sub }) => (
                     <button
                       key={value}
