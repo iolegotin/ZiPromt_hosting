@@ -19,6 +19,13 @@ export default function PaymentSuccess() {
     sessionStorage.getItem("pendingSubscriptionExpiresAt"),
   );
 
+  // Read the promo discount price stored by Dashboard when a promo code was active.
+  // We keep it in sessionStorage so Dashboard can also show a banner when the user
+  // clicks "Перейти в личный кабинет". We do NOT clear it here.
+  const [promoDiscountPrice] = useState<string | null>(() =>
+    sessionStorage.getItem("pendingPromoDiscountPrice"),
+  );
+
   // Track how many extra polls we have fired after the initial fetch.
   const [pollCount, setPollCount] = useState(0);
 
@@ -94,15 +101,30 @@ export default function PaymentSuccess() {
           </div>
 
           {displayDate && (
+            <div className="bg-card border border-white/5 rounded-xl px-5 py-4 text-sm space-y-2">
+              <div>
+                <span className="text-muted-foreground">Подписка активна до </span>
+                <span className="font-semibold text-foreground">
+                  {new Date(displayDate).toLocaleDateString("ru-RU", {
+                    day: "2-digit",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </span>
+              </div>
+              {promoDiscountPrice && (
+                <div className="border-t border-white/5 pt-2">
+                  <span className="text-muted-foreground">Оплачено по промо-цене </span>
+                  <span className="font-semibold text-emerald-400">{promoDiscountPrice} ₽</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {!displayDate && promoDiscountPrice && (
             <div className="bg-card border border-white/5 rounded-xl px-5 py-4 text-sm">
-              <span className="text-muted-foreground">Подписка активна до </span>
-              <span className="font-semibold text-foreground">
-                {new Date(displayDate).toLocaleDateString("ru-RU", {
-                  day: "2-digit",
-                  month: "long",
-                  year: "numeric",
-                })}
-              </span>
+              <span className="text-muted-foreground">Оплачено по промо-цене </span>
+              <span className="font-semibold text-emerald-400">{promoDiscountPrice} ₽</span>
             </div>
           )}
 

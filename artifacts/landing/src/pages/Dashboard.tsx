@@ -25,6 +25,11 @@ export default function Dashboard() {
   const [promoError, setPromoError] = useState("");
   const [promoSuccess, setPromoSuccess] = useState("");
   const [promoDiscountPrice, setPromoDiscountPrice] = useState<string | null>(null);
+  // Promo price from a recently completed payment — read from sessionStorage once on mount.
+  const [paidPromoPrice, setPaidPromoPrice] = useState<string | null>(() => {
+    const v = sessionStorage.getItem("pendingPromoDiscountPrice");
+    return v;
+  });
 
   useEffect(() => {
     if (user) setAutoRenew(user.autoRenew ?? false);
@@ -153,12 +158,35 @@ export default function Dashboard() {
       if (data.predictedExpiresAt) {
         sessionStorage.setItem("pendingSubscriptionExpiresAt", data.predictedExpiresAt);
       }
+      // Store the promo price so PaymentSuccess and Dashboard can remind the user
+      // of the discounted amount they paid.
+      if (plan === "monthly" && promoDiscountPrice) {
+        sessionStorage.setItem("pendingPromoDiscountPrice", promoDiscountPrice);
+      } else {
+        sessionStorage.removeItem("pendingPromoDiscountPrice");
+      }
       window.location.href = data.paymentUrl;
     } catch {
       setPayError("Ошибка соединения. Попробуйте позже.");
       setPayingPlan(null);
     }
   }
+
+  // Clear the promo price banner key from sessionStorage only after the banner has
+  // actually been shown — i.e., once subscription is confirmed active. If the user
+  // reaches Dashboard before the webhook fires (delayed activation), we leave the
+  // key in place so it appears as soon as the subscription status updates.
+  useEffect(() => {
+    if (!paidPromoPrice || !user) return;
+    const GRACE_MS = 5 * 60 * 1000;
+    const gracedNow = new Date(Date.now() - GRACE_MS);
+    const currentlyActive =
+      user.subscriptionStatus === "active" &&
+      (!user.subscriptionExpiresAt || new Date(user.subscriptionExpiresAt) > gracedNow);
+    if (currentlyActive) {
+      sessionStorage.removeItem("pendingPromoDiscountPrice");
+    }
+  }, [paidPromoPrice, user]);
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -264,6 +292,30 @@ export default function Dashboard() {
           </h1>
           <p className="text-muted-foreground text-sm mt-1">{user.email}</p>
         </div>
+
+        {/* Promo-price success banner — shown once after a promo-code payment */}
+        {paidPromoPrice && isActiveSub && (
+          <div className="flex items-start gap-3 bg-emerald-500/5 border border-emerald-500/20 rounded-2xl p-5">
+            <CheckCircle className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold text-sm text-emerald-300 mb-0.5">Промо-цена применена</div>
+              <div className="text-xs text-muted-foreground">
+                Подписка оформлена по цене{" "}
+                <span className="text-foreground font-medium">{paidPromoPrice} ₽</span> вместо обычной.
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                sessionStorage.removeItem("pendingPromoDiscountPrice");
+                setPaidPromoPrice(null);
+              }}
+              className="text-muted-foreground hover:text-foreground transition-colors text-lg leading-none mt-0.5"
+              aria-label="Закрыть"
+            >
+              ×
+            </button>
+          </div>
+        )}
 
         {/* Email verification banner */}
         {!user.emailVerified && (
