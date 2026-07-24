@@ -426,44 +426,117 @@
 
   // ── UI helpers ────────────────────────────────────────────────────────────
 
-  function showIndicator(state) {
-    const existing = document.getElementById('ai-translator-indicator');
-    if (existing) {
-      notifStack.unregister(existing);
-      existing.remove();
+  // Inject spin keyframe once per page
+  function ensureSpinStyle() {
+    if (document.getElementById('ai-pt-spin-style')) return;
+    const s = document.createElement('style');
+    s.id = 'ai-pt-spin-style';
+    s.textContent = '@keyframes ai-pt-spin{to{transform:rotate(360deg)}}';
+    (document.head || document.documentElement).appendChild(s);
+  }
+
+  // Rect captured when loading starts — reused for done/error badge placement
+  let _indicatorRect = null;
+
+  // state: 'loading' | 'done' | 'error'
+  // inputEl: the textarea/contenteditable being translated (required for 'loading')
+  function showIndicator(state, inputEl) {
+    const prev = document.getElementById('ai-translator-indicator');
+    if (prev) { notifStack.unregister(prev); prev.remove(); }
+
+    const badge = document.createElement('div');
+    badge.id = 'ai-translator-indicator';
+    badge.style.cssText =
+      'position:fixed;z-index:2147483647;pointer-events:none;transition:opacity 0.25s ease;';
+
+    const SIZE = 30;   // px — spinner diameter
+    const PAD  = 7;    // px — inset from element edges
+
+    if (state === 'loading') {
+      // Capture position of the input element right now
+      const rect = inputEl ? inputEl.getBoundingClientRect() : null;
+      _indicatorRect = rect;
+
+      if (rect) {
+        ensureSpinStyle();
+        const top  = Math.round(rect.top  + PAD);
+        const left = Math.round(rect.right - SIZE - PAD);
+
+        badge.style.top    = top  + 'px';
+        badge.style.left   = left + 'px';
+        badge.style.width  = SIZE + 'px';
+        badge.style.height = SIZE + 'px';
+        badge.style.borderRadius = '50%';
+        badge.style.overflow = 'hidden';
+        badge.style.boxShadow =
+          '0 0 0 1.5px rgba(99,102,241,0.55),0 2px 10px rgba(0,0,0,0.45)';
+
+        const img = document.createElement('img');
+        img.src = chrome.runtime.getURL('icons/icon48.png');
+        img.style.cssText =
+          'width:' + SIZE + 'px;height:' + SIZE + 'px;display:block;' +
+          'animation:ai-pt-spin 0.85s linear infinite;';
+        badge.appendChild(img);
+      } else {
+        // Fallback: plain text toast when no element coordinates are available
+        badge.style.cssText +=
+          'bottom:24px;right:24px;padding:9px 15px;border-radius:8px;' +
+          'background:#1a1a2e;color:#e0e0ff;' +
+          'font:500 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;' +
+          'box-shadow:0 4px 12px rgba(0,0,0,0.2)';
+        badge.textContent = 'Переводим...';
+      }
+
+    } else {
+      // done / error: small badge at the same corner as the spinner was
+      const rect = _indicatorRect;
+      const ok   = state === 'done';
+
+      if (rect) {
+        const top  = Math.round(rect.top  + PAD);
+        const left = Math.round(rect.right - SIZE - PAD);
+
+        badge.style.top    = top  + 'px';
+        badge.style.left   = left + 'px';
+        badge.style.width  = SIZE + 'px';
+        badge.style.height = SIZE + 'px';
+        badge.style.borderRadius = '50%';
+        badge.style.display = 'flex';
+        badge.style.alignItems = 'center';
+        badge.style.justifyContent = 'center';
+        badge.style.background = ok ? '#14532d' : '#7f1d1d';
+        badge.style.color = ok ? '#86efac' : '#fca5a5';
+        badge.style.fontSize = '15px';
+        badge.style.fontWeight = 'bold';
+        badge.style.boxShadow =
+          '0 0 0 1.5px ' + (ok ? 'rgba(34,197,94,0.4)' : 'rgba(239,68,68,0.4)') +
+          ',0 2px 10px rgba(0,0,0,0.45)';
+        badge.textContent = ok ? '✓' : '✗';
+      } else {
+        // Fallback toast
+        badge.style.cssText +=
+          'bottom:24px;right:24px;padding:9px 15px;border-radius:8px;' +
+          'font:500 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;' +
+          'box-shadow:0 4px 12px rgba(0,0,0,0.2);' +
+          'background:' + (ok ? '#0f3460' : '#3d0000') + ';' +
+          'color:'       + (ok ? '#a8d8ea' : '#ff8080');
+        badge.textContent = ok ? '✓ Переведено' : '✗ Ошибка';
+      }
     }
 
-    const el = document.createElement('div');
-    el.id = 'ai-translator-indicator';
-    el.style.cssText = `position:fixed;bottom:24px;right:24px;padding:10px 16px;border-radius:8px;
-      font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;font-weight:500;
-      z-index:2147483647;pointer-events:none;transition:opacity 0.3s ease;box-shadow:0 4px 12px rgba(0,0,0,0.15)`;
+    document.body.appendChild(badge);
+    notifStack.register(badge);
 
-    const styles = {
-      loading: ['#1a1a2e', '#e0e0ff', 'Переводим...'],
-      done:    ['#0f3460', '#a8d8ea', 'Переведено'],
-      error:   ['#3d0000', '#ff8080', 'Ошибка перевода'],
-    };
-    const [bg, color, text] = styles[state] || styles.loading;
-    el.style.background = bg;
-    el.style.color = color;
-    el.textContent = text;
-
-    document.body.appendChild(el);
-    notifStack.register(el);
-    const delay = state === 'loading' ? 999999 : 2000;
+    const delay = state === 'loading' ? 999999 : 1800;
     setTimeout(() => {
-      el.style.opacity = '0';
-      setTimeout(() => { notifStack.unregister(el); el.remove(); }, 300);
+      badge.style.opacity = '0';
+      setTimeout(() => { notifStack.unregister(badge); badge.remove(); }, 250);
     }, delay);
   }
 
   function removeIndicator() {
     const el = document.getElementById('ai-translator-indicator');
-    if (el) {
-      notifStack.unregister(el);
-      el.remove();
-    }
+    if (el) { notifStack.unregister(el); el.remove(); }
   }
 
   function showPaywall(reason) {
@@ -588,7 +661,7 @@
     e.stopImmediatePropagation();
 
     // ── Step 2: show feedback immediately, then fire all requests in parallel ──
-    showIndicator('loading');
+    showIndicator('loading', el);
 
     // Three things run simultaneously:
     //  a) Server optimize (quota check + DeepSeek) — the main bottleneck
