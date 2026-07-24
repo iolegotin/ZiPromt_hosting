@@ -480,10 +480,14 @@ export default function Landing() {
             target="_blank"
             rel="noopener noreferrer"
             data-testid="button-mid-cta"
-            className="h-12 px-8 rounded-lg bg-white text-black font-bold text-sm hover:bg-gray-200 transition-all flex items-center gap-2 mx-auto"
+            className="group inline-flex items-center gap-4 px-6 py-3.5 rounded-2xl bg-white/5 border border-white/10 hover:border-primary/50 hover:bg-primary/5 transition-all duration-300 shadow-[0_0_0_0_rgba(99,102,241,0)] hover:shadow-[0_0_30px_-8px_rgba(99,102,241,0.5)] mx-auto"
           >
-            Установить расширение
-            <ChevronRight className="w-4 h-4" />
+            <img src="/icon128.png" alt="ZiPromt" className="w-10 h-10 rounded-xl shrink-0" />
+            <div className="text-left">
+              <div className="text-[11px] text-muted-foreground leading-none mb-1">Доступно в</div>
+              <div className="text-sm font-bold text-foreground leading-none">Chrome Web Store</div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all duration-300 ml-1" />
           </a>
         </div>
       </section>
