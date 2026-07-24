@@ -7,6 +7,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   subscription_days: "30",
   shop_name: "ZiPromt",
   free_daily_limit: "10",
+  ai_provider: "deepseek",
 };
 
 // ── In-memory TTL cache ───────────────────────────────────────────────────

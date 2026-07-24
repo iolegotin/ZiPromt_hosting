@@ -275,6 +275,7 @@ const settingsUpdateSchema = z.object({
   subscription_days: z.string().regex(/^\d+$/).optional(),
   shop_name: z.string().min(1).max(100).optional(),
   free_daily_limit: z.string().regex(/^\d+$/).optional(),
+  ai_provider: z.enum(["deepseek", "qwen3"]).optional(),
 });
 
 router.patch("/admin/settings", async (req, res) => {

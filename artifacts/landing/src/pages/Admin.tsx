@@ -89,6 +89,7 @@ interface AppSettings {
   subscription_days: string;
   shop_name: string;
   free_daily_limit: string;
+  ai_provider: string;
   [key: string]: string;
 }
 
@@ -183,6 +184,7 @@ export default function Admin() {
     subscription_days: "30",
     shop_name: "ZiPromt",
     free_daily_limit: "10",
+    ai_provider: "deepseek",
   });
   const [tBankStatus, setTBankStatus] = useState<TBankStatus | null>(null);
   const [settingsSaving, setSettingsSaving] = useState(false);
@@ -387,6 +389,7 @@ export default function Admin() {
           subscription_days: settingsForm.subscription_days,
           shop_name: settingsForm.shop_name,
           free_daily_limit: settingsForm.free_daily_limit,
+          ai_provider: settingsForm.ai_provider,
         }),
       });
       if (res.ok) {
@@ -802,6 +805,33 @@ export default function Admin() {
                   className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
                   placeholder="10"
                 />
+              </div>
+
+              {/* AI Provider */}
+              <div>
+                <label className="block text-sm font-medium text-muted-foreground mb-1.5">
+                  Нейросеть для оптимизации
+                </label>
+                <div className="flex gap-2">
+                  {([
+                    { value: "deepseek", label: "DeepSeek", sub: "deepseek-chat" },
+                    { value: "qwen3",    label: "Qwen3",    sub: "qwen3-235b-a22b" },
+                  ] as const).map(({ value, label, sub }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setSettingsForm((p) => ({ ...p, ai_provider: value }))}
+                      className={`flex-1 py-2 px-3 rounded-lg border text-left transition-colors ${
+                        settingsForm.ai_provider === value
+                          ? "bg-primary/15 border-primary text-foreground"
+                          : "bg-white/5 border-white/10 text-muted-foreground hover:border-white/20"
+                      }`}
+                    >
+                      <div className="text-sm font-medium">{label}</div>
+                      <div className="text-[11px] opacity-60 mt-0.5">{sub}</div>
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {settingsError && <div className="text-sm text-red-400">{settingsError}</div>}

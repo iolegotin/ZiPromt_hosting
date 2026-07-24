@@ -142,6 +142,66 @@ async function callDeepSeek(text: string): Promise<string> {
   return (data.choices[0]?.message?.content ?? "").trim();
 }
 
+// ── Qwen3 call ────────────────────────────────────────────────────────────
+
+const _parsedQwenTimeout = parseInt(process.env.QWEN3_TIMEOUT_MS ?? "8000", 10);
+const QWEN3_TIMEOUT_MS = Number.isFinite(_parsedQwenTimeout) && _parsedQwenTimeout > 0 ? _parsedQwenTimeout : 8000;
+
+async function callQwen3(text: string): Promise<string> {
+  const apiKey = process.env.QWEN3_API_KEY;
+  if (!apiKey) throw new Error("qwen3_not_configured");
+
+  const systemPrompt =
+    "You are an expert prompt engineer and translator. Your task: (1) deeply optimize the following Russian prompt for use with AI systems — eliminate redundancy, filler words, and repetition while preserving every meaningful detail; (2) translate the optimized result to English. Output ONLY the final optimized English text. No commentary. /no_think";
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), QWEN3_TIMEOUT_MS);
+
+  let res: Response;
+  try {
+    res = await fetch("https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "qwen3-235b-a22b",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: text },
+        ],
+        temperature: 0.3,
+        max_tokens: 2048,
+        enable_thinking: false,
+      }),
+      signal: controller.signal,
+    });
+  } catch (err: unknown) {
+    clearTimeout(timer);
+    if (
+      (err instanceof Error && err.name === "AbortError") ||
+      controller.signal.aborted
+    ) {
+      throw new Error("qwen3_timeout");
+    }
+    throw err;
+  }
+  clearTimeout(timer);
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    const err = new Error(`Qwen3 ${res.status}: ${body.slice(0, 200)}`);
+    (err as Error & { qwen3Status: number }).qwen3Status = res.status;
+    throw err;
+  }
+
+  const data = (await res.json()) as {
+    choices: { message: { content: string } }[];
+  };
+  return (data.choices[0]?.message?.content ?? "").trim();
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────
 
 function getTodayMidnightUTC(): Date {
@@ -262,38 +322,47 @@ router.post("/optimize", requireAuth, async (req, res) => {
   }
 
   // ── Process ───────────────────────────────────────────────────────────────
-  // Both free and pro users get AI optimization via DeepSeek.
+  // Both free and pro users get AI optimization via the configured provider.
   // Free users are already gated by the dailyLimit check above.
+  const aiProvider = await getSetting("ai_provider");
+
   let result: string;
   let alreadyTranslated = false;
   let usedAi = false;
   let aiUnavailable = false;
 
   try {
-    result = await callDeepSeek(text);
+    if (aiProvider === "qwen3") {
+      result = await callQwen3(text);
+    } else {
+      result = await callDeepSeek(text);
+    }
     alreadyTranslated = true;
     usedAi = true;
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     const dsStatus = (err as Error & { deepseekStatus?: number }).deepseekStatus;
+    const qwStatus = (err as Error & { qwen3Status?: number }).qwen3Status;
+    const httpStatus = dsStatus ?? qwStatus;
     const isRecoverable =
-      dsStatus === 402 ||
-      dsStatus === 429 ||
-      (dsStatus !== undefined && dsStatus >= 500);
+      httpStatus === 402 ||
+      httpStatus === 429 ||
+      (httpStatus !== undefined && httpStatus >= 500);
+    const providerLabel = aiProvider === "qwen3" ? "Qwen3" : "DeepSeek";
 
-    if (msg === "deepseek_not_configured") {
+    if (msg === "deepseek_not_configured" || msg === "qwen3_not_configured") {
       result = fastOptimize(text);
       aiUnavailable = true;
-    } else if (msg === "deepseek_timeout") {
-      req.log.warn({ timeoutMs: DEEPSEEK_TIMEOUT_MS }, "DeepSeek timeout — falling back to fastOptimize");
+    } else if (msg === "deepseek_timeout" || msg === "qwen3_timeout") {
+      req.log.warn({ provider: aiProvider }, `${providerLabel} timeout — falling back to fastOptimize`);
       result = fastOptimize(text);
       aiUnavailable = true;
     } else if (isRecoverable) {
-      req.log.warn({ deepseekStatus: dsStatus, err }, "DeepSeek transient error — falling back to fastOptimize");
+      req.log.warn({ provider: aiProvider, httpStatus, err }, `${providerLabel} transient error — falling back to fastOptimize`);
       result = fastOptimize(text);
       aiUnavailable = true;
     } else {
-      req.log.error({ err }, "DeepSeek error in /api/optimize");
+      req.log.error({ provider: aiProvider, err }, `${providerLabel} error in /api/optimize`);
       res.status(502).json({ error: "Ошибка сервиса оптимизации. Попробуйте позже." });
       return;
     }
