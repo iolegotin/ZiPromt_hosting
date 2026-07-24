@@ -89,10 +89,29 @@ router.post("/payments/init", requireAuth, async (req, res) => {
       .where(eq(promoCodesTable.id, user.appliedPromoCode))
       .limit(1);
 
-    if (promoCode && promoCode.isActive && (promoCode.maxUses === null || promoCode.usesCount < promoCode.maxUses)) {
-      appliedPromoCodeId = promoCode.id;
-      promoDiscountPriceRub = promoCode.discountPriceRub;
+    if (!promoCode) {
+      // Stale reference — clear it and return an error so the user isn't silently charged full price
+      await db.update(usersTable).set({ appliedPromoCode: null }).where(eq(usersTable.id, userId));
+      res.status(422).json({ error: "Промо-код не найден. Попробуйте применить его заново." });
+      return;
     }
+
+    if (!promoCode.isActive) {
+      // Code was deactivated after the user applied it — clear the stale reference
+      await db.update(usersTable).set({ appliedPromoCode: null }).where(eq(usersTable.id, userId));
+      res.status(422).json({ error: "Промо-код деактивирован. Пожалуйста, продолжите оплату без промо-кода или воспользуйтесь другим." });
+      return;
+    }
+
+    if (promoCode.maxUses !== null && promoCode.usesCount >= promoCode.maxUses) {
+      // Code was exhausted after the user applied it — clear the stale reference
+      await db.update(usersTable).set({ appliedPromoCode: null }).where(eq(usersTable.id, userId));
+      res.status(422).json({ error: "Промо-код исчерпан. Пожалуйста, продолжите оплату без промо-кода или воспользуйтесь другим." });
+      return;
+    }
+
+    appliedPromoCodeId = promoCode.id;
+    promoDiscountPriceRub = promoCode.discountPriceRub;
 
     // Always clear the applied code from the user — it's a one-shot per payment
     await db.update(usersTable).set({ appliedPromoCode: null }).where(eq(usersTable.id, userId));

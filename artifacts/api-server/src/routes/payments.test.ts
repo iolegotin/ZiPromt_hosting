@@ -3,7 +3,7 @@ import request from "supertest";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { db } from "@workspace/db";
-import { paymentsTable, usersTable } from "@workspace/db/schema";
+import { paymentsTable, promoCodesTable, usersTable } from "@workspace/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
 import app from "../app.js";
 import { _testHooks } from "../routes/payments.js";
@@ -3026,5 +3026,185 @@ describe("POST /api/payments/init — predictedExpiresAt", () => {
     expect(predicted).toBeLessThanOrEqual(Date.now() + 31 * 24 * 60 * 60 * 1000);
     // Must NOT be before now (trial end was in the past, so baseDate = now)
     expect(predicted).toBeGreaterThan(Date.now());
+  });
+});
+
+describe("POST /api/payments/init — invalid applied promo code at payment time", () => {
+  const TERMINAL_KEY = "test-terminal-key";
+  const SECRET_KEY = "test-secret-key";
+
+  let userId: string;
+  let authToken: string;
+  let promoCodeId: string;
+
+  beforeAll(async () => {
+    process.env.SESSION_SECRET = TEST_SECRET;
+    process.env.TBANK_TERMINAL_KEY = TERMINAL_KEY;
+    process.env.TBANK_SECRET_KEY = SECRET_KEY;
+    process.env.TBANK_API_URL = "https://test-tbank.invalid";
+
+    const email = `promo-invalid-${Date.now()}@example.com`;
+    const [user] = await db
+      .insert(usersTable)
+      .values({ email, passwordHash: "irrelevant" })
+      .returning({ id: usersTable.id });
+    userId = user.id;
+    authToken = makeAuthToken(userId, email);
+  });
+
+  afterAll(async () => {
+    await db.delete(promoCodesTable).where(eq(promoCodesTable.id, promoCodeId));
+    await deleteUserAndPayments(userId);
+  });
+
+  afterEach(async () => {
+    // Clean up any payments created during tests
+    await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId));
+    // Reset appliedPromoCode
+    await db.update(usersTable).set({ appliedPromoCode: null }).where(eq(usersTable.id, userId));
+  });
+
+  it("returns 422 when applied promo code is deactivated between apply and pay", async () => {
+    // Create a promo code that is deactivated
+    const [promoCode] = await db
+      .insert(promoCodesTable)
+      .values({ code: `DEACT-${Date.now()}`, discountPriceRub: 99, isActive: false })
+      .returning({ id: promoCodesTable.id });
+    promoCodeId = promoCode.id;
+
+    // Set the user's appliedPromoCode to this deactivated code
+    await db.update(usersTable).set({ appliedPromoCode: promoCodeId }).where(eq(usersTable.id, userId));
+
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ plan: "monthly" });
+
+    expect(res.status).toBe(422);
+    expect(res.body.error).toMatch(/деактивирован/i);
+
+    // The applied code should have been cleared
+    const [updatedUser] = await db
+      .select({ appliedPromoCode: usersTable.appliedPromoCode })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+    expect(updatedUser.appliedPromoCode).toBeNull();
+  });
+
+  it("returns 422 when applied promo code is exhausted between apply and pay", async () => {
+    // Create a promo code that has reached its max uses
+    const [promoCode] = await db
+      .insert(promoCodesTable)
+      .values({ code: `EXHAUST-${Date.now()}`, discountPriceRub: 149, isActive: true, maxUses: 5, usesCount: 5 })
+      .returning({ id: promoCodesTable.id });
+    promoCodeId = promoCode.id;
+
+    // Set the user's appliedPromoCode to this exhausted code
+    await db.update(usersTable).set({ appliedPromoCode: promoCodeId }).where(eq(usersTable.id, userId));
+
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ plan: "monthly" });
+
+    expect(res.status).toBe(422);
+    expect(res.body.error).toMatch(/исчерпан/i);
+
+    // The applied code should have been cleared
+    const [updatedUser] = await db
+      .select({ appliedPromoCode: usersTable.appliedPromoCode })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+    expect(updatedUser.appliedPromoCode).toBeNull();
+  });
+
+  it("returns 422 when appliedPromoCode references a code that no longer exists in DB", async () => {
+    const nonExistentId = "00000000-0000-0000-0000-000000000000";
+    await db.update(usersTable).set({ appliedPromoCode: nonExistentId }).where(eq(usersTable.id, userId));
+
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ plan: "monthly" });
+
+    expect(res.status).toBe(422);
+    expect(res.body.error).toMatch(/не найден/i);
+
+    // The stale reference should have been cleared
+    const [updatedUser] = await db
+      .select({ appliedPromoCode: usersTable.appliedPromoCode })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+    expect(updatedUser.appliedPromoCode).toBeNull();
+  });
+
+  it("succeeds and applies discount when promo code is valid at payment time", async () => {
+    // Create a valid, active promo code with uses remaining
+    const [promoCode] = await db
+      .insert(promoCodesTable)
+      .values({ code: `VALID-${Date.now()}`, discountPriceRub: 199, isActive: true, maxUses: 10, usesCount: 3 })
+      .returning({ id: promoCodesTable.id });
+    promoCodeId = promoCode.id;
+
+    await db.update(usersTable).set({ appliedPromoCode: promoCodeId }).where(eq(usersTable.id, userId));
+
+    mockFetch();
+
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ plan: "monthly" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.paymentUrl).toBeDefined();
+
+    // The applied code should have been cleared after payment init
+    const [updatedUser] = await db
+      .select({ appliedPromoCode: usersTable.appliedPromoCode })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+    expect(updatedUser.appliedPromoCode).toBeNull();
+
+    // The payment row should reference the promo code
+    const [payment] = await db
+      .select({ appliedPromoCodeId: paymentsTable.appliedPromoCodeId })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.userId, userId))
+      .limit(1);
+    expect(payment.appliedPromoCodeId).toBe(promoCodeId);
+  });
+
+  it("annual plan with applied promo code proceeds at full annual price (promo only applies to monthly)", async () => {
+    const [promoCode] = await db
+      .insert(promoCodesTable)
+      .values({ code: `ANNUAL-${Date.now()}`, discountPriceRub: 99, isActive: true })
+      .returning({ id: promoCodesTable.id });
+    promoCodeId = promoCode.id;
+
+    await db.update(usersTable).set({ appliedPromoCode: promoCodeId }).where(eq(usersTable.id, userId));
+
+    mockFetch();
+
+    // Annual plan — promo code logic is skipped, no error expected
+    const res = await request(app)
+      .post("/api/payments/init")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ plan: "annual" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.paymentUrl).toBeDefined();
+
+    // appliedPromoCode should NOT have been cleared (annual skips that block entirely)
+    const [updatedUser] = await db
+      .select({ appliedPromoCode: usersTable.appliedPromoCode })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+    // The code remains on the user since annual doesn't consume it
+    expect(updatedUser.appliedPromoCode).toBe(promoCodeId);
   });
 });
