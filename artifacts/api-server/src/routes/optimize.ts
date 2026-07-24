@@ -4,6 +4,7 @@ import { paymentsTable, usersTable } from "@workspace/db/schema";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/jwtMiddleware.js";
 import { getSetting } from "../lib/settings.js";
+import { selectQwenModel, type QwenModel } from "../lib/qwenRouter.js";
 
 const router = Router();
 
@@ -147,12 +148,15 @@ async function callDeepSeek(text: string): Promise<string> {
 const _parsedQwenTimeout = parseInt(process.env.QWEN3_TIMEOUT_MS ?? "8000", 10);
 const QWEN3_TIMEOUT_MS = Number.isFinite(_parsedQwenTimeout) && _parsedQwenTimeout > 0 ? _parsedQwenTimeout : 8000;
 
-async function callQwen3(text: string): Promise<string> {
+async function callQwen3(text: string, model: QwenModel): Promise<string> {
   const apiKey = process.env.QWEN3_API_KEY;
   if (!apiKey) throw new Error("qwen3_not_configured");
 
-  const systemPrompt =
-    "You are an expert prompt engineer and translator. Your task: (1) deeply optimize the following Russian prompt for use with AI systems — eliminate redundancy, filler words, and repetition while preserving every meaningful detail; (2) translate the optimized result to English. Output ONLY the final optimized English text. No commentary. /no_think";
+  // qwen-mt-turbo is a pure translation model — no "optimize" step needed,
+  // just a clean translate instruction.
+  const systemPrompt = model === "qwen-mt-turbo"
+    ? "You are a professional translator. Translate the following Russian text to English. Output ONLY the translated text, no commentary."
+    : "You are an expert prompt engineer and translator. Your task: (1) deeply optimize the following Russian prompt for use with AI systems — eliminate redundancy, filler words, and repetition while preserving every meaningful detail; (2) translate the optimized result to English. Output ONLY the final optimized English text. No commentary. /no_think";
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), QWEN3_TIMEOUT_MS);
@@ -166,14 +170,14 @@ async function callQwen3(text: string): Promise<string> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "qwen3.5-flash",
+        model,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: text },
         ],
         temperature: 0.3,
         max_tokens: 2048,
-        enable_thinking: false,
+        ...(model !== "qwen-mt-turbo" ? { enable_thinking: false } : {}),
       }),
       signal: controller.signal,
     });
@@ -191,7 +195,7 @@ async function callQwen3(text: string): Promise<string> {
 
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    const err = new Error(`Qwen3 ${res.status}: ${body.slice(0, 200)}`);
+    const err = new Error(`Qwen ${res.status}: ${body.slice(0, 200)}`);
     (err as Error & { qwen3Status: number }).qwen3Status = res.status;
     throw err;
   }
@@ -333,7 +337,9 @@ router.post("/optimize", requireAuth, async (req, res) => {
 
   try {
     if (aiProvider === "qwen3") {
-      result = await callQwen3(text);
+      const { model: qwenModel, score: qwenScore } = selectQwenModel(text);
+      req.log.debug({ qwenModel, qwenScore }, "Qwen model selected");
+      result = await callQwen3(text, qwenModel);
     } else {
       result = await callDeepSeek(text);
     }
