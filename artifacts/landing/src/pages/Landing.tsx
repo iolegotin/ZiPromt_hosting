@@ -82,6 +82,7 @@ export default function Landing() {
             <a href="#how-it-works" className="hover:text-foreground transition-colors whitespace-nowrap">Как работает</a>
             <a href="#features" className="hover:text-foreground transition-colors whitespace-nowrap">Возможности</a>
             <a href="#pricing" className="hover:text-foreground transition-colors whitespace-nowrap">Цены</a>
+            <a href="https://chromewebstore.google.com/detail/zipromt/dbemnjgnkmgnmoelhofgmmlcnpejgjan?hl=ru" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors whitespace-nowrap">Расширение</a>
             <a href="https://telegram.me/zipromt?direct" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors whitespace-nowrap">Поддержка</a>
           </div>
 
@@ -154,7 +155,16 @@ export default function Landing() {
             </motion.div>
 
             <motion.p variants={FADE_UP} className="mt-4 text-xs text-muted-foreground">
-              Карта не нужна. Просто установите расширение.
+              Карта не нужна.{" "}
+              <a
+                href="https://chromewebstore.google.com/detail/zipromt/dbemnjgnkmgnmoelhofgmmlcnpejgjan?hl=ru"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2 hover:text-foreground transition-colors"
+              >
+                Установите расширение
+              </a>{" "}
+              и начните прямо сейчас.
             </motion.p>
           </motion.div>
         </div>
@@ -465,13 +475,16 @@ export default function Landing() {
           <p className="text-muted-foreground mb-8">
             Установите расширение один раз — и забудьте о переводчиках и бесконечном переключении между вкладками браузера. 
           </p>
-          <button
+          <a
+            href="https://chromewebstore.google.com/detail/zipromt/dbemnjgnkmgnmoelhofgmmlcnpejgjan?hl=ru"
+            target="_blank"
+            rel="noopener noreferrer"
             data-testid="button-mid-cta"
             className="h-12 px-8 rounded-lg bg-white text-black font-bold text-sm hover:bg-gray-200 transition-all flex items-center gap-2 mx-auto"
           >
             Установить расширение
             <ChevronRight className="w-4 h-4" />
-          </button>
+          </a>
         </div>
       </section>
 
@@ -628,6 +641,7 @@ export default function Landing() {
             <span className="font-bold tracking-tight text-muted-foreground">ZiPromt</span>
           </div>
           <div className="flex flex-wrap justify-center md:justify-end gap-x-6 gap-y-2 text-sm text-muted-foreground">
+            <a href="https://chromewebstore.google.com/detail/zipromt/dbemnjgnkmgnmoelhofgmmlcnpejgjan?hl=ru" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-cws">Chrome Web Store</a>
             <a href="https://telegram.me/zipromt" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-telegram">Telegram</a>
             <Link href="/offer" className="hover:text-foreground transition-colors" data-testid="link-offer">Оферта</Link>
             <Link href="/terms" className="hover:text-foreground transition-colors" data-testid="link-terms">Соглашение</Link>

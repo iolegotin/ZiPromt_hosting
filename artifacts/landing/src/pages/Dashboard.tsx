@@ -579,12 +579,14 @@ export default function Dashboard() {
           <p className="text-sm text-muted-foreground mb-4">
             Скачайте расширение для браузера и войдите в аккаунт, чтобы начать переводить промты.
           </p>
-          <button
-            disabled
-            className="h-10 px-5 rounded-lg bg-white/5 border border-white/10 text-sm font-medium opacity-60 cursor-not-allowed"
+          <a
+            href="https://chromewebstore.google.com/detail/zipromt/dbemnjgnkmgnmoelhofgmmlcnpejgjan?hl=ru"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:brightness-110 transition-all"
           >
-            Скоро в Chrome Web Store
-          </button>
+            Установить из Chrome Web Store
+          </a>
         </div>
       </main>
     </div>
