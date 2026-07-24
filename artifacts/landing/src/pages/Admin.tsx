@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import {
   Zap, Search, Users, CreditCard, Calendar,
   ChevronLeft, ChevronRight, X, Check, LogOut, Settings,
-  CheckCircle2, XCircle, Trash2, RefreshCw, Eye, Tag,
+  CheckCircle2, XCircle, Trash2, RefreshCw, Eye, Tag, Mail, Send,
 } from "lucide-react";
 
 interface AdminUser {
@@ -109,7 +109,20 @@ interface PromoCode {
   createdAt: string;
 }
 
-type Tab = "users" | "payments" | "settings" | "promo";
+type Tab = "users" | "payments" | "settings" | "promo" | "broadcast";
+
+interface BroadcastRecipient {
+  id: string;
+  email: string;
+  firstName: string | null;
+  subscriptionStatus: string;
+}
+
+interface BroadcastResult {
+  sent: number;
+  failed: number;
+  errors: { email: string; error: string }[];
+}
 
 function formatDate(iso: string | null) {
   if (!iso) return "—";
@@ -198,6 +211,21 @@ export default function Admin() {
   const [promoCreateError, setPromoCreateError] = useState("");
   const [promoCreateSuccess, setPromoCreateSuccess] = useState(false);
   const [promoToggling, setPromoToggling] = useState<string | null>(null);
+
+  // Broadcast tab state
+  const [bcStatus, setBcStatus] = useState("all");
+  const [bcEmailVerified, setBcEmailVerified] = useState("");
+  const [bcSearch, setBcSearch] = useState("");
+  const [bcSpecific, setBcSpecific] = useState("");
+  const [bcSubject, setBcSubject] = useState("");
+  const [bcBody, setBcBody] = useState("");
+  const [bcPreviewing, setBcPreviewing] = useState(false);
+  const [bcRecipients, setBcRecipients] = useState<BroadcastRecipient[] | null>(null);
+  const [bcCapped, setBcCapped] = useState(false);
+  const [bcSending, setBcSending] = useState(false);
+  const [bcResult, setBcResult] = useState<BroadcastResult | null>(null);
+  const [bcError, setBcError] = useState("");
+  const [bcConfirm, setBcConfirm] = useState(false);
 
   // Settings tab state
   const [settingsForm, setSettingsForm] = useState<AppSettings>({
@@ -457,6 +485,56 @@ export default function Admin() {
     }
   }
 
+  async function previewBroadcast() {
+    setBcPreviewing(true);
+    setBcError("");
+    setBcResult(null);
+    try {
+      const params = new URLSearchParams();
+      if (bcSpecific.trim()) {
+        params.set("specificEmails", bcSpecific.split(/[\n,]+/).map((e) => e.trim()).filter(Boolean).join(","));
+      } else {
+        if (bcStatus !== "all") params.set("status", bcStatus);
+        if (bcEmailVerified) params.set("emailVerified", bcEmailVerified);
+        if (bcSearch.trim()) params.set("search", bcSearch.trim());
+      }
+      const res = await apiFetch(`/admin/broadcast/preview?${params}`);
+      const data = await res.json();
+      if (!res.ok) { setBcError(data.error ?? "Ошибка"); return; }
+      setBcRecipients(data.recipients);
+      setBcCapped(data.capped);
+    } finally {
+      setBcPreviewing(false);
+    }
+  }
+
+  async function sendBroadcast() {
+    if (!bcSubject.trim() || !bcBody.trim()) {
+      setBcError("Заполните тему и текст письма");
+      return;
+    }
+    setBcSending(true);
+    setBcError("");
+    setBcConfirm(false);
+    try {
+      const body: Record<string, unknown> = { subject: bcSubject.trim(), body: bcBody.trim() };
+      if (bcSpecific.trim()) {
+        body.specificEmails = bcSpecific.split(/[\n,]+/).map((e) => e.trim()).filter(Boolean);
+      } else {
+        if (bcStatus !== "all") body.status = bcStatus;
+        if (bcEmailVerified) body.emailVerified = bcEmailVerified;
+        if (bcSearch.trim()) body.search = bcSearch.trim();
+      }
+      const res = await apiFetch("/admin/broadcast/send", { method: "POST", body: JSON.stringify(body) });
+      const data = await res.json();
+      if (!res.ok) { setBcError(data.error ?? "Ошибка"); return; }
+      setBcResult(data);
+      setBcRecipients(null);
+    } finally {
+      setBcSending(false);
+    }
+  }
+
   async function saveSettings() {
     setSettingsSaving(true);
     setSettingsError("");
@@ -501,10 +579,11 @@ export default function Admin() {
   if (!user?.isAdmin) return null;
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
-    { id: "users", label: "Пользователи", icon: <Users className="w-4 h-4" /> },
-    { id: "payments", label: "Платежи", icon: <CreditCard className="w-4 h-4" /> },
-    { id: "promo", label: "Промо-коды", icon: <Tag className="w-4 h-4" /> },
-    { id: "settings", label: "Настройки", icon: <Settings className="w-4 h-4" /> },
+    { id: "users",     label: "Пользователи", icon: <Users className="w-4 h-4" /> },
+    { id: "payments",  label: "Платежи",       icon: <CreditCard className="w-4 h-4" /> },
+    { id: "promo",     label: "Промо-коды",    icon: <Tag className="w-4 h-4" /> },
+    { id: "broadcast", label: "Рассылка",      icon: <Mail className="w-4 h-4" /> },
+    { id: "settings",  label: "Настройки",     icon: <Settings className="w-4 h-4" /> },
   ];
 
   return (
@@ -969,6 +1048,246 @@ export default function Admin() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Broadcast tab */}
+        {activeTab === "broadcast" && (
+          <div className="space-y-5 max-w-2xl">
+
+            {/* Filters card */}
+            <div className="bg-card border border-white/5 rounded-xl p-6 space-y-4">
+              <h2 className="font-semibold text-sm flex items-center gap-2">
+                <Users className="w-4 h-4 text-muted-foreground" />
+                Получатели
+              </h2>
+
+              {/* Specific emails override */}
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+                  Конкретные адреса (через запятую или с новой строки)
+                  <span className="ml-2 text-white/20">— если указаны, фильтры ниже игнорируются</span>
+                </label>
+                <textarea
+                  value={bcSpecific}
+                  onChange={(e) => { setBcSpecific(e.target.value); setBcRecipients(null); }}
+                  rows={3}
+                  placeholder={"user@example.com, another@example.com"}
+                  className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors resize-none font-mono"
+                />
+              </div>
+
+              {/* Divider */}
+              <div className="flex items-center gap-3">
+                <div className="flex-1 h-px bg-white/5" />
+                <span className="text-xs text-muted-foreground">или по фильтрам</span>
+                <div className="flex-1 h-px bg-white/5" />
+              </div>
+
+              {/* Status filter */}
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1.5">Статус подписки</label>
+                <div className="flex flex-wrap gap-2">
+                  {([
+                    { v: "all",     l: "Все" },
+                    { v: "free",    l: "Бесплатные" },
+                    { v: "active",  l: "Активные" },
+                    { v: "expired", l: "Истекшие" },
+                    { v: "trial",   l: "Триал" },
+                  ] as const).map(({ v, l }) => (
+                    <button
+                      key={v}
+                      onClick={() => { setBcStatus(v); setBcRecipients(null); }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                        bcStatus === v
+                          ? "bg-primary/20 border-primary text-primary"
+                          : "bg-white/5 border-white/10 text-muted-foreground hover:border-white/20"
+                      }`}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Verified filter */}
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1.5">Email подтверждён</label>
+                <div className="flex gap-2">
+                  {([
+                    { v: "",      l: "Не важно" },
+                    { v: "true",  l: "Подтверждён" },
+                    { v: "false", l: "Не подтверждён" },
+                  ] as const).map(({ v, l }) => (
+                    <button
+                      key={v}
+                      onClick={() => { setBcEmailVerified(v); setBcRecipients(null); }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                        bcEmailVerified === v
+                          ? "bg-primary/20 border-primary text-primary"
+                          : "bg-white/5 border-white/10 text-muted-foreground hover:border-white/20"
+                      }`}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Search */}
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1.5">Поиск по email или имени</label>
+                <input
+                  type="text"
+                  value={bcSearch}
+                  onChange={(e) => { setBcSearch(e.target.value); setBcRecipients(null); }}
+                  placeholder="@gmail.com, Иван..."
+                  className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
+                />
+              </div>
+
+              <button
+                onClick={previewBroadcast}
+                disabled={bcPreviewing}
+                className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 text-sm font-medium rounded-lg hover:bg-white/10 disabled:opacity-50 transition-colors"
+              >
+                {bcPreviewing ? (
+                  <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+                Предпросмотр получателей
+              </button>
+
+              {/* Recipient list */}
+              {bcRecipients !== null && (
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">
+                      {bcRecipients.length === 0
+                        ? "Нет получателей"
+                        : `${bcRecipients.length} получател${bcRecipients.length === 1 ? "ь" : bcRecipients.length < 5 ? "я" : "ей"}${bcCapped ? " (лимит 200)" : ""}`}
+                    </span>
+                  </div>
+                  {bcRecipients.length > 0 && (
+                    <div className="max-h-40 overflow-y-auto rounded-lg border border-white/5 divide-y divide-white/5">
+                      {bcRecipients.map((r) => (
+                        <div key={r.id} className="flex items-center justify-between px-3 py-2">
+                          <span className="text-sm text-muted-foreground truncate">{r.email}</span>
+                          <StatusBadge status={r.subscriptionStatus} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Compose card */}
+            <div className="bg-card border border-white/5 rounded-xl p-6 space-y-4">
+              <h2 className="font-semibold text-sm flex items-center gap-2">
+                <Mail className="w-4 h-4 text-muted-foreground" />
+                Письмо
+              </h2>
+
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1.5">Тема письма</label>
+                <input
+                  type="text"
+                  value={bcSubject}
+                  onChange={(e) => setBcSubject(e.target.value)}
+                  placeholder="Новые возможности ZiPromt 🚀"
+                  className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+                  Текст письма
+                  <span className="ml-2 font-normal text-white/30">{'{{firstName}}'} заменяется на имя получателя</span>
+                </label>
+                <textarea
+                  value={bcBody}
+                  onChange={(e) => setBcBody(e.target.value)}
+                  rows={8}
+                  placeholder={"Привет, {{firstName}}!\n\nМы подготовили для вас кое-что интересное...\n\nС уважением,\nКоманда ZiPromt"}
+                  className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors resize-y leading-relaxed"
+                />
+                <p className="mt-1 text-xs text-muted-foreground/50">Письмо отправляется в фирменном шаблоне ZiPromt. Абзацы разделяются пустой строкой.</p>
+              </div>
+
+              {bcError && <div className="text-sm text-red-400 bg-red-500/5 border border-red-500/20 rounded-lg px-3 py-2">{bcError}</div>}
+
+              {bcResult && (
+                <div className={`rounded-lg px-4 py-3 border text-sm space-y-1 ${
+                  bcResult.failed === 0
+                    ? "bg-emerald-500/5 border-emerald-500/20 text-emerald-400"
+                    : "bg-yellow-500/5 border-yellow-500/20 text-yellow-400"
+                }`}>
+                  <div className="font-semibold flex items-center gap-2">
+                    <Check className="w-4 h-4" />
+                    Отправлено: {bcResult.sent} из {bcResult.sent + bcResult.failed}
+                  </div>
+                  {bcResult.failed > 0 && (
+                    <div className="text-xs text-red-400 space-y-0.5 pt-1">
+                      {bcResult.errors.map((e) => (
+                        <div key={e.email}>{e.email}: {e.error}</div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!bcConfirm ? (
+                <button
+                  onClick={() => {
+                    setBcError("");
+                    setBcResult(null);
+                    if (!bcSubject.trim() || !bcBody.trim()) {
+                      setBcError("Заполните тему и текст письма");
+                      return;
+                    }
+                    if (!bcRecipients || bcRecipients.length === 0) {
+                      setBcError("Сначала выполните предпросмотр получателей");
+                      return;
+                    }
+                    setBcConfirm(true);
+                  }}
+                  className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground text-sm font-semibold rounded-lg hover:bg-primary/90 transition-colors"
+                >
+                  <Send className="w-4 h-4" />
+                  Отправить рассылку
+                </button>
+              ) : (
+                <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-lg px-4 py-3 space-y-3">
+                  <p className="text-sm text-yellow-300 font-medium">
+                    Подтвердите отправку письма «{bcSubject}» для {bcRecipients?.length ?? 0} получателей
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setBcConfirm(false)}
+                      className="flex-1 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-muted-foreground hover:bg-white/10 transition-colors"
+                    >
+                      Отмена
+                    </button>
+                    <button
+                      onClick={sendBroadcast}
+                      disabled={bcSending}
+                      className="flex-1 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      {bcSending ? (
+                        <>
+                          <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          Отправляем...
+                        </>
+                      ) : (
+                        <><Send className="w-3.5 h-3.5" /> Да, отправить</>
+                      )}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

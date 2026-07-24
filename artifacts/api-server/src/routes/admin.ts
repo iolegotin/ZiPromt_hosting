@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { usersTable, paymentsTable, appSettingsTable, promoCodesTable } from "@workspace/db/schema";
-import { eq, ilike, or, desc, count, sql } from "drizzle-orm";
+import { eq, ilike, or, desc, count, sql, and, inArray } from "drizzle-orm";
 import { requireAdmin } from "../middlewares/jwtMiddleware.js";
 import { getSettings, setSetting } from "../lib/settings.js";
 import { tbankToken, buildTBankReceipt } from "../lib/tbank.js";
+import { sendBroadcastEmail } from "../lib/email.js";
 import { z } from "zod/v4";
 
 const router = Router();
@@ -578,6 +579,150 @@ router.post("/admin/tbank-cert-charge", async (req, res) => {
       ? "T-Bank DEMO: ErrorCode 3 'карта не найдена' — это ожидаемое ограничение DEMO-режима, где нет реальных данных карты. Charge работает только в продакшене."
       : undefined,
   });
+});
+
+// ── Broadcast emails ──────────────────────────────────────────────────────
+
+const BROADCAST_MAX = 200; // hard cap per send
+
+/** Build a WHERE clause from broadcast filter params */
+function buildBroadcastWhere(
+  status: string,
+  emailVerified: string,
+  search: string,
+) {
+  const conditions: ReturnType<typeof eq>[] = [];
+
+  if (status && status !== "all") {
+    conditions.push(eq(usersTable.subscriptionStatus, status as any));
+  }
+  if (emailVerified === "true") {
+    conditions.push(eq(usersTable.emailVerified, true));
+  } else if (emailVerified === "false") {
+    conditions.push(eq(usersTable.emailVerified, false));
+  }
+  if (search) {
+    conditions.push(
+      or(
+        ilike(usersTable.email, `%${search}%`),
+        ilike(usersTable.firstName, `%${search}%`),
+      ) as any,
+    );
+  }
+  return conditions.length > 0 ? and(...(conditions as [any, ...any[]])) : undefined;
+}
+
+/**
+ * GET /admin/broadcast/preview
+ * Query params: status, emailVerified, search, specificEmails (comma-separated)
+ * Returns the recipient list (up to BROADCAST_MAX) and total count.
+ */
+router.get("/admin/broadcast/preview", async (req, res) => {
+  const status        = String(req.query.status        ?? "").trim();
+  const emailVerified = String(req.query.emailVerified ?? "").trim();
+  const search        = String(req.query.search        ?? "").trim();
+  const specificRaw   = String(req.query.specificEmails ?? "").trim();
+
+  let rows: { id: string; email: string; firstName: string | null; subscriptionStatus: string }[];
+
+  if (specificRaw) {
+    const emails = specificRaw.split(",").map((e) => e.trim()).filter(Boolean);
+    rows = await db
+      .select({
+        id: usersTable.id,
+        email: usersTable.email,
+        firstName: usersTable.firstName,
+        subscriptionStatus: usersTable.subscriptionStatus,
+      })
+      .from(usersTable)
+      .where(inArray(usersTable.email, emails))
+      .limit(BROADCAST_MAX);
+  } else {
+    const where = buildBroadcastWhere(status, emailVerified, search);
+    rows = await db
+      .select({
+        id: usersTable.id,
+        email: usersTable.email,
+        firstName: usersTable.firstName,
+        subscriptionStatus: usersTable.subscriptionStatus,
+      })
+      .from(usersTable)
+      .where(where)
+      .orderBy(desc(usersTable.createdAt))
+      .limit(BROADCAST_MAX);
+  }
+
+  res.json({ count: rows.length, recipients: rows, capped: rows.length === BROADCAST_MAX });
+});
+
+/**
+ * POST /admin/broadcast/send
+ * Body: { status?, emailVerified?, search?, specificEmails?: string[], subject, body }
+ * Sends to all matching recipients, returns { sent, failed, errors }.
+ */
+router.post("/admin/broadcast/send", async (req, res) => {
+  const {
+    status        = "",
+    emailVerified = "",
+    search        = "",
+    specificEmails,
+    subject,
+    body,
+  } = req.body as {
+    status?: string;
+    emailVerified?: string;
+    search?: string;
+    specificEmails?: string[];
+    subject: string;
+    body: string;
+  };
+
+  if (!subject?.trim() || !body?.trim()) {
+    res.status(400).json({ error: "subject и body обязательны" });
+    return;
+  }
+
+  let rows: { id: string; email: string; firstName: string | null }[];
+
+  if (Array.isArray(specificEmails) && specificEmails.length > 0) {
+    const emails = specificEmails.map((e) => e.trim()).filter(Boolean);
+    rows = await db
+      .select({ id: usersTable.id, email: usersTable.email, firstName: usersTable.firstName })
+      .from(usersTable)
+      .where(inArray(usersTable.email, emails))
+      .limit(BROADCAST_MAX);
+  } else {
+    const where = buildBroadcastWhere(status, emailVerified, search);
+    rows = await db
+      .select({ id: usersTable.id, email: usersTable.email, firstName: usersTable.firstName })
+      .from(usersTable)
+      .where(where)
+      .orderBy(desc(usersTable.createdAt))
+      .limit(BROADCAST_MAX);
+  }
+
+  if (rows.length === 0) {
+    res.status(400).json({ error: "Нет получателей по заданным фильтрам" });
+    return;
+  }
+
+  let sent = 0;
+  const errors: { email: string; error: string }[] = [];
+
+  for (const recipient of rows) {
+    try {
+      await sendBroadcastEmail(recipient.email, subject.trim(), body.trim(), recipient.firstName);
+      sent++;
+    } catch (err: any) {
+      errors.push({ email: recipient.email, error: err.message ?? "Ошибка отправки" });
+      req.log.warn({ email: recipient.email, err: err.message }, "broadcast send error");
+    }
+    // Respect Resend rate limit (~2 req/s on free, ~10 req/s on paid)
+    await new Promise((r) => setTimeout(r, 120));
+  }
+
+  req.log.info({ sent, failed: errors.length, subject }, "admin: broadcast send complete");
+  res.json({ sent, failed: errors.length, errors });
 });
 
 export default router;
