@@ -543,7 +543,7 @@ export default function Dashboard() {
         ) : null}
 
         {/* Subscription plans (for active subscribers renewing or regular free users without trial CTA shown) */}
-        {!isActiveTrial && (
+        {!isActiveTrial && !isExpiredTrial && (
           <div className="space-y-3">
             <h2 className="font-semibold">{isActiveSub ? "Продлить подписку" : "Оформить подписку"}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
