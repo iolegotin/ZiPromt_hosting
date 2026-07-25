@@ -119,6 +119,7 @@ router.get("/admin/users/:userId", async (req, res) => {
     isAdmin: usersTable.isAdmin,
     emailVerified: usersTable.emailVerified,
     trialUsed: usersTable.trialUsed,
+    usedPromoCode: usersTable.usedPromoCode,
     createdAt: usersTable.createdAt,
     updatedAt: usersTable.updatedAt,
   }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
@@ -137,7 +138,9 @@ router.get("/admin/users/:userId", async (req, res) => {
     plan: paymentsTable.plan,
     tBankPaymentId: paymentsTable.tBankPaymentId,
     createdAt: paymentsTable.createdAt,
+    promoCode: promoCodesTable.code,
   }).from(paymentsTable)
+    .leftJoin(promoCodesTable, eq(paymentsTable.appliedPromoCodeId, promoCodesTable.id))
     .where(eq(paymentsTable.userId, userId))
     .orderBy(desc(paymentsTable.createdAt));
 

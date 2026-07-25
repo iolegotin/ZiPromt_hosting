@@ -51,6 +51,7 @@ interface UserDetailPayment {
   plan: "monthly" | "annual";
   tBankPaymentId: string | null;
   createdAt: string;
+  promoCode: string | null;
 }
 
 interface UserDetailUser {
@@ -68,6 +69,7 @@ interface UserDetailUser {
   isAdmin: boolean;
   emailVerified: boolean;
   trialUsed: boolean;
+  usedPromoCode: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -1522,6 +1524,9 @@ export default function Admin() {
                       { label: "Действует до", value: formatDate(detail.user.subscriptionExpiresAt) },
                       { label: "Автопродление", value: detail.user.autoRenew ? "Включено" : "Выключено" },
                       { label: "Пробный использован", value: detail.user.trialUsed ? "Да" : "Нет" },
+                      { label: "Использован промо-код", value: detail.user.usedPromoCode
+                        ? <span className="font-mono text-[11px] bg-violet-500/15 text-violet-300 border border-violet-500/30 px-1.5 py-0.5 rounded">{detail.user.usedPromoCode}</span>
+                        : "—" },
                       { label: "RebillId", value: detail.user.rebillKey
                         ? <span className="font-mono text-[11px] break-all">{detail.user.rebillKey}</span>
                         : "—" },
@@ -1614,6 +1619,12 @@ export default function Admin() {
                           <div className="font-mono text-[10px] text-muted-foreground/60 break-all">{p.orderId}</div>
                           {p.tBankPaymentId && (
                             <div className="font-mono text-[10px] text-muted-foreground/40">TBank: {p.tBankPaymentId}</div>
+                          )}
+                          {p.promoCode && (
+                            <div className="flex items-center gap-1 mt-0.5">
+                              <Tag className="w-3 h-3 text-violet-400 shrink-0" />
+                              <span className="font-mono text-[10px] bg-violet-500/15 text-violet-300 border border-violet-500/30 px-1.5 py-0.5 rounded">{p.promoCode}</span>
+                            </div>
                           )}
                         </div>
                       ))}

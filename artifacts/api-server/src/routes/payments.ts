@@ -502,6 +502,12 @@ router.post("/payments/callback", async (req, res) => {
 
     // Increment promo code usage count and record per-user usage if one was applied
     if (payment.appliedPromoCodeId) {
+      const [usedPromo] = await db
+        .select({ code: promoCodesTable.code })
+        .from(promoCodesTable)
+        .where(eq(promoCodesTable.id, payment.appliedPromoCodeId))
+        .limit(1);
+
       await db
         .update(promoCodesTable)
         .set({ usesCount: sql`${promoCodesTable.usesCount} + 1` })
@@ -512,6 +518,14 @@ router.post("/payments/callback", async (req, res) => {
         .insert(promoCodeUsagesTable)
         .values({ promoCodeId: payment.appliedPromoCodeId, userId: payment.userId })
         .onConflictDoNothing();
+
+      // Persist the code string permanently on the user record for audit/display
+      if (usedPromo) {
+        await db
+          .update(usersTable)
+          .set({ usedPromoCode: usedPromo.code })
+          .where(eq(usersTable.id, payment.userId));
+      }
     }
 
     res.json({ ok: true });
