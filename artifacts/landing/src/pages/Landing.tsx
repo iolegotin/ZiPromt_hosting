@@ -85,7 +85,7 @@ export default function Landing() {
   const [pricePerMonth, setPricePerMonth] = useState("249");
 
   interface GlobalStats { totalCharsInput: number; totalCharsOutput: number; totalTranslations: number; }
-  const [globalStats, setGlobalStats] = useState<GlobalStats | null>(null);
+  const [globalStats, setGlobalStats] = useState<GlobalStats>({ totalCharsInput: 0, totalCharsOutput: 0, totalTranslations: 0 });
 
   useEffect(() => {
     fetch("/api/settings/public")
@@ -359,7 +359,7 @@ export default function Landing() {
       </section>
 
       {/* Global token savings — live aggregate counter */}
-      {globalStats !== null && globalStats.totalTranslations > 0 && (() => {
+      {globalStats !== null && (() => {
         const tokensRu   = Math.round(globalStats.totalCharsInput  / CHARS_PER_TOKEN_RU);
         const tokensEn   = Math.round(globalStats.totalCharsOutput / CHARS_PER_TOKEN_EN);
         const saved      = Math.max(0, tokensRu - tokensEn);
