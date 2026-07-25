@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod/v4";
 import { db } from "@workspace/db";
@@ -84,6 +85,55 @@ function fastOptimize(text: string): string {
 
   return result.trim();
 }
+
+// ── Input normalisation ───────────────────────────────────────────────────
+// Applied before caching and before LLM calls to reduce token count on dirty
+// inputs and ensure identical prompts share a cache entry regardless of
+// incidental whitespace differences.
+
+function normalizeInput(text: string): string {
+  let t = text.trim();
+  // Collapse runs of spaces/tabs to a single space
+  t = t.replace(/[ \t]+/g, " ");
+  // Collapse runs of 3+ newlines to two
+  t = t.replace(/\n{3,}/g, "\n\n");
+  // Collapse 3+ repeated punctuation chars to 2 (e.g. "!!!!" → "!!")
+  t = t.replace(/([!?.,;:~*=#@^&])\1{2,}/g, "$1$1");
+  return t;
+}
+
+// ── Translation cache ─────────────────────────────────────────────────────
+// Simple in-memory exact-match cache. Key = sha256(provider + normalizedText).
+// Entries expire after CACHE_TTL_MS; stale entries are purged lazily on read
+// and periodically by a background interval.
+
+const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+
+interface CacheEntry { value: string; expiresAt: number }
+const translationCache = new Map<string, CacheEntry>();
+
+function cacheKey(provider: string, text: string): string {
+  return createHash("sha256").update(provider + "\x00" + text).digest("hex");
+}
+
+function cacheGet(key: string): string | undefined {
+  const entry = translationCache.get(key);
+  if (!entry) return undefined;
+  if (Date.now() > entry.expiresAt) { translationCache.delete(key); return undefined; }
+  return entry.value;
+}
+
+function cacheSet(key: string, value: string): void {
+  translationCache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+}
+
+// Purge expired entries every 10 minutes to avoid unbounded growth
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, e] of translationCache) {
+    if (now > e.expiresAt) translationCache.delete(k);
+  }
+}, 10 * 60 * 1000).unref();
 
 // ── DeepSeek call ─────────────────────────────────────────────────────────
 
@@ -227,9 +277,10 @@ router.post("/optimize", requireAuth, async (req, res) => {
     res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Некорректные данные" });
     return;
   }
-  const { text } = parsed.data;
+  // Normalise input first — both for cache key stability and token reduction
+  const text = normalizeInput(parsed.data.text);
 
-  if (!text.trim()) {
+  if (!text) {
     res.status(400).json({ error: "Текст не передан" });
     return;
   }
@@ -340,6 +391,36 @@ router.post("/optimize", requireAuth, async (req, res) => {
   // Free users are already gated by the dailyLimit check above.
   const aiProvider = await getSetting("ai_provider");
 
+  // ── Cache check ───────────────────────────────────────────────────────────
+  // Only cache successful AI translations, not fastOptimize fallbacks.
+  const ck = cacheKey(aiProvider, text);
+  const cached = cacheGet(ck);
+  if (cached !== undefined) {
+    req.log.info({ cache_hit: true, provider: aiProvider }, "Translation cache hit");
+    // Daily counter still increments (the quota slot was consumed), but token
+    // stats are skipped because no LLM tokens were spent.
+    const [updated] = await db
+      .update(usersTable)
+      .set(
+        needsDailyReset
+          ? { dailyTranslationsUsed: 1, dailyTranslationsResetAt: now }
+          : { dailyTranslationsUsed: sql`${usersTable.dailyTranslationsUsed} + 1` }
+      )
+      .where(eq(usersTable.id, userId))
+      .returning({ dailyTranslationsUsed: usersTable.dailyTranslationsUsed });
+
+    res.json({
+      success: true,
+      result: cached,
+      alreadyTranslated: true,
+      usedAi: true,
+      tier: isPro ? "pro" : "free",
+      dailyTranslationsUsed: updated!.dailyTranslationsUsed,
+      dailyLimit: isPro ? null : dailyLimit,
+    });
+    return;
+  }
+
   let result: string;
   let alreadyTranslated = false;
   let usedAi = false;
@@ -355,6 +436,8 @@ router.post("/optimize", requireAuth, async (req, res) => {
     }
     alreadyTranslated = true;
     usedAi = true;
+    // Store in cache only on successful AI translation
+    cacheSet(ck, result);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     const dsStatus = (err as Error & { deepseekStatus?: number }).deepseekStatus;
@@ -385,7 +468,7 @@ router.post("/optimize", requireAuth, async (req, res) => {
   }
 
   // ── Increment counters ────────────────────────────────────────────────────
-  const inputLen  = text.trim().length;
+  const inputLen  = text.length;
   const outputLen = result.length;
 
   const [[updated]] = await Promise.all([
