@@ -213,34 +213,6 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Supported Platforms */}
-      <section className="border-y border-white/5 bg-black/20 py-8 relative z-10">
-        <div className="max-w-7xl mx-auto px-6">
-          <p className="text-center text-xs font-mono text-muted-foreground uppercase tracking-widest mb-6">
-            Работает в этих сервисах
-          </p>
-          <div className="flex flex-wrap justify-center gap-x-8 gap-y-4">
-            {PLATFORMS.map((p) => (
-              <div
-                key={p.name}
-                className="flex items-center gap-2 font-semibold text-base text-foreground/50 hover:text-foreground transition-colors duration-300"
-              >
-                <img
-                  src={`https://www.google.com/s2/favicons?sz=32&domain=${p.domain}`}
-                  alt={p.name}
-                  width={18}
-                  height={18}
-                  className="rounded-sm opacity-70 group-hover:opacity-100"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).style.display = "none";
-                  }}
-                />
-                {p.name}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {/* Features */}
       <section id="features" className="py-24 bg-card/50 border-y border-white/5">
@@ -714,6 +686,35 @@ export default function Landing() {
                   </div>
                 </div>
               </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Supported Platforms */}
+      <section className="border-y border-white/5 bg-black/20 py-8 relative z-10">
+        <div className="max-w-7xl mx-auto px-6">
+          <p className="text-center text-xs font-mono text-muted-foreground uppercase tracking-widest mb-6">
+            Работает в этих сервисах
+          </p>
+          <div className="flex flex-wrap justify-center gap-x-8 gap-y-4">
+            {PLATFORMS.map((p) => (
+              <div
+                key={p.name}
+                className="flex items-center gap-2 font-semibold text-base text-foreground/50 hover:text-foreground transition-colors duration-300"
+              >
+                <img
+                  src={`https://www.google.com/s2/favicons?sz=32&domain=${p.domain}`}
+                  alt={p.name}
+                  width={18}
+                  height={18}
+                  className="rounded-sm opacity-70 group-hover:opacity-100"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = "none";
+                  }}
+                />
+                {p.name}
+              </div>
             ))}
           </div>
         </div>
