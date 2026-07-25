@@ -418,6 +418,7 @@ export default function Landing() {
         const tokensEn   = Math.round(globalStats.totalCharsOutput / CHARS_PER_TOKEN_EN);
         const saved      = Math.max(0, tokensRu - tokensEn);
         const saves      = globalStats.totalTranslations;
+        const expansion  = tokensEn > 0 ? Math.round((tokensRu / tokensEn - 1) * 100) : 0;
 
         return (
           <section className="py-24 md:py-32 px-6 relative overflow-hidden border-y border-white/5 bg-black/30">
@@ -513,6 +514,26 @@ export default function Landing() {
                   </div>
                 ))}
               </motion.div>
+
+              {/* Context expansion highlight */}
+              {expansion > 0 && (
+                <motion.div
+                  initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }} transition={{ duration: 0.6, delay: 0.5 }}
+                  className="mt-6 flex items-center justify-center gap-4 bg-white/[0.03] border border-white/5 rounded-2xl px-6 py-5"
+                >
+                  <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-emerald-400/10 border border-emerald-400/20 flex items-center justify-center">
+                    <span className="text-emerald-400 text-lg font-bold">↑</span>
+                  </div>
+                  <div className="text-left">
+                    <span className="text-2xl font-extrabold text-emerald-400 tabular-nums">+{expansion}%</span>
+                    <span className="text-foreground/70 font-medium ml-2">к контекстному окну в среднем</span>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      столько дополнительного пространства получает модель для рассуждений на каждый переведённый промт
+                    </p>
+                  </div>
+                </motion.div>
+              )}
             </div>
           </section>
         );
