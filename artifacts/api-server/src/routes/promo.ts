@@ -79,7 +79,7 @@ router.post("/promo/apply", requireAuth, async (req, res) => {
     const monthlyDays = Math.min(parseInt(subscriptionDaysStr, 10) || 30, 3650);
 
     let expiresAt: Date | null = null;
-    if (promoCode.grantMonths > 0) {
+    if (promoCode.grantMonths !== 0) {
       const [currentUser] = await db
         .select({ subscriptionExpiresAt: usersTable.subscriptionExpiresAt })
         .from(usersTable)
@@ -92,7 +92,12 @@ router.post("/promo/apply", requireAuth, async (req, res) => {
           ? currentUser.subscriptionExpiresAt
           : new Date();
       expiresAt = new Date(base);
-      expiresAt.setDate(expiresAt.getDate() + monthlyDays * promoCode.grantMonths);
+      if (promoCode.grantMonths === -1) {
+        // -1 = 1 week (7 days)
+        expiresAt.setDate(expiresAt.getDate() + 7);
+      } else {
+        expiresAt.setDate(expiresAt.getDate() + monthlyDays * promoCode.grantMonths);
+      }
     }
     // grantMonths === 0 → permanent: expiresAt stays null
 

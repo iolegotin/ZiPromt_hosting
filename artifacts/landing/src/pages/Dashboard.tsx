@@ -126,8 +126,9 @@ export default function Dashboard() {
       if (data.granted) {
         const months: number = data.grantMonths;
         const label =
-          months === 0 ? "Бессрочная подписка активирована" :
-          months === 1 ? "Подписка на 1 месяц активирована" :
+          months === -1 ? "Подписка на 1 неделю активирована" :
+          months === 0  ? "Бессрочная подписка активирована" :
+          months === 1  ? "Подписка на 1 месяц активирована" :
           `Подписка на ${months} месяца активирована`;
         setPromoSuccess(label);
         setPromoInput("");

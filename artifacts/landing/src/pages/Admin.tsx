@@ -210,7 +210,7 @@ export default function Admin() {
   const [promoCreateCode, setPromoCreateCode] = useState("");
   const [promoCreateType, setPromoCreateType] = useState<"discount" | "grant">("discount");
   const [promoCreatePrice, setPromoCreatePrice] = useState("");
-  const [promoCreateGrantMonths, setPromoCreateGrantMonths] = useState<0 | 1 | 3>(1);
+  const [promoCreateGrantMonths, setPromoCreateGrantMonths] = useState<-1 | 0 | 1 | 3>(1);
   const [promoCreateMaxUses, setPromoCreateMaxUses] = useState("");
   const [promoCreating, setPromoCreating] = useState(false);
   const [promoCreateError, setPromoCreateError] = useState("");
@@ -1002,9 +1002,10 @@ export default function Admin() {
                       <label className="block text-xs font-medium text-muted-foreground mb-1.5">Длительность</label>
                       <div className="flex gap-1.5">
                         {([
-                          { value: 1, label: "1 мес" },
-                          { value: 3, label: "3 мес" },
-                          { value: 0, label: "∞" },
+                          { value: -1, label: "1 нед" },
+                          { value: 1,  label: "1 мес" },
+                          { value: 3,  label: "3 мес" },
+                          { value: 0,  label: "∞" },
                         ] as const).map(({ value, label }) => (
                           <button
                             key={value}
@@ -1097,7 +1098,7 @@ export default function Admin() {
                           <td className="px-4 py-3">
                             {pc.grantMonths !== null ? (
                               <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-300 border border-violet-500/20">
-                                {pc.grantMonths === 0 ? "Бессрочно" : pc.grantMonths === 1 ? "1 месяц" : `${pc.grantMonths} месяца`}
+                                {pc.grantMonths === -1 ? "1 неделя" : pc.grantMonths === 0 ? "Бессрочно" : pc.grantMonths === 1 ? "1 месяц" : `${pc.grantMonths} месяца`}
                               </span>
                             ) : (
                               <span className="text-sm font-medium">{pc.discountPriceRub} ₽/мес</span>

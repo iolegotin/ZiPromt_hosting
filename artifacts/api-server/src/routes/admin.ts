@@ -319,8 +319,8 @@ const createPromoSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("grant"),
     code: z.string().min(1).max(64).transform((s) => s.trim().toUpperCase()),
-    // 0 = permanent, 1 = 1 month, 3 = 3 months
-    grantMonths: z.number().int().min(0),
+    // -1 = 1 week, 0 = permanent, 1 = 1 month, 3 = 3 months
+    grantMonths: z.number().int().min(-1),
     maxUses: z.number().int().min(1).nullable().optional(),
   }),
 ]);
