@@ -606,7 +606,7 @@ export default function Landing() {
               href="/register"
               className="inline-flex items-center gap-2 h-11 px-7 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:brightness-110 transition-all"
             >
-              Попробовать Pro бесплатно 3 дня
+            Бесплатная неделя Pro-тарифа по промокоду FREEWEEK
               <ArrowRight className="w-4 h-4" />
             </a>
           </div>
