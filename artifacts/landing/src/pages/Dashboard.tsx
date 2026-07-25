@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
-import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, RefreshCw, MessageCircle, Tag, TrendingUp } from "lucide-react";
+import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, RefreshCw, MessageCircle, Tag, TrendingUp, KeyRound, ChevronDown } from "lucide-react";
 
 const DAILY_LIMIT = 10;
 
@@ -47,6 +47,15 @@ export default function Dashboard() {
     const v = sessionStorage.getItem("pendingPromoDiscountPrice");
     return v;
   });
+
+  // Password change
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pwCurrent, setPwCurrent] = useState("");
+  const [pwNew, setPwNew] = useState("");
+  const [pwConfirm, setPwConfirm] = useState("");
+  const [pwLoading, setPwLoading] = useState(false);
+  const [pwError, setPwError] = useState("");
+  const [pwSuccess, setPwSuccess] = useState(false);
 
   useEffect(() => {
     if (user) setAutoRenew(user.autoRenew ?? false);
@@ -251,6 +260,29 @@ export default function Dashboard() {
   function handleLogout() {
     logout();
     setLocation("/");
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwError("");
+    if (pwNew.length < 8) { setPwError("Новый пароль должен быть не менее 8 символов"); return; }
+    if (pwNew !== pwConfirm) { setPwError("Пароли не совпадают"); return; }
+    setPwLoading(true);
+    try {
+      const res = await apiFetch("/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify({ currentPassword: pwCurrent, newPassword: pwNew }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setPwError(data.error ?? "Ошибка смены пароля"); return; }
+      setPwSuccess(true);
+      setPwCurrent(""); setPwNew(""); setPwConfirm("");
+      setTimeout(() => { setPwSuccess(false); setPwOpen(false); }, 3000);
+    } catch {
+      setPwError("Ошибка соединения. Попробуйте позже.");
+    } finally {
+      setPwLoading(false);
+    }
   }
 
   // Trial days remaining
@@ -750,6 +782,95 @@ export default function Dashboard() {
             {promoError && <p className="text-xs text-red-400">{promoError}</p>}
           </div>
         )}
+
+        {/* Change password */}
+        <div className="bg-card border border-white/5 rounded-2xl overflow-hidden">
+          <button
+            onClick={() => { setPwOpen(o => !o); setPwError(""); setPwSuccess(false); }}
+            className="w-full flex items-center gap-3 p-5 hover:bg-white/[0.02] transition-colors"
+          >
+            <div className="w-9 h-9 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+              <KeyRound className="w-4 h-4 text-muted-foreground" />
+            </div>
+            <div className="flex-1 text-left">
+              <div className="font-semibold text-sm">Изменить пароль</div>
+              <div className="text-xs text-muted-foreground mt-0.5">Смените пароль от аккаунта</div>
+            </div>
+            <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform duration-200 ${pwOpen ? "rotate-180" : ""}`} />
+          </button>
+
+          {pwOpen && (
+            <div className="border-t border-white/5 p-5">
+              {pwSuccess ? (
+                <div className="flex items-center gap-2 text-sm text-emerald-400">
+                  <CheckCircle className="w-4 h-4 shrink-0" />
+                  Пароль успешно изменён
+                </div>
+              ) : (
+                <form onSubmit={handleChangePassword} className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Текущий пароль</label>
+                    <input
+                      type="password"
+                      autoComplete="current-password"
+                      value={pwCurrent}
+                      onChange={e => { setPwCurrent(e.target.value); setPwError(""); }}
+                      required
+                      className="w-full h-10 px-3 rounded-lg bg-background border border-white/10 text-sm focus:outline-none focus:border-primary/60 transition-colors"
+                      placeholder="••••••••"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Новый пароль</label>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      value={pwNew}
+                      onChange={e => { setPwNew(e.target.value); setPwError(""); }}
+                      required
+                      minLength={8}
+                      className="w-full h-10 px-3 rounded-lg bg-background border border-white/10 text-sm focus:outline-none focus:border-primary/60 transition-colors"
+                      placeholder="Минимум 8 символов"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Повторите новый пароль</label>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      value={pwConfirm}
+                      onChange={e => { setPwConfirm(e.target.value); setPwError(""); }}
+                      required
+                      className="w-full h-10 px-3 rounded-lg bg-background border border-white/10 text-sm focus:outline-none focus:border-primary/60 transition-colors"
+                      placeholder="••••••••"
+                    />
+                  </div>
+
+                  {pwError && (
+                    <p className="text-xs text-red-400 bg-red-400/10 border border-red-400/20 rounded-lg px-3 py-2">{pwError}</p>
+                  )}
+
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      type="submit"
+                      disabled={pwLoading}
+                      className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {pwLoading ? "Сохраняем..." : "Сохранить"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setPwOpen(false); setPwError(""); setPwCurrent(""); setPwNew(""); setPwConfirm(""); }}
+                      className="h-9 px-4 rounded-lg border border-white/10 text-sm text-muted-foreground hover:text-foreground hover:border-white/20 transition-colors"
+                    >
+                      Отмена
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Admin panel link */}
         {user.isAdmin && (

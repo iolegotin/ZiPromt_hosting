@@ -382,6 +382,44 @@ router.post("/auth/reset-password", async (req, res) => {
   res.json({ success: true });
 });
 
+// Change password (authenticated)
+router.post("/auth/change-password", requireAuth, async (req, res) => {
+  const parsed = z.object({
+    currentPassword: z.string().min(1, "Введите текущий пароль"),
+    newPassword: z.string().min(8, "Новый пароль должен быть не менее 8 символов"),
+  }).safeParse(req.body);
+
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Ошибка валидации" });
+    return;
+  }
+
+  const { currentPassword, newPassword } = parsed.data;
+
+  const [user] = await db.select({
+    id: usersTable.id,
+    passwordHash: usersTable.passwordHash,
+  }).from(usersTable).where(eq(usersTable.id, req.jwtUser!.userId)).limit(1);
+
+  if (!user) {
+    res.status(404).json({ error: "Пользователь не найден" });
+    return;
+  }
+
+  const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!valid) {
+    res.status(401).json({ error: "Текущий пароль неверен" });
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  await db.update(usersTable)
+    .set({ passwordHash })
+    .where(eq(usersTable.id, user.id));
+
+  res.json({ success: true });
+});
+
 router.post("/auth/logout", (_req, res) => {
   res.json({ success: true });
 });
