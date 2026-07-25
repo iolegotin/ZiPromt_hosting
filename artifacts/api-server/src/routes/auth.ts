@@ -1,4 +1,5 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { db } from "@workspace/db";
@@ -9,6 +10,35 @@ import { sendVerificationEmail, sendPasswordResetEmail } from "../lib/email.js";
 import { z } from "zod/v4";
 
 const router = Router();
+
+// ── Rate limiters ─────────────────────────────────────────────────────────────
+
+/** Login: 10 attempts per 15 minutes per IP */
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Слишком много попыток входа. Попробуйте через 15 минут." },
+});
+
+/** Register: 5 registrations per hour per IP */
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Слишком много регистраций с этого IP. Попробуйте через час." },
+});
+
+/** Password reset: 5 requests per hour per IP (per-email cooldown also enforced separately) */
+const resetPasswordLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Слишком много запросов на сброс пароля. Попробуйте через час." },
+});
 
 const registerSchema = z.object({
   email: z.string().email("Некорректный email"),
@@ -25,7 +55,7 @@ function generateVerificationToken(): string {
   return crypto.randomBytes(32).toString("hex");
 }
 
-router.post("/auth/register", async (req, res) => {
+router.post("/auth/register", registerLimiter, async (req, res) => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Ошибка валидации" });
@@ -74,7 +104,7 @@ router.post("/auth/register", async (req, res) => {
   res.status(201).json({ token, user: { ...user, dailyTranslationsResetAt: undefined } });
 });
 
-router.post("/auth/login", async (req, res) => {
+router.post("/auth/login", loginLimiter, async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Некорректные данные" });
@@ -258,7 +288,8 @@ router.post("/auth/resend-verification", requireAuth, async (req, res) => {
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     req.log.error({ err, to: user.email }, "sendVerificationEmail failed");
-    res.status(502).json({ error: "Ошибка отправки письма", detail: msg });
+    void msg; // logged above — don't expose internals to the client
+    res.status(502).json({ error: "Ошибка отправки письма. Попробуйте позже." });
     return;
   }
 
@@ -288,7 +319,7 @@ const resetRequestCooldowns = new Map<string, number>();
 const verificationRequestCooldowns = new Map<string, number>();
 
 // Forgot password — send reset link
-router.post("/auth/forgot-password", async (req, res) => {
+router.post("/auth/forgot-password", resetPasswordLimiter, async (req, res) => {
   const parsed = z.object({ email: z.string().email() }).safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Некорректный email" });
@@ -338,7 +369,7 @@ router.post("/auth/forgot-password", async (req, res) => {
 });
 
 // Reset password — validate token and set new password
-router.post("/auth/reset-password", async (req, res) => {
+router.post("/auth/reset-password", resetPasswordLimiter, async (req, res) => {
   const parsed = z.object({
     token: z.string().min(1),
     password: z.string().min(8, "Пароль должен быть не менее 8 символов"),

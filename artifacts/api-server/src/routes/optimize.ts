@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { z } from "zod/v4";
 import { db } from "@workspace/db";
 import { paymentsTable, usersTable, userTokenStatsTable } from "@workspace/db/schema";
 import { and, eq, gte, sql } from "drizzle-orm";
@@ -215,11 +216,20 @@ function getTodayMidnightUTC(): Date {
 
 // ── Route ─────────────────────────────────────────────────────────────────
 
+const optimizeSchema = z.object({
+  text: z.string().min(1, "Текст не передан").max(50_000, "Текст слишком длинный (макс. 50 000 символов)"),
+});
+
 router.post("/optimize", requireAuth, async (req, res) => {
   const userId = req.jwtUser!.userId;
-  const { text } = req.body as { text?: string };
+  const parsed = optimizeSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Некорректные данные" });
+    return;
+  }
+  const { text } = parsed.data;
 
-  if (!text || typeof text !== "string" || !text.trim()) {
+  if (!text.trim()) {
     res.status(400).json({ error: "Текст не передан" });
     return;
   }
