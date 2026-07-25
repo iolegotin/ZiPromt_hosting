@@ -12,21 +12,6 @@ const router = Router();
 
 router.use(requireAdmin);
 
-// ── Multiply global token stats ───────────────────────────────────────────
-
-router.post("/admin/stats/multiply", async (req, res) => {
-  const { factor } = req.body as { factor?: number };
-  const f = Number(factor);
-  if (!Number.isFinite(f) || f <= 0) {
-    res.status(400).json({ error: "factor must be a positive number" });
-    return;
-  }
-  await db.execute(
-    sql`UPDATE user_token_stats SET total_chars_input = ROUND(total_chars_input * ${f}), total_chars_output = ROUND(total_chars_output * ${f}), total_translations = ROUND(total_translations * ${f}), updated_at = NOW()`
-  );
-  res.json({ ok: true, factor: f });
-});
-
 // ── Stats ─────────────────────────────────────────────────────────────────
 
 router.get("/admin/stats", async (req, res) => {
