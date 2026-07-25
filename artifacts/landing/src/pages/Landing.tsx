@@ -242,6 +242,60 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* Features */}
+      <section id="features" className="py-24 bg-card/50 border-y border-white/5">
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="text-center mb-16">
+            <h2 className="text-3xl md:text-5xl font-bold mb-4">
+              Зачем это нужно?
+            </h2>
+            <p className="text-muted-foreground text-lg max-w-xl mx-auto">
+              Английские промты дают значительно лучшие результаты во всех AI-сервисах. Мы убираем всё лишнее между вашей мыслью и хорошим ответом.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              {
+                icon: <Brain className="w-6 h-6 text-primary" />,
+                title: "Меньше галлюцинаций",
+                desc: "Расширяет контекстное окно до 25% за счёт оптимизации промта, позволяет модели дольше сохранять связность рассуждений."
+              },
+              {
+                icon: <Clock className="w-6 h-6 text-primary" />,
+                title: "Экономия времени",
+                desc: "Не нужно переключаться в Google Translate или DeepL, копировать текст туда-обратно. Перевод — прямо в окне чата."
+              },
+              {
+                icon: <Zap className="w-6 h-6 text-primary" />,
+                title: "Улучшение ответов",
+                desc: "AI-модели обучены преимущественно на английских данных. Промт на английском = точнее понимание задачи = качественнее результат."
+              },
+              {
+                icon: <Coins className="w-6 h-6 text-accent" />,
+                title: "Экономия токенов",
+                desc: "Английский текст короче русского при той же смысловой нагрузке. Экономия токенов достигает до 70% — особенно заметно на длинных промтах."
+              }
+            ].map((f, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.1 }}
+                className="p-8 rounded-2xl bg-background border border-white/5 hover:border-primary/30 transition-colors group"
+              >
+                <div className="w-12 h-12 rounded-lg bg-white/5 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                  {f.icon}
+                </div>
+                <h3 className="text-xl font-bold mb-3">{f.title}</h3>
+                <p className="text-muted-foreground leading-relaxed">{f.desc}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Token savings comparison */}
       <section id="how-it-works" className="py-24 md:py-32 px-6 relative">
         <div className="absolute inset-0 bg-grid-pattern opacity-[0.02]" />
@@ -393,7 +447,7 @@ export default function Landing() {
                 viewport={{ once: true }} transition={{ duration: 0.55, delay: 0.05 }}
                 className="text-muted-foreground text-lg mb-4"
               >
-                Это не просто теория. Пользователи ZiPromt вместе уже сэкономили
+                Это не просто теория. Пользователи уже сэкономили
               </motion.p>
 
               {/* Hero number */}
@@ -412,7 +466,7 @@ export default function Landing() {
                 viewport={{ once: true }} transition={{ duration: 0.5, delay: 0.2 }}
                 className="text-xl md:text-2xl font-semibold text-foreground/80 mb-3"
               >
-                токенов — в переводах на английский язык
+                токенов с помощью ZiPromt
               </motion.p>
 
               <motion.p
@@ -420,7 +474,7 @@ export default function Landing() {
                 viewport={{ once: true }} transition={{ duration: 0.5, delay: 0.28 }}
                 className="text-muted-foreground max-w-xl mx-auto mb-16 leading-relaxed"
               >
-                Каждый раз, когда расширение переводит промт, оно отправляет в AI меньше токенов —
+                Каждый раз, когда расширение оптимизирует промт, оно отправляет в AI меньше токенов —
                 а значит, больше места остаётся для контекста, рассуждений и развёрнутого ответа.
               </motion.p>
 
@@ -463,60 +517,6 @@ export default function Landing() {
           </section>
         );
       })()}
-
-      {/* Features */}
-      <section id="features" className="py-24 bg-card/50 border-y border-white/5">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-5xl font-bold mb-4">
-              Зачем это нужно?
-            </h2>
-            <p className="text-muted-foreground text-lg max-w-xl mx-auto">
-              Английские промты дают значительно лучшие результаты во всех AI-сервисах. Мы убираем всё лишнее между вашей мыслью и хорошим ответом.
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[
-              {
-                icon: <Brain className="w-6 h-6 text-primary" />,
-                title: "Меньше галлюцинаций",
-                desc: "Расширяет контекстное окно до 25% за счёт оптимизации промта, позволяет модели дольше сохранять связность рассуждений."
-              },
-              {
-                icon: <Clock className="w-6 h-6 text-primary" />,
-                title: "Экономия времени",
-                desc: "Не нужно переключаться в Google Translate или DeepL, копировать текст туда-обратно. Перевод — прямо в окне чата."
-              },
-              {
-                icon: <Zap className="w-6 h-6 text-primary" />,
-                title: "Улучшение ответов",
-                desc: "AI-модели обучены преимущественно на английских данных. Промт на английском = точнее понимание задачи = качественнее результат."
-              },
-              {
-                icon: <Coins className="w-6 h-6 text-accent" />,
-                title: "Экономия токенов",
-                desc: "Английский текст короче русского при той же смысловой нагрузке. Экономия токенов достигает до 70% — особенно заметно на длинных промтах."
-              }
-            ].map((f, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-                className="p-8 rounded-2xl bg-background border border-white/5 hover:border-primary/30 transition-colors group"
-              >
-                <div className="w-12 h-12 rounded-lg bg-white/5 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                  {f.icon}
-                </div>
-                <h3 className="text-xl font-bold mb-3">{f.title}</h3>
-                <p className="text-muted-foreground leading-relaxed">{f.desc}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {/* AI Optimization Pro */}
       <section className="py-24 md:py-32 px-6 bg-background border-y border-white/5">
