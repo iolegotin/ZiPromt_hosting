@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { motion, type Variants } from "framer-motion";
+import { motion, animate, useInView, type Variants } from "framer-motion";
 import { Link } from "wouter";
 import {
   ArrowRight,
@@ -26,6 +26,37 @@ const STAGGER: Variants = {
     transition: { staggerChildren: 0.12 }
   }
 };
+
+// ── Token density (mirrors dashboard constants) ───────────────────────────────
+const CHARS_PER_TOKEN_RU = 2;
+const CHARS_PER_TOKEN_EN = 4;
+
+function fmtBig(n: number): string {
+  if (n >= 1_000_000_000) return (n / 1_000_000_000).toFixed(1) + " млрд";
+  if (n >= 1_000_000)     return (n / 1_000_000).toFixed(1) + " млн";
+  if (n >= 1_000)         return (n / 1_000).toFixed(0) + " тыс";
+  return n.toLocaleString("ru-RU");
+}
+
+// Animated number that counts up from 0 to `to` once it enters the viewport.
+function CountUp({ to, suffix = "", className = "" }: { to: number; suffix?: string; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true, margin: "-80px" });
+
+  useEffect(() => {
+    if (!inView || !ref.current) return;
+    const ctrl = animate(0, to, {
+      duration: 2.2,
+      ease: [0.16, 1, 0.3, 1], // expo-out feel
+      onUpdate(v) {
+        if (ref.current) ref.current.textContent = fmtBig(Math.round(v)) + suffix;
+      },
+    });
+    return () => ctrl.stop();
+  }, [inView, to, suffix]);
+
+  return <span ref={ref} className={className}>0{suffix}</span>;
+}
 
 const PLATFORMS = [
   { name: "ChatGPT",    domain: "chatgpt.com" },
@@ -53,6 +84,9 @@ export default function Landing() {
   const [priceAnnual, setPriceAnnual] = useState("2990");
   const [pricePerMonth, setPricePerMonth] = useState("249");
 
+  interface GlobalStats { totalCharsInput: number; totalCharsOutput: number; totalTranslations: number; }
+  const [globalStats, setGlobalStats] = useState<GlobalStats | null>(null);
+
   useEffect(() => {
     fetch("/api/settings/public")
       .then((r) => r.json())
@@ -62,6 +96,11 @@ export default function Landing() {
         if (d.subscriptionPriceAnnualRub) setPriceAnnual(d.subscriptionPriceAnnualRub);
         if (d.subscriptionPricePerMonthAnnualRub) setPricePerMonth(d.subscriptionPricePerMonthAnnualRub);
       })
+      .catch(() => {});
+
+    fetch("/api/stats/global")
+      .then((r) => r.json())
+      .then((d: GlobalStats) => setGlobalStats(d))
       .catch(() => {});
   }, []);
 
@@ -318,6 +357,112 @@ export default function Landing() {
           </motion.div>
         </div>
       </section>
+
+      {/* Global token savings — live aggregate counter */}
+      {globalStats !== null && globalStats.totalTranslations > 0 && (() => {
+        const tokensRu   = Math.round(globalStats.totalCharsInput  / CHARS_PER_TOKEN_RU);
+        const tokensEn   = Math.round(globalStats.totalCharsOutput / CHARS_PER_TOKEN_EN);
+        const saved      = Math.max(0, tokensRu - tokensEn);
+        const saves      = globalStats.totalTranslations;
+
+        return (
+          <section className="py-24 md:py-32 px-6 relative overflow-hidden border-y border-white/5 bg-black/30">
+            {/* Ambient glow */}
+            <div className="absolute inset-0 pointer-events-none">
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] rounded-full bg-primary/5 blur-3xl" />
+            </div>
+
+            <div className="max-w-4xl mx-auto relative z-10 text-center">
+
+              {/* Live badge */}
+              <motion.div
+                initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }} transition={{ duration: 0.5 }}
+                className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-muted-foreground font-mono mb-10"
+              >
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                </span>
+                Живые данные · обновляются каждые 5 минут
+              </motion.div>
+
+              {/* Narrative headline */}
+              <motion.p
+                initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }} transition={{ duration: 0.55, delay: 0.05 }}
+                className="text-muted-foreground text-lg mb-4"
+              >
+                Это не просто теория. Пользователи ZiPromt вместе уже сэкономили
+              </motion.p>
+
+              {/* Hero number */}
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }} whileInView={{ opacity: 1, scale: 1 }}
+                viewport={{ once: true }} transition={{ duration: 0.6, delay: 0.1 }}
+                className="mb-4"
+              >
+                <span className="text-6xl md:text-8xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-primary via-primary/80 to-accent tabular-nums">
+                  <CountUp to={saved} />
+                </span>
+              </motion.div>
+
+              <motion.p
+                initial={{ opacity: 0 }} whileInView={{ opacity: 1 }}
+                viewport={{ once: true }} transition={{ duration: 0.5, delay: 0.2 }}
+                className="text-xl md:text-2xl font-semibold text-foreground/80 mb-3"
+              >
+                токенов — в переводах на английский язык
+              </motion.p>
+
+              <motion.p
+                initial={{ opacity: 0 }} whileInView={{ opacity: 1 }}
+                viewport={{ once: true }} transition={{ duration: 0.5, delay: 0.28 }}
+                className="text-muted-foreground max-w-xl mx-auto mb-16 leading-relaxed"
+              >
+                Каждый раз, когда расширение переводит промт, оно отправляет в AI меньше токенов —
+                а значит, больше места остаётся для контекста, рассуждений и развёрнутого ответа.
+              </motion.p>
+
+              {/* Supporting stats */}
+              <motion.div
+                initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }} transition={{ duration: 0.6, delay: 0.35 }}
+                className="grid grid-cols-3 gap-4 md:gap-6"
+              >
+                {[
+                  {
+                    value: saves,
+                    label: "переводов выполнено",
+                    sub: "каждый — токены, оставшиеся для ответа",
+                    color: "text-foreground",
+                  },
+                  {
+                    value: tokensRu,
+                    label: "токенов на входе",
+                    sub: "столько содержали исходные русские промты",
+                    color: "text-red-400",
+                  },
+                  {
+                    value: tokensEn,
+                    label: "токенов на выходе",
+                    sub: "столько уходит в AI после перевода",
+                    color: "text-primary",
+                  },
+                ].map((s, i) => (
+                  <div key={i} className="bg-white/[0.03] border border-white/5 rounded-2xl py-6 px-4 md:px-6">
+                    <div className={`text-2xl md:text-3xl font-bold tabular-nums mb-1.5 ${s.color}`}>
+                      <CountUp to={s.value} />
+                    </div>
+                    <div className="text-sm font-medium text-foreground/80 mb-1">{s.label}</div>
+                    <div className="text-xs text-muted-foreground leading-snug hidden md:block">{s.sub}</div>
+                  </div>
+                ))}
+              </motion.div>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Features */}
       <section id="features" className="py-24 bg-card/50 border-y border-white/5">
