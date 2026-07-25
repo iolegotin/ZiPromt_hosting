@@ -122,6 +122,18 @@ export default function Dashboard() {
         setPromoError(data.error ?? "Ошибка применения кода");
         return;
       }
+      // Grant-type code: subscription activated immediately — refresh user state
+      if (data.granted) {
+        const months: number = data.grantMonths;
+        const label =
+          months === 0 ? "Бессрочная подписка активирована" :
+          months === 1 ? "Подписка на 1 месяц активирована" :
+          `Подписка на ${months} месяца активирована`;
+        setPromoSuccess(label);
+        setPromoInput("");
+        refetch();
+        return;
+      }
       setPromoDiscountPrice(String(data.discountPriceRub));
       setPromoSuccess(`Промо-код применён — цена ${data.discountPriceRub} ₽/мес`);
       setPriceMonthly(String(data.discountPriceRub));

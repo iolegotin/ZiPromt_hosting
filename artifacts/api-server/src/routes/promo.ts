@@ -3,11 +3,12 @@ import { db } from "@workspace/db";
 import { usersTable, promoCodesTable, promoCodeUsagesTable, paymentsTable } from "@workspace/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/jwtMiddleware.js";
+import { getSetting } from "../lib/settings.js";
 import { z } from "zod/v4";
 
 const router = Router();
 
-// POST /api/promo/apply — validate and store promo code for the current user
+// POST /api/promo/apply — validate and apply promo code for the current user
 const applyBodySchema = z.object({
   code: z.string().min(1).max(64).transform((s) => s.trim().toUpperCase()),
 });
@@ -44,7 +45,6 @@ router.post("/promo/apply", requireAuth, async (req, res) => {
   }
 
   // Check whether this user has already used this promo code
-  // Check both promo_code_usages (new records) and historical payments (pre-rollout)
   const [existingUsage] = await db
     .select({ promoCodeId: promoCodeUsagesTable.promoCodeId })
     .from(promoCodeUsagesTable)
@@ -73,6 +73,57 @@ router.post("/promo/apply", requireAuth, async (req, res) => {
     return;
   }
 
+  // ── Grant-type code: activate subscription immediately ──────────────────
+  if (promoCode.grantMonths !== null) {
+    const subscriptionDaysStr = await getSetting("subscription_days");
+    const monthlyDays = Math.min(parseInt(subscriptionDaysStr, 10) || 30, 3650);
+
+    let expiresAt: Date | null = null;
+    if (promoCode.grantMonths > 0) {
+      const [currentUser] = await db
+        .select({ subscriptionExpiresAt: usersTable.subscriptionExpiresAt })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+
+      // Extend from current expiry if still active, otherwise from now
+      const base =
+        currentUser?.subscriptionExpiresAt && currentUser.subscriptionExpiresAt > new Date()
+          ? currentUser.subscriptionExpiresAt
+          : new Date();
+      expiresAt = new Date(base);
+      expiresAt.setDate(expiresAt.getDate() + monthlyDays * promoCode.grantMonths);
+    }
+    // grantMonths === 0 → permanent: expiresAt stays null
+
+    await db.update(usersTable)
+      .set({
+        subscriptionStatus: "active",
+        subscriptionExpiresAt: expiresAt,
+        autoRenew: false,
+        usedPromoCode: promoCode.code,
+      })
+      .where(eq(usersTable.id, userId));
+
+    await db
+      .update(promoCodesTable)
+      .set({ usesCount: sql`${promoCodesTable.usesCount} + 1` })
+      .where(eq(promoCodesTable.id, promoCode.id));
+
+    await db
+      .insert(promoCodeUsagesTable)
+      .values({ promoCodeId: promoCode.id, userId })
+      .onConflictDoNothing();
+
+    res.json({
+      granted: true,
+      grantMonths: promoCode.grantMonths,
+      subscriptionExpiresAt: expiresAt?.toISOString() ?? null,
+    });
+    return;
+  }
+
+  // ── Discount-type code: store on user for use at checkout ────────────────
   await db
     .update(usersTable)
     .set({ appliedPromoCode: promoCode.id })
@@ -81,7 +132,7 @@ router.post("/promo/apply", requireAuth, async (req, res) => {
   res.json({ discountPriceRub: promoCode.discountPriceRub });
 });
 
-// DELETE /api/promo/apply — clear applied promo code
+// DELETE /api/promo/apply — clear pending discount promo code
 router.delete("/promo/apply", requireAuth, async (req, res) => {
   const userId = req.jwtUser!.userId;
   await db

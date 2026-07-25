@@ -104,7 +104,8 @@ interface TBankStatus {
 interface PromoCode {
   id: string;
   code: string;
-  discountPriceRub: number;
+  discountPriceRub: number | null;
+  grantMonths: number | null;
   maxUses: number | null;
   usesCount: number;
   isActive: boolean;
@@ -207,7 +208,9 @@ export default function Admin() {
   const [promoCodes, setPromoCodes] = useState<PromoCode[]>([]);
   const [promoLoading, setPromoLoading] = useState(false);
   const [promoCreateCode, setPromoCreateCode] = useState("");
+  const [promoCreateType, setPromoCreateType] = useState<"discount" | "grant">("discount");
   const [promoCreatePrice, setPromoCreatePrice] = useState("");
+  const [promoCreateGrantMonths, setPromoCreateGrantMonths] = useState<0 | 1 | 3>(1);
   const [promoCreateMaxUses, setPromoCreateMaxUses] = useState("");
   const [promoCreating, setPromoCreating] = useState(false);
   const [promoCreateError, setPromoCreateError] = useState("");
@@ -340,13 +343,23 @@ export default function Admin() {
     setPromoCreateError("");
     setPromoCreateSuccess(false);
     try {
+      const body =
+        promoCreateType === "discount"
+          ? {
+              type: "discount",
+              code: promoCreateCode,
+              discountPriceRub: parseInt(promoCreatePrice, 10),
+              maxUses: promoCreateMaxUses ? parseInt(promoCreateMaxUses, 10) : null,
+            }
+          : {
+              type: "grant",
+              code: promoCreateCode,
+              grantMonths: promoCreateGrantMonths,
+              maxUses: promoCreateMaxUses ? parseInt(promoCreateMaxUses, 10) : null,
+            };
       const res = await apiFetch("/admin/promo-codes", {
         method: "POST",
-        body: JSON.stringify({
-          code: promoCreateCode,
-          discountPriceRub: parseInt(promoCreatePrice, 10),
-          maxUses: promoCreateMaxUses ? parseInt(promoCreateMaxUses, 10) : null,
-        }),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
       if (!res.ok) { setPromoCreateError(data.error ?? "Ошибка создания"); return; }
@@ -917,6 +930,31 @@ export default function Admin() {
             <div className="bg-card border border-white/5 rounded-xl p-6 space-y-4">
               <h2 className="font-semibold text-sm">Создать промо-код</h2>
               <form onSubmit={createPromoCode} className="space-y-4">
+
+                {/* Type toggle */}
+                <div>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1.5">Тип</label>
+                  <div className="flex gap-2">
+                    {([
+                      { value: "discount", label: "Скидка на оплату" },
+                      { value: "grant",    label: "Подарочная подписка" },
+                    ] as const).map(({ value, label }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setPromoCreateType(value)}
+                        className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-medium border transition-colors ${
+                          promoCreateType === value
+                            ? "bg-primary/20 border-primary/50 text-primary"
+                            : "bg-white/5 border-white/10 text-muted-foreground hover:border-white/20"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="sm:col-span-1">
                     <label className="block text-xs font-medium text-muted-foreground mb-1.5">Код</label>
@@ -930,18 +968,46 @@ export default function Admin() {
                       className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm font-mono tracking-widest uppercase outline-none focus:border-primary/50 transition-colors"
                     />
                   </div>
-                  <div>
-                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Цена (₽/мес)</label>
-                    <input
-                      type="number"
-                      value={promoCreatePrice}
-                      onChange={(e) => setPromoCreatePrice(e.target.value)}
-                      placeholder="149"
-                      min={1}
-                      required
-                      className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
-                    />
-                  </div>
+
+                  {promoCreateType === "discount" ? (
+                    <div>
+                      <label className="block text-xs font-medium text-muted-foreground mb-1.5">Цена (₽/мес)</label>
+                      <input
+                        type="number"
+                        value={promoCreatePrice}
+                        onChange={(e) => setPromoCreatePrice(e.target.value)}
+                        placeholder="149"
+                        min={1}
+                        required
+                        className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block text-xs font-medium text-muted-foreground mb-1.5">Длительность</label>
+                      <div className="flex gap-1.5">
+                        {([
+                          { value: 1, label: "1 мес" },
+                          { value: 3, label: "3 мес" },
+                          { value: 0, label: "∞" },
+                        ] as const).map(({ value, label }) => (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => setPromoCreateGrantMonths(value)}
+                            className={`flex-1 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                              promoCreateGrantMonths === value
+                                ? "bg-violet-500/20 border-violet-500/50 text-violet-300"
+                                : "bg-white/5 border-white/10 text-muted-foreground hover:border-white/20"
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   <div>
                     <label className="block text-xs font-medium text-muted-foreground mb-1.5">Лимит использований</label>
                     <input
@@ -1000,7 +1066,7 @@ export default function Admin() {
                     <thead>
                       <tr className="text-left text-xs text-muted-foreground border-b border-white/5">
                         <th className="px-4 py-2.5 font-medium">Код</th>
-                        <th className="px-4 py-2.5 font-medium">Цена</th>
+                        <th className="px-4 py-2.5 font-medium">Тип / Условие</th>
                         <th className="px-4 py-2.5 font-medium">Использований</th>
                         <th className="px-4 py-2.5 font-medium">Статус</th>
                         <th className="px-4 py-2.5 font-medium">Создан</th>
@@ -1013,7 +1079,15 @@ export default function Admin() {
                           <td className="px-4 py-3">
                             <span className="font-mono text-sm font-semibold tracking-widest">{pc.code}</span>
                           </td>
-                          <td className="px-4 py-3 font-medium">{pc.discountPriceRub} ₽/мес</td>
+                          <td className="px-4 py-3">
+                            {pc.grantMonths !== null ? (
+                              <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-300 border border-violet-500/20">
+                                {pc.grantMonths === 0 ? "Бессрочно" : pc.grantMonths === 1 ? "1 месяц" : `${pc.grantMonths} месяца`}
+                              </span>
+                            ) : (
+                              <span className="text-sm font-medium">{pc.discountPriceRub} ₽/мес</span>
+                            )}
+                          </td>
                           <td className="px-4 py-3 text-muted-foreground">
                             {pc.usesCount}
                             {pc.maxUses !== null && (

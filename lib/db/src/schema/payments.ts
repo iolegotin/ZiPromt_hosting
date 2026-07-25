@@ -48,7 +48,11 @@ export const appSettingsTable = pgTable("app_settings", {
 export const promoCodesTable = pgTable("promo_codes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   code: varchar("code", { length: 64 }).notNull().unique(),
-  discountPriceRub: integer("discount_price_rub").notNull(),
+  discountPriceRub: integer("discount_price_rub"),   // null for grant-type codes
+  // null → discount code (uses discountPriceRub)
+  // 0   → permanent grant (no expiry)
+  // 1/3 → grant N calendar months
+  grantMonths: integer("grant_months"),
   maxUses: integer("max_uses"),
   usesCount: integer("uses_count").notNull().default(0),
   isActive: boolean("is_active").notNull().default(true),

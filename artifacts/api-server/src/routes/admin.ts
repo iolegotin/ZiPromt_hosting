@@ -309,11 +309,21 @@ router.get("/admin/promo-codes", async (_req, res) => {
   res.json({ codes });
 });
 
-const createPromoSchema = z.object({
-  code: z.string().min(1).max(64).transform((s) => s.trim().toUpperCase()),
-  discountPriceRub: z.number().int().min(1),
-  maxUses: z.number().int().min(1).nullable().optional(),
-});
+const createPromoSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("discount"),
+    code: z.string().min(1).max(64).transform((s) => s.trim().toUpperCase()),
+    discountPriceRub: z.number().int().min(1),
+    maxUses: z.number().int().min(1).nullable().optional(),
+  }),
+  z.object({
+    type: z.literal("grant"),
+    code: z.string().min(1).max(64).transform((s) => s.trim().toUpperCase()),
+    // 0 = permanent, 1 = 1 month, 3 = 3 months
+    grantMonths: z.number().int().min(0),
+    maxUses: z.number().int().min(1).nullable().optional(),
+  }),
+]);
 
 router.post("/admin/promo-codes", async (req, res) => {
   const parsed = createPromoSchema.safeParse(req.body);
@@ -322,12 +332,16 @@ router.post("/admin/promo-codes", async (req, res) => {
     return;
   }
 
-  const { code, discountPriceRub, maxUses } = parsed.data;
+  const data = parsed.data;
+  const values =
+    data.type === "discount"
+      ? { code: data.code, discountPriceRub: data.discountPriceRub, grantMonths: null, maxUses: data.maxUses ?? null }
+      : { code: data.code, discountPriceRub: null, grantMonths: data.grantMonths, maxUses: data.maxUses ?? null };
 
   try {
     const [promo] = await db
       .insert(promoCodesTable)
-      .values({ code, discountPriceRub, maxUses: maxUses ?? null })
+      .values(values)
       .returning();
     res.json({ promo });
   } catch (err: unknown) {
