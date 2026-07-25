@@ -49,6 +49,9 @@ ADMIN_EMAIL = "severusnord@gmail.com"
 TBANK_API_URL = "https://securepay.tinkoff.ru/v2"
 BACKEND_URL = "https://www.zipromt.ru"
 
+[userenv.production]
+ALLOWED_ORIGINS = "https://zipromt.ru,https://www.zipromt.ru"
+
 [[ports]]
 localPort = 8080
 externalPort = 8080
