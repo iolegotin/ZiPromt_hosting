@@ -176,6 +176,11 @@ document.getElementById('registerLink').addEventListener('click', (e) => {
   chrome.tabs.create({ url: 'https://zipromt.ru/register' });
 });
 
+// Forgot password
+document.getElementById('forgotPasswordBtn').addEventListener('click', () => {
+  chrome.tabs.create({ url: `${DEFAULT_API_BASE}/forgot-password` });
+});
+
 // Login
 document.getElementById('loginBtn').addEventListener('click', async () => {
   const email = document.getElementById('loginEmail').value.trim();

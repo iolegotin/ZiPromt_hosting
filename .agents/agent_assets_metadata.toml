@@ -16,7 +16,7 @@ title = "AI model network nodes"
 id = "q_kIuy_9XOLKf1X2Cdock"
 uri = "file://artifacts/extension/ai-prompt-translator-v2.zip"
 type = "unspecified"
-title = "ZiPromt — расширение v2.1.1"
+title = "ZiPromt — расширение (с кнопкой «Забыли пароль?»)"
 
 [[outputs]]
 id = "QGyhqhYibi8i3_xIQu8wt"

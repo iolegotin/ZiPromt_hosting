@@ -363,7 +363,13 @@
     <div id="acctLoggedOut">
       <div class="login-block">
         <input type="email" id="loginEmail" placeholder="Email" autocomplete="email">
-        <input type="password" id="loginPassword" placeholder="Пароль" autocomplete="current-password">
+        <div style="position:relative">
+          <input type="password" id="loginPassword" placeholder="Пароль" autocomplete="current-password" style="width:100%;box-sizing:border-box">
+          <button id="forgotPasswordBtn" type="button"
+            style="position:absolute;right:0;top:50%;transform:translateY(-50%);background:none;border:none;padding:0 10px;font-size:11px;color:#6366f1;cursor:pointer;line-height:1">
+            Забыли пароль?
+          </button>
+        </div>
         <div class="form-error" id="loginError"></div>
         <button class="btn-block btn-primary" id="loginBtn">Войти</button>
       </div>
