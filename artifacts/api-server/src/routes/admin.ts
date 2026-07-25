@@ -355,6 +355,21 @@ router.post("/admin/promo-codes", async (req, res) => {
   }
 });
 
+router.delete("/admin/promo-codes/:id", async (req, res) => {
+  const { id } = req.params;
+  const deleted = await db
+    .delete(promoCodesTable)
+    .where(eq(promoCodesTable.id, id))
+    .returning({ id: promoCodesTable.id });
+
+  if (!deleted.length) {
+    res.status(404).json({ error: "Промо-код не найден" });
+    return;
+  }
+
+  res.json({ success: true });
+});
+
 router.patch("/admin/promo-codes/:id", async (req, res) => {
   const { id } = req.params;
   const { isActive } = req.body as { isActive?: boolean };

@@ -216,6 +216,8 @@ export default function Admin() {
   const [promoCreateError, setPromoCreateError] = useState("");
   const [promoCreateSuccess, setPromoCreateSuccess] = useState(false);
   const [promoToggling, setPromoToggling] = useState<string | null>(null);
+  const [promoDeleting, setPromoDeleting] = useState<string | null>(null);
+  const [promoDeleteConfirm, setPromoDeleteConfirm] = useState<string | null>(null);
 
   // Broadcast tab state
   const [bcStatus, setBcStatus] = useState("all");
@@ -371,6 +373,19 @@ export default function Admin() {
       setTimeout(() => setPromoCreateSuccess(false), 3000);
     } finally {
       setPromoCreating(false);
+    }
+  }
+
+  async function deletePromoCode(id: string) {
+    setPromoDeleting(id);
+    try {
+      const res = await apiFetch(`/admin/promo-codes/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        setPromoCodes((prev) => prev.filter((c) => c.id !== id));
+      }
+    } finally {
+      setPromoDeleting(null);
+      setPromoDeleteConfirm(null);
     }
   }
 
@@ -1108,17 +1123,46 @@ export default function Admin() {
                           </td>
                           <td className="px-4 py-3 text-muted-foreground">{formatDate(pc.createdAt)}</td>
                           <td className="px-4 py-3 text-right">
-                            <button
-                              onClick={() => togglePromoCode(pc.id, !pc.isActive)}
-                              disabled={promoToggling === pc.id}
-                              className={`text-xs transition-colors disabled:opacity-50 ${
-                                pc.isActive
-                                  ? "text-red-400 hover:text-red-300"
-                                  : "text-emerald-400 hover:text-emerald-300"
-                              }`}
-                            >
-                              {promoToggling === pc.id ? "..." : pc.isActive ? "Отключить" : "Включить"}
-                            </button>
+                            <div className="flex items-center justify-end gap-3">
+                              <button
+                                onClick={() => togglePromoCode(pc.id, !pc.isActive)}
+                                disabled={promoToggling === pc.id || promoDeleting === pc.id}
+                                className={`text-xs transition-colors disabled:opacity-50 ${
+                                  pc.isActive
+                                    ? "text-amber-400 hover:text-amber-300"
+                                    : "text-emerald-400 hover:text-emerald-300"
+                                }`}
+                              >
+                                {promoToggling === pc.id ? "..." : pc.isActive ? "Отключить" : "Включить"}
+                              </button>
+
+                              {promoDeleteConfirm === pc.id ? (
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    onClick={() => deletePromoCode(pc.id)}
+                                    disabled={promoDeleting === pc.id}
+                                    className="text-xs text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
+                                  >
+                                    {promoDeleting === pc.id ? "..." : "Да, удалить"}
+                                  </button>
+                                  <span className="text-white/20">·</span>
+                                  <button
+                                    onClick={() => setPromoDeleteConfirm(null)}
+                                    className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                                  >
+                                    Отмена
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={() => setPromoDeleteConfirm(pc.id)}
+                                  disabled={promoDeleting === pc.id}
+                                  className="text-xs text-red-400/60 hover:text-red-400 transition-colors disabled:opacity-50"
+                                >
+                                  Удалить
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}

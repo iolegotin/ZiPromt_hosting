@@ -10,6 +10,10 @@ import { initDefaultSettings } from "./lib/settings.js";
 
 const app: Express = express();
 
+// Trust the first reverse-proxy hop (Replit's edge / nginx).
+// Required for express-rate-limit to read the real client IP from X-Forwarded-For.
+app.set("trust proxy", 1);
+
 // ── Security headers ──────────────────────────────────────────────────────────
 app.use(helmet({
   // API server — no need for CSP, but keep all other protections on
