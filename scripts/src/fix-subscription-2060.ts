@@ -2,6 +2,12 @@ import pg from "pg";
 
 const { Client } = pg;
 
+function maskEmail(email: string): string {
+  const [local, domain] = email.split("@");
+  if (!domain) return "***";
+  return `${local[0]}***@${domain}`;
+}
+
 const EMAIL = "severusnord@gmail.com";
 const CORRECT_EXPIRES = "2027-11-08T17:28:39.000Z";
 
@@ -21,7 +27,7 @@ async function main() {
   );
 
   if (check.rows.length === 0) {
-    console.error(`Пользователь ${EMAIL} не найден`);
+    console.error(`Пользователь ${maskEmail(EMAIL)} не найден`);
     await client.end();
     process.exit(1);
   }

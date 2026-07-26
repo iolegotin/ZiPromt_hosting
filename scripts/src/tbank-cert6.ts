@@ -11,6 +11,12 @@
 
 import crypto from "crypto";
 
+function maskEmail(email: string): string {
+  const [local, domain] = email.split("@");
+  if (!domain) return "***";
+  return `${local[0]}***@${domain}`;
+}
+
 function tbankToken(params: Record<string, unknown>, secretKey: string): string {
   const signable: Record<string, unknown> = { ...params, Password: secretKey };
   const sorted = Object.entries(signable)
@@ -64,7 +70,7 @@ async function main() {
     }
     userId   = rows[0].id;
     rebillId = rows[0].rebill_key;
-    console.log(`✅ Пользователь: ${rows[0].email}`);
+    console.log(`✅ Пользователь: ${maskEmail(rows[0].email)}`);
     console.log(`   RebillId: ${rebillId}`);
   }
 
@@ -101,7 +107,7 @@ async function main() {
 
   console.log(`\n── Init Request ─────────────────────────────────`);
   console.log(`URL: ${apiUrl}/Init`);
-  console.log(`Body: ${initBody}`);
+  console.log(`OrderId: ${orderId}, Amount: ${amount}`);
 
   const initRes  = await fetch(`${apiUrl}/Init`, {
     method: "POST",
