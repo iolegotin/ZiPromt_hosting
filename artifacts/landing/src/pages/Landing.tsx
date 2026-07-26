@@ -222,7 +222,7 @@ export default function Landing() {
               Зачем это нужно?
             </h2>
             <p className="text-muted-foreground text-lg max-w-xl mx-auto">
-              Английские промты дают значительно лучшие результаты во всех AI-сервисах. Мы убираем всё лишнее между вашей мыслью и хорошим ответом.
+              Оптимизированные англоязычные промты дают значительно лучшие результаты во всех AI-сервисах. Мы убираем всё лишнее между вашей мыслью и хорошим ответом.
             </p>
           </div>
 
@@ -420,7 +420,7 @@ export default function Landing() {
                 viewport={{ once: true }} transition={{ duration: 0.55, delay: 0.05 }}
                 className="text-muted-foreground text-lg mb-4"
               >
-                Это не просто теория. Пользователи уже сэкономили
+                Это работает. Пользователи уже сэкономили
               </motion.p>
 
               {/* Hero number */}
@@ -501,7 +501,7 @@ export default function Landing() {
                     <span className="text-2xl font-extrabold text-emerald-400 tabular-nums">+{expansion}%</span>
                     <span className="text-foreground/70 font-medium ml-2">к контекстному окну в среднем</span>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      столько дополнительного пространства получает модель для рассуждений на каждый переведённый промт
+                      столько дополнительного пространства получает модель для рассуждений на каждый оптимизированный промт
                     </p>
                   </div>
                 </motion.div>
