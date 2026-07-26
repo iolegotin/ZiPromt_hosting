@@ -5,6 +5,7 @@ import { db } from "@workspace/db";
 import { paymentsTable, usersTable, userTokenStatsTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import app from "../app.js";
+import { getCacheStats } from "./optimize.js";
 
 const TEST_SECRET = "test-secret-optimize";
 
@@ -617,6 +618,37 @@ describe("POST /api/optimize — translation cache", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("cache does not exceed MAX_CACHE_SIZE (1000) entries and does not throw when the limit is reached", async () => {
+    // Read the current entry count so we know how many more we need to insert
+    // to push the cache past the 1 000-entry cap.
+    const statsBefore = getCacheStats();
+    const alreadyIn = statsBefore.entries;
+    const MAX_CACHE_SIZE = 1_000;
+    const needed = MAX_CACHE_SIZE - alreadyIn + 5; // push 5 entries over the cap
+
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: "size-cap result" } }] }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    // Insert entries directly through the HTTP route so they go through the real
+    // cacheSet path. Using a unique suffix per request guarantees a distinct cache
+    // key for every call.
+    for (let i = 0; i < needed; i++) {
+      const res = await request(app)
+        .post("/api/optimize")
+        .set("Authorization", `Bearer ${authToken}`)
+        .send({ text: `Уникальный промпт для теста размера кэша ${Date.now()}-${i}-${Math.random()}` });
+      expect(res.status).toBe(200);
+    }
+
+    const statsAfter = getCacheStats();
+    // The map must not grow beyond the hard cap
+    expect(statsAfter.entries).toBeLessThanOrEqual(MAX_CACHE_SIZE);
+    expect(statsAfter.entries).toBeGreaterThan(0);
   });
 
   it("entries purged by background setInterval trigger a fresh AI call on next request", async () => {

@@ -108,6 +108,7 @@ function normalizeInput(text: string): string {
 // and periodically by a background interval.
 
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const MAX_CACHE_SIZE = 1_000; // hard cap — evict oldest entry when exceeded
 
 interface CacheEntry { value: string; expiresAt: number }
 const translationCache = new Map<string, CacheEntry>();
@@ -131,6 +132,19 @@ function cacheGet(key: string): string | undefined {
 }
 
 function cacheSet(key: string, value: string): void {
+  // Enforce the size cap: evict the entry with the earliest expiresAt before
+  // inserting a new one so the map never exceeds MAX_CACHE_SIZE entries.
+  if (translationCache.size >= MAX_CACHE_SIZE) {
+    let oldestKey: string | undefined;
+    let oldestExpiry = Infinity;
+    for (const [k, e] of translationCache) {
+      if (e.expiresAt < oldestExpiry) {
+        oldestExpiry = e.expiresAt;
+        oldestKey = k;
+      }
+    }
+    if (oldestKey !== undefined) translationCache.delete(oldestKey);
+  }
   translationCache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
 }
 
