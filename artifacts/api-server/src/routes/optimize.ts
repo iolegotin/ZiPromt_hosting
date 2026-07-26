@@ -298,11 +298,27 @@ async function callQwen3(text: string, model: QwenModel): Promise<string> {
   const apiKey = process.env.QWEN3_API_KEY;
   if (!apiKey) throw new Error("qwen3_not_configured");
 
-  // qwen-mt-turbo is a pure translation model — no "optimize" step needed,
-  // just a clean translate instruction.
-  const systemPrompt = model === "qwen-mt-turbo"
-    ? "You are a professional translator. Translate the following Russian text to English. Output ONLY the translated text, no commentary."
-    : "You are an expert prompt engineer and translator. Your task: (1) deeply optimize the following Russian prompt for use with AI systems — eliminate redundancy, filler words, and repetition while preserving every meaningful detail; (2) translate the optimized result to English. Output ONLY the final optimized English text. No commentary. /no_think";
+  // qwen-mt-turbo does NOT support the "system" role — it only accepts
+  // "user" and "assistant" messages.  Embed the instruction in the user turn.
+  // qwen3.5-flash supports "system" normally.
+  const messages =
+    model === "qwen-mt-turbo"
+      ? [
+          {
+            role: "user" as const,
+            content:
+              "Translate the following Russian text to English. Output ONLY the translated text, no commentary.\n\n" +
+              text,
+          },
+        ]
+      : [
+          {
+            role: "system" as const,
+            content:
+              "You are an expert prompt engineer and translator. Your task: (1) deeply optimize the following Russian prompt for use with AI systems — eliminate redundancy, filler words, and repetition while preserving every meaningful detail; (2) translate the optimized result to English. Output ONLY the final optimized English text. No commentary. /no_think",
+          },
+          { role: "user" as const, content: text },
+        ];
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), QWEN3_TIMEOUT_MS);
@@ -317,10 +333,7 @@ async function callQwen3(text: string, model: QwenModel): Promise<string> {
       },
       body: JSON.stringify({
         model,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: text },
-        ],
+        messages,
         temperature: 0.3,
         max_tokens: 2048,
         ...(model !== "qwen-mt-turbo" ? { enable_thinking: false } : {}),
