@@ -183,7 +183,7 @@ export default function Landing() {
               variants={FADE_UP}
               className="text-lg md:text-xl text-muted-foreground max-w-2xl mb-10 leading-relaxed"
             >
-              ZiPromt экономит до 70% токенов, вмещая в 3 раза больше текста в контекстное окно. Мгновенный перевод запроса на английский язык исключает потерю смысла и заставляет нейросеть выдавать более качественные ответы. 
+              ZiPromt экономит до 70% токенов, вмещая в 3 раза больше текста в контекстное окно. Оптимизация промта в один клик — прямо в чате.
             </motion.p>
 
             <motion.div variants={FADE_UP}>
