@@ -85,7 +85,7 @@ export default function Landing() {
   const [pricePerMonth, setPricePerMonth] = useState("249");
 
   interface GlobalStats { totalCharsInput: number; totalCharsOutput: number; totalTranslations: number; }
-  const [globalStats, setGlobalStats] = useState<GlobalStats>({ totalCharsInput: 0, totalCharsOutput: 0, totalTranslations: 0 });
+  const [globalStats, setGlobalStats] = useState<GlobalStats | null>(null);
 
   useEffect(() => {
     fetch("/api/settings/public")
