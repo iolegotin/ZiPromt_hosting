@@ -207,17 +207,16 @@ function cacheGet(key: string): string | undefined {
 }
 
 function cacheSet(key: string, value: string): void {
-  // Enforce the size cap: evict the entry with the earliest expiresAt before
-  // inserting a new one so the map never exceeds MAX_CACHE_SIZE entries.
+  // Enforce the size cap: evict the oldest entry before inserting a new one so
+  // the map never exceeds MAX_CACHE_SIZE entries.
+  //
+  // All entries share the same fixed TTL (CACHE_TTL_MS), so insertion order and
+  // expiry order are identical.  JavaScript Maps iterate in insertion order,
+  // meaning the very first key returned by the iterator is always the entry with
+  // the earliest expiresAt.  Grabbing that key via iterator.next() is O(1) —
+  // no full-map scan required.
   if (translationCache.size >= MAX_CACHE_SIZE) {
-    let oldestKey: string | undefined;
-    let oldestExpiry = Infinity;
-    for (const [k, e] of translationCache) {
-      if (e.expiresAt < oldestExpiry) {
-        oldestExpiry = e.expiresAt;
-        oldestKey = k;
-      }
-    }
+    const oldestKey = translationCache.keys().next().value as string | undefined;
     if (oldestKey !== undefined) translationCache.delete(oldestKey);
   }
   translationCache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
