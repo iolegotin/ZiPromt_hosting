@@ -42,20 +42,21 @@ function fmtBig(n: number): string {
 function CountUp({ to, suffix = "", className = "" }: { to: number; suffix?: string; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, margin: "-80px" });
+  const [display, setDisplay] = useState("0");
 
   useEffect(() => {
-    if (!inView || !ref.current) return;
+    if (!inView) return;
     const ctrl = animate(0, to, {
       duration: 2.2,
       ease: [0.16, 1, 0.3, 1], // expo-out feel
       onUpdate(v) {
-        if (ref.current) ref.current.textContent = fmtBig(Math.round(v)) + suffix;
+        setDisplay(fmtBig(Math.round(v)));
       },
     });
     return () => ctrl.stop();
-  }, [inView, to, suffix]);
+  }, [inView, to]);
 
-  return <span ref={ref} className={className}>0{suffix}</span>;
+  return <span ref={ref} className={className}>{display}{suffix}</span>;
 }
 
 const PLATFORMS = [
