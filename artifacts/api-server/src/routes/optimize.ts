@@ -118,16 +118,56 @@ function cacheKey(provider: string, text: string): string {
 }
 
 let cacheHits = 0;
+let cacheTotalRequests = 0;
 
-export function getCacheStats(): { entries: number; hits: number } {
-  return { entries: translationCache.size, hits: cacheHits };
+// ── Hit-rate trend buckets ─────────────────────────────────────────────────
+// Track hits and requests in 5-minute buckets over a 2-hour rolling window
+// so operators can see how cache efficiency changes over time.
+
+const TREND_BUCKET_MS = 5 * 60 * 1000;  // 5 minutes per bucket
+const TREND_BUCKET_COUNT = 24;           // 2 hours of history
+
+interface TrendBucket { timestamp: number; hits: number; requests: number }
+const trendBuckets: TrendBucket[] = [];
+
+function getOrCreateBucket(): TrendBucket {
+  const bucketStart = Math.floor(Date.now() / TREND_BUCKET_MS) * TREND_BUCKET_MS;
+  let bucket = trendBuckets.find(b => b.timestamp === bucketStart);
+  if (!bucket) {
+    bucket = { timestamp: bucketStart, hits: 0, requests: 0 };
+    trendBuckets.push(bucket);
+    // Evict buckets outside the rolling window
+    if (trendBuckets.length > TREND_BUCKET_COUNT) {
+      trendBuckets.splice(0, trendBuckets.length - TREND_BUCKET_COUNT);
+    }
+  }
+  return bucket;
+}
+
+export function getCacheStats(): {
+  entries: number;
+  hits: number;
+  totalRequests: number;
+  trend: { timestamp: number; hits: number; requests: number; hitRate: number | null }[];
+} {
+  const trend = trendBuckets.map(b => ({
+    timestamp: b.timestamp,
+    hits: b.hits,
+    requests: b.requests,
+    hitRate: b.requests > 0 ? Math.round((b.hits / b.requests) * 100) : null,
+  }));
+  return { entries: translationCache.size, hits: cacheHits, totalRequests: cacheTotalRequests, trend };
 }
 
 function cacheGet(key: string): string | undefined {
+  cacheTotalRequests++;
+  const bucket = getOrCreateBucket();
+  bucket.requests++;
   const entry = translationCache.get(key);
   if (!entry) return undefined;
   if (Date.now() > entry.expiresAt) { translationCache.delete(key); return undefined; }
   cacheHits++;
+  bucket.hits++;
   return entry.value;
 }
 

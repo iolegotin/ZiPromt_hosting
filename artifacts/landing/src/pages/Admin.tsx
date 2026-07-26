@@ -7,6 +7,9 @@ import {
   ChevronLeft, ChevronRight, X, Check, LogOut, Settings,
   CheckCircle2, XCircle, Trash2, RefreshCw, Eye, Tag, Mail, Send,
 } from "lucide-react";
+import {
+  ResponsiveContainer, LineChart, Line, Tooltip, ReferenceLine,
+} from "recharts";
 
 interface AdminUser {
   id: string;
@@ -42,9 +45,18 @@ interface Stats {
   todayCount: number;
 }
 
+interface CacheTrendPoint {
+  timestamp: number;
+  hits: number;
+  requests: number;
+  hitRate: number | null;
+}
+
 interface CacheStats {
   entries: number;
   hits: number;
+  totalRequests: number;
+  trend: CacheTrendPoint[];
 }
 
 interface UserDetailPayment {
@@ -678,7 +690,7 @@ export default function Admin() {
               <Database className="w-4 h-4" />
               <span className="text-xs font-medium">Кэш переводов</span>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-3 gap-4 mb-4">
               <div>
                 <div className="text-2xl font-bold">{cacheStats.entries}</div>
                 <div className="text-xs text-muted-foreground mt-0.5">записей в кэше</div>
@@ -687,6 +699,55 @@ export default function Admin() {
                 <div className="text-2xl font-bold">{cacheStats.hits}</div>
                 <div className="text-xs text-muted-foreground mt-0.5">попаданий с запуска</div>
               </div>
+              <div>
+                <div className="text-2xl font-bold">
+                  {cacheStats.totalRequests > 0
+                    ? `${Math.round((cacheStats.hits / cacheStats.totalRequests) * 100)}%`
+                    : "—"}
+                </div>
+                <div className="text-xs text-muted-foreground mt-0.5">hit rate (всего)</div>
+              </div>
+            </div>
+            {/* Hit-rate trend sparkline — 5-min buckets, 2-hour rolling window */}
+            <div>
+              <div className="text-xs text-muted-foreground mb-1.5">
+                Тренд hit rate (по 5 мин)
+              </div>
+              {cacheStats.trend.length === 0 ? (
+                <div className="text-xs text-muted-foreground/50 py-2">
+                  Данных пока нет — появятся после первых запросов
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height={56}>
+                  <LineChart data={cacheStats.trend} margin={{ top: 4, right: 4, left: 4, bottom: 4 }}>
+                    <ReferenceLine y={50} stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
+                    <Tooltip
+                      content={({ active, payload }) => {
+                        if (!active || !payload?.length) return null;
+                        const d = payload[0]?.payload as { timestamp: number; hitRate: number | null; hits: number; requests: number };
+                        const time = new Date(d.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+                        return (
+                          <div className="bg-popover border border-white/10 rounded px-2 py-1 text-xs">
+                            <div className="text-muted-foreground">{time}</div>
+                            <div className="font-medium">
+                              {d.hitRate !== null ? `${d.hitRate}%` : "—"} hit rate
+                            </div>
+                            <div className="text-muted-foreground">{d.hits}/{d.requests} запросов</div>
+                          </div>
+                        );
+                      }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="hitRate"
+                      stroke="hsl(var(--primary))"
+                      strokeWidth={2}
+                      dot={false}
+                      connectNulls={false}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </div>
         )}
