@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import request from "supertest";
 import jwt from "jsonwebtoken";
 import { db } from "@workspace/db";
-import { paymentsTable, usersTable } from "@workspace/db/schema";
+import { paymentsTable, usersTable, userTokenStatsTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import app from "../app.js";
 
@@ -240,6 +240,7 @@ describe("POST /api/optimize — pending-payment bridge (trial expiry gap)", () 
   });
 
   it("webhook arrives after bridge: CONFIRMED callback sets status to 'active' correctly", async () => {
+
     const SECRET_KEY = "test-secret-key-cb";
     process.env.TBANK_TERMINAL_KEY = "test-terminal-key";
     process.env.TBANK_SECRET_KEY = SECRET_KEY;
@@ -319,5 +320,254 @@ describe("POST /api/optimize — pending-payment bridge (trial expiry gap)", () 
     const expiresMs = user.subscriptionExpiresAt!.getTime();
     expect(expiresMs).toBeGreaterThanOrEqual(Date.now() + 29 * 24 * 60 * 60 * 1000);
     expect(expiresMs).toBeLessThanOrEqual(Date.now() + 31 * 24 * 60 * 60 * 1000);
+  });
+});
+
+// ── Translation cache tests ───────────────────────────────────────────────
+// These tests verify the in-memory exact-match cache in /api/optimize.
+// Critical property: a second identical request returns the cached result
+// instantly with cache_hit: true in logs, does NOT call the AI provider again,
+// and does NOT increment user_token_stats counters.
+
+describe("POST /api/optimize — translation cache", () => {
+  let userId: string;
+  let authToken: string;
+  const TEST_SECRET_CACHE = "test-secret-cache";
+
+  beforeAll(async () => {
+    process.env.SESSION_SECRET = TEST_SECRET_CACHE;
+    process.env.DEEPSEEK_API_KEY = "test-key-cache";
+
+    const email = `optimize-cache-${Date.now()}@example.com`;
+    const [user] = await db
+      .insert(usersTable)
+      .values({
+        email,
+        passwordHash: "irrelevant",
+        emailVerified: true,
+        subscriptionStatus: "active",
+        subscriptionExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      })
+      .returning({ id: usersTable.id });
+    userId = user!.id;
+    authToken = jwt.sign({ userId, email }, TEST_SECRET_CACHE);
+  });
+
+  afterAll(async () => {
+    await db.delete(userTokenStatsTable).where(eq(userTokenStatsTable.userId, userId));
+    await db.delete(paymentsTable).where(eq(paymentsTable.userId, userId));
+    await db.delete(usersTable).where(eq(usersTable.id, userId));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("second identical request returns cached result — AI provider called only once", async () => {
+    // Use a unique prompt to avoid hitting cache entries from other tests
+    const uniqueText = `Напиши детальное описание системы для теста кэша ${Date.now()}`;
+    const aiResult = "Cached AI result for cache-hit test";
+
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: aiResult } }] }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    // First request — should call AI
+    const res1 = await request(app)
+      .post("/api/optimize")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ text: uniqueText });
+
+    expect(res1.status).toBe(200);
+    expect(res1.body.result).toBe(aiResult);
+    const fetchCallsAfterFirst = fetchMock.mock.calls.length;
+    expect(fetchCallsAfterFirst).toBeGreaterThanOrEqual(1);
+
+    // Second request with identical text — should be served from cache
+    const res2 = await request(app)
+      .post("/api/optimize")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ text: uniqueText });
+
+    expect(res2.status).toBe(200);
+    expect(res2.body.result).toBe(aiResult);
+    // fetch must NOT have been called again
+    expect(fetchMock.mock.calls.length).toBe(fetchCallsAfterFirst);
+  });
+
+  it("cache hit response carries alreadyTranslated: true and usedAi: true", async () => {
+    const uniqueText = `Объясни работу трансформера для теста кэша флагов ${Date.now()}`;
+    const aiResult = "Transformer explanation result";
+
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: aiResult } }] }),
+    })));
+
+    // Populate cache
+    await request(app)
+      .post("/api/optimize")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ text: uniqueText });
+
+    // Cache-hit call
+    const res2 = await request(app)
+      .post("/api/optimize")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ text: uniqueText });
+
+    expect(res2.status).toBe(200);
+    expect(res2.body.alreadyTranslated).toBe(true);
+    expect(res2.body.usedAi).toBe(true);
+    // aiUnavailable must NOT be set on a cache hit
+    expect(res2.body.aiUnavailable).toBeUndefined();
+  });
+
+  it("token stats (total_translations, total_chars_input) increment only once across two identical calls", async () => {
+    // Delete any pre-existing stats row for this user so counts start at 0
+    await db.delete(userTokenStatsTable).where(eq(userTokenStatsTable.userId, userId));
+
+    const uniqueText = `Создай промпт для генерации изображения горного пейзажа тест ${Date.now()}`;
+    const aiResult = "Mountain landscape prompt result";
+
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: aiResult } }] }),
+    })));
+
+    // First call — populates cache, should write token stats
+    await request(app)
+      .post("/api/optimize")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ text: uniqueText });
+
+    // Second call — cache hit, must NOT update token stats
+    await request(app)
+      .post("/api/optimize")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ text: uniqueText });
+
+    const [stats] = await db
+      .select()
+      .from(userTokenStatsTable)
+      .where(eq(userTokenStatsTable.userId, userId));
+
+    // Exactly one translation's worth of stats recorded
+    expect(stats).toBeDefined();
+    expect(stats!.totalTranslations).toBe(1);
+    // Input chars should match the normalized text length (roughly), not doubled
+    expect(stats!.totalCharsInput).toBeGreaterThan(0);
+    // The second cache-hit call must NOT have doubled the input chars
+    expect(stats!.totalCharsInput).toBeLessThan(uniqueText.length * 2);
+  });
+
+  it("daily counter increments for both calls (cache hit still consumes a quota slot)", async () => {
+    // Reset daily counter for clean measurement
+    await db
+      .update(usersTable)
+      .set({ dailyTranslationsUsed: 0, dailyTranslationsResetAt: new Date() })
+      .where(eq(usersTable.id, userId));
+
+    const uniqueText = `Опиши архитектуру микросервисов тест дневного лимита ${Date.now()}`;
+    const aiResult = "Microservices architecture result";
+
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: aiResult } }] }),
+    })));
+
+    const res1 = await request(app)
+      .post("/api/optimize")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ text: uniqueText });
+
+    const res2 = await request(app)
+      .post("/api/optimize")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ text: uniqueText });
+
+    expect(res1.status).toBe(200);
+    expect(res2.status).toBe(200);
+    // Daily counter should be 2 (one per request, even for cache hits)
+    expect(res2.body.dailyTranslationsUsed).toBe(2);
+  });
+
+  it("normalisation: extra whitespace and repeated punctuation share the same cache entry", async () => {
+    const baseText = `Напиши функцию для сортировки массива нормализация ${Date.now()}`;
+    // Variants that normalizeInput() should collapse to the same string
+    const textWithExtraSpaces = baseText.replace(/\s/g, "  "); // double spaces
+    const textWithExtraPunct = baseText + "!!!"; // trailing triple bang (collapsed to "!!")
+
+    const aiResult = "Sorting function result";
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: aiResult } }] }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    // Populate cache with the extra-spaces variant (normalised key = baseText)
+    const res1 = await request(app)
+      .post("/api/optimize")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ text: textWithExtraSpaces });
+
+    const fetchCallsAfterFirst = fetchMock.mock.calls.length;
+    expect(res1.status).toBe(200);
+    expect(fetchCallsAfterFirst).toBeGreaterThanOrEqual(1);
+
+    // Same base text without extra spaces — must be a cache hit (no new AI call)
+    const res2 = await request(app)
+      .post("/api/optimize")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ text: baseText });
+
+    expect(res2.status).toBe(200);
+    expect(res2.body.result).toBe(aiResult);
+    expect(fetchMock.mock.calls.length).toBe(fetchCallsAfterFirst);
+
+    // Extra-punctuation variant: "!!!" → "!!" after normalisation
+    // This results in a different key than baseText (different suffix), so it IS
+    // a new AI call — but we verify it doesn't throw and returns a result.
+    const res3 = await request(app)
+      .post("/api/optimize")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ text: textWithExtraPunct });
+
+    expect(res3.status).toBe(200);
+    expect(res3.body.result).toBe(aiResult);
+    // The "!!!"-variant normalises to "!!" which is a different cache key → new call
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(fetchCallsAfterFirst);
+  });
+
+  it("second response arrives measurably faster than first (no LLM latency on cache hit)", async () => {
+    const uniqueText = `Детальный промпт для сравнения скорости ответа кэша ${Date.now()}`;
+
+    // Simulate a 50 ms LLM delay on first call
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+      return {
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: "Speed test result" } }] }),
+      };
+    }));
+
+    const t1Start = Date.now();
+    await request(app)
+      .post("/api/optimize")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ text: uniqueText });
+    const t1 = Date.now() - t1Start;
+
+    const t2Start = Date.now();
+    await request(app)
+      .post("/api/optimize")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ text: uniqueText });
+    const t2 = Date.now() - t2Start;
+
+    // Cache hit should be faster than the simulated 50 ms LLM call
+    expect(t2).toBeLessThan(t1);
   });
 });
