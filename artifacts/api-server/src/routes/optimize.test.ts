@@ -570,4 +570,104 @@ describe("POST /api/optimize — translation cache", () => {
     // Cache hit should be faster than the simulated 50 ms LLM call
     expect(t2).toBeLessThan(t1);
   });
+
+  it("expired cache entry is not served — AI is called again after 30-minute TTL elapses", async () => {
+    const uniqueText = `Тест истечения кэша после TTL ${Date.now()}`;
+    const aiResult1 = "First AI result before TTL";
+    const aiResult2 = "Second AI result after TTL expired";
+
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: aiResult1 } }] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: aiResult2 } }] }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    // First request — populates cache with a real timestamp
+    const res1 = await request(app)
+      .post("/api/optimize")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ text: uniqueText });
+    expect(res1.status).toBe(200);
+    expect(res1.body.result).toBe(aiResult1);
+    const callsAfterFirst = fetchMock.mock.calls.length;
+    expect(callsAfterFirst).toBeGreaterThanOrEqual(1);
+
+    // Fast-forward Date.now() past the 30-minute TTL without touching timers
+    // so supertest / express async plumbing continues to work normally.
+    const nowMs = Date.now();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(nowMs + 30 * 60 * 1000 + 1); // 30 min + 1 ms ahead
+
+    try {
+      // Second request with the same text — cacheGet must detect expiry and miss
+      const res2 = await request(app)
+        .post("/api/optimize")
+        .set("Authorization", `Bearer ${authToken}`)
+        .send({ text: uniqueText });
+
+      expect(res2.status).toBe(200);
+      expect(res2.body.result).toBe(aiResult2);
+      // AI must have been called a second time (cache miss after TTL)
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(callsAfterFirst);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("entries purged by background setInterval trigger a fresh AI call on next request", async () => {
+    const uniqueText = `Тест фоновой очистки кэша setInterval ${Date.now()}`;
+    const aiResult1 = "Pre-purge AI result";
+    const aiResult2 = "Post-purge AI result";
+
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: aiResult1 } }] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: aiResult2 } }] }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    // Populate the cache with a real-time entry
+    const res1 = await request(app)
+      .post("/api/optimize")
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ text: uniqueText });
+    expect(res1.status).toBe(200);
+    expect(res1.body.result).toBe(aiResult1);
+    const callsAfterFirst = fetchMock.mock.calls.length;
+    expect(callsAfterFirst).toBeGreaterThanOrEqual(1);
+
+    // Switch to full fake timers so we can fire the background setInterval.
+    // Start fake time 30 min + 1 ms ahead so the cache entry is already stale.
+    const nowMs = Date.now();
+    vi.useFakeTimers();
+    vi.setSystemTime(nowMs + 30 * 60 * 1000 + 1);
+
+    try {
+      // Advance timers by the setInterval period (10 min) to trigger the purge sweep.
+      // After this the expired entry is removed from the map.
+      vi.advanceTimersByTime(10 * 60 * 1000 + 1);
+
+      // Next request must not find the entry in the cache and must call AI
+      const res2 = await request(app)
+        .post("/api/optimize")
+        .set("Authorization", `Bearer ${authToken}`)
+        .send({ text: uniqueText });
+
+      expect(res2.status).toBe(200);
+      expect(res2.body.result).toBe(aiResult2);
+      // Confirm a second AI call was made (not a cache hit)
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(callsAfterFirst);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
