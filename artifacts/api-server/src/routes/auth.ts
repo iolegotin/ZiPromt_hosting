@@ -8,10 +8,16 @@ import { eq, sql } from "drizzle-orm";
 import { requireAuth, revokeUserTokens, signToken } from "../middlewares/jwtMiddleware.js";
 import { sendVerificationEmail, sendPasswordResetEmail } from "../lib/email.js";
 import { z } from "zod/v4";
+import { PostgresRateLimitStore, checkAndSetCooldown } from "../lib/pgRateLimitStore.js";
 
 const router = Router();
 
 // ── Rate limiters ─────────────────────────────────────────────────────────────
+//
+// All three limiters use a shared PostgreSQL store so that counters are
+// consistent across every instance in an autoscale deployment.  The previous
+// default MemoryStore was per-process only, allowing an attacker to multiply
+// their attempt budget by the number of running instances.
 
 /** Login: 10 attempts per 15 minutes per IP */
 const loginLimiter = rateLimit({
@@ -19,6 +25,7 @@ const loginLimiter = rateLimit({
   limit: 10,
   standardHeaders: "draft-7",
   legacyHeaders: false,
+  store: new PostgresRateLimitStore("rl:login:"),
   message: { error: "Слишком много попыток входа. Попробуйте через 15 минут." },
 });
 
@@ -28,6 +35,7 @@ const registerLimiter = rateLimit({
   limit: 5,
   standardHeaders: "draft-7",
   legacyHeaders: false,
+  store: new PostgresRateLimitStore("rl:register:"),
   message: { error: "Слишком много регистраций с этого IP. Попробуйте через час." },
 });
 
@@ -37,6 +45,7 @@ const resetPasswordLimiter = rateLimit({
   limit: 5,
   standardHeaders: "draft-7",
   legacyHeaders: false,
+  store: new PostgresRateLimitStore("rl:reset:"),
   message: { error: "Слишком много запросов на сброс пароля. Попробуйте через час." },
 });
 
@@ -242,19 +251,15 @@ router.get("/auth/verify-email", async (req, res) => {
 router.post("/auth/resend-verification", requireAuth, async (req, res) => {
   const userId = req.jwtUser!.userId;
 
-  const now = Date.now();
-  const lastRequest = verificationRequestCooldowns.get(userId) ?? 0;
-  const elapsed = now - lastRequest;
-
-  if (elapsed < RESET_COOLDOWN_MS) {
-    const secondsLeft = Math.ceil((RESET_COOLDOWN_MS - elapsed) / 1000);
+  // Per-user cooldown stored in the shared DB so it is enforced consistently
+  // across all running instances.
+  const cooldown = await checkAndSetCooldown(`cd:verify:${userId}`, RESET_COOLDOWN_MS);
+  if (cooldown.active) {
     res.status(429).json({
-      error: `Пожалуйста, подождите ${secondsLeft} сек. перед повторным запросом`,
+      error: `Пожалуйста, подождите ${cooldown.secondsLeft} сек. перед повторным запросом`,
     });
     return;
   }
-
-  verificationRequestCooldowns.set(userId, now);
 
   const [user] = await db.select({
     id: usersTable.id,
@@ -311,13 +316,6 @@ router.patch("/auth/auto-renew", requireAuth, async (req, res) => {
 });
 
 const RESET_COOLDOWN_MS = 60 * 1000; // 60 seconds
-// In-memory cooldown map keyed by normalized email.
-// Applied to ALL emails (existing or not) so there is no account-enumeration
-// side channel — both existing and non-existing emails receive the same 429.
-const resetRequestCooldowns = new Map<string, number>();
-
-// In-memory cooldown map for resend-verification, keyed by userId.
-const verificationRequestCooldowns = new Map<string, number>();
 
 // Forgot password — send reset link
 router.post("/auth/forgot-password", resetPasswordLimiter, async (req, res) => {
@@ -328,20 +326,16 @@ router.post("/auth/forgot-password", resetPasswordLimiter, async (req, res) => {
   }
   const email = parsed.data.email.toLowerCase();
 
-  const now = Date.now();
-  const lastRequest = resetRequestCooldowns.get(email) ?? 0;
-  const elapsed = now - lastRequest;
-
-  if (elapsed < RESET_COOLDOWN_MS) {
-    const secondsLeft = Math.ceil((RESET_COOLDOWN_MS - elapsed) / 1000);
+  // Per-email cooldown checked against the shared DB store so all instances
+  // agree on whether the window is still active.  Applied to every email
+  // (existing or not) to avoid an account-enumeration side channel.
+  const cooldown = await checkAndSetCooldown(`cd:reset:${email}`, RESET_COOLDOWN_MS);
+  if (cooldown.active) {
     res.status(429).json({
-      error: `Пожалуйста, подождите ${secondsLeft} сек. перед повторным запросом`,
+      error: `Пожалуйста, подождите ${cooldown.secondsLeft} сек. перед повторным запросом`,
     });
     return;
   }
-
-  // Stamp the cooldown for this email regardless of whether an account exists
-  resetRequestCooldowns.set(email, now);
 
   // Always respond 200 to avoid leaking account existence
   const [user] = await db.select({
@@ -351,13 +345,14 @@ router.post("/auth/forgot-password", resetPasswordLimiter, async (req, res) => {
 
   if (user && process.env.RESEND_API_KEY) {
     const token = generateVerificationToken();
-    const expiresAt = new Date(now + 60 * 60 * 1000); // 1 hour
+    const requestedAt = Date.now();
+    const expiresAt = new Date(requestedAt + 60 * 60 * 1000); // 1 hour
 
     await db.update(usersTable)
       .set({
         passwordResetToken: token,
         passwordResetTokenExpiresAt: expiresAt,
-        lastPasswordResetRequestAt: new Date(now),
+        lastPasswordResetRequestAt: new Date(requestedAt),
       })
       .where(eq(usersTable.id, user.id));
 

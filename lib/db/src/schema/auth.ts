@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgEnum, pgTable, timestamp, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -48,6 +48,22 @@ export const usersTable = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
+
+/**
+ * Shared rate-limit store — used by all server instances so counters are
+ * consistent across an autoscale deployment.  Replaces the default per-process
+ * MemoryStore supplied by express-rate-limit and the in-process Map objects
+ * used for per-email / per-user cooldowns.
+ */
+export const rateLimitStoreTable = pgTable(
+  "rate_limit_store",
+  {
+    key: text("key").primaryKey(),
+    hits: integer("hits").notNull().default(1),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("IDX_rate_limit_expires").on(table.expiresAt)],
+);
 
 export const insertUserSchema = createInsertSchema(usersTable).omit({
   id: true,
