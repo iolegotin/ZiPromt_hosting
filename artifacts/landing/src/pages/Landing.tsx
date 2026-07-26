@@ -67,7 +67,7 @@ const PLATFORMS = [
   { name: "Grok",       domain: "x.ai" },
   { name: "DeepSeek",   domain: "chat.deepseek.com" },
   { name: "Copilot",    domain: "copilot.microsoft.com" },
-  { name: "Kimi",       domain: "kimi.com" },
+  { name: "Kimi",       domain: "kimi.ai" },
   { name: "Phind",      domain: "phind.com" },
   { name: "Groq",       domain: "groq.com" },
   { name: "Meta AI",    domain: "meta.ai" },

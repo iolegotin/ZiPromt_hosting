@@ -47,6 +47,7 @@
         "https://coze.com/*",
         "https://chat.qwen.ai/*",
         "https://huggingface.co/chat/*",
+        "https://kimi.ai/*",
         "https://kimi.com/*",
         "https://phind.com/*",
         "https://www.phind.com/*",
