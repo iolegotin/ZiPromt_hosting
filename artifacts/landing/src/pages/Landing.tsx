@@ -41,7 +41,7 @@ function fmtBig(n: number): string {
 // Animated number that counts up from 0 to `to` once it enters the viewport.
 function CountUp({ to, suffix = "", className = "" }: { to: number; suffix?: string; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true, margin: "-80px" });
+  const inView = useInView(ref, { once: true, margin: "0px 0px -80px 0px" });
   const [display, setDisplay] = useState("0");
 
   useEffect(() => {
