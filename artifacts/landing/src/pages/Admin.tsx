@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
 import {
-  Zap, Search, Users, CreditCard, Calendar,
+  Zap, Search, Users, CreditCard, Calendar, Database,
   ChevronLeft, ChevronRight, X, Check, LogOut, Settings,
   CheckCircle2, XCircle, Trash2, RefreshCw, Eye, Tag, Mail, Send,
 } from "lucide-react";
@@ -40,6 +40,11 @@ interface Stats {
   total: number;
   activeCount: number;
   todayCount: number;
+}
+
+interface CacheStats {
+  entries: number;
+  hits: number;
 }
 
 interface UserDetailPayment {
@@ -173,6 +178,7 @@ export default function Admin() {
 
   // Users tab state
   const [stats, setStats] = useState<Stats | null>(null);
+  const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -254,6 +260,11 @@ export default function Admin() {
     if (res.ok) setStats(await res.json());
   }, []);
 
+  const loadCacheStats = useCallback(async () => {
+    const res = await apiFetch("/admin/cache-stats");
+    if (res.ok) setCacheStats(await res.json());
+  }, []);
+
   const loadUsers = useCallback(async () => {
     setListLoading(true);
     try {
@@ -320,8 +331,9 @@ export default function Admin() {
       if (!user) { setLocation("/login"); return; }
       if (!user.isAdmin) { setLocation("/dashboard"); return; }
       loadStats();
+      loadCacheStats();
     }
-  }, [isLoading, user, setLocation, loadStats]);
+  }, [isLoading, user, setLocation, loadStats, loadCacheStats]);
 
   useEffect(() => {
     if (user?.isAdmin) loadUsers();
@@ -656,6 +668,26 @@ export default function Admin() {
                 <div className="text-2xl font-bold">{value}</div>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* Translation cache stats */}
+        {cacheStats && (
+          <div className="bg-card border border-white/5 rounded-xl p-4">
+            <div className="flex items-center gap-2 text-muted-foreground mb-3">
+              <Database className="w-4 h-4" />
+              <span className="text-xs font-medium">Кэш переводов</span>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <div className="text-2xl font-bold">{cacheStats.entries}</div>
+                <div className="text-xs text-muted-foreground mt-0.5">записей в кэше</div>
+              </div>
+              <div>
+                <div className="text-2xl font-bold">{cacheStats.hits}</div>
+                <div className="text-xs text-muted-foreground mt-0.5">попаданий с запуска</div>
+              </div>
+            </div>
           </div>
         )}
 

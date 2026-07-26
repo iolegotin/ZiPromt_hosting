@@ -116,10 +116,17 @@ function cacheKey(provider: string, text: string): string {
   return createHash("sha256").update(provider + "\x00" + text).digest("hex");
 }
 
+let cacheHits = 0;
+
+export function getCacheStats(): { entries: number; hits: number } {
+  return { entries: translationCache.size, hits: cacheHits };
+}
+
 function cacheGet(key: string): string | undefined {
   const entry = translationCache.get(key);
   if (!entry) return undefined;
   if (Date.now() > entry.expiresAt) { translationCache.delete(key); return undefined; }
+  cacheHits++;
   return entry.value;
 }
 

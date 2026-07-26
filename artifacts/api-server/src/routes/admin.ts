@@ -7,10 +7,17 @@ import { getSettings, setSetting } from "../lib/settings.js";
 import { tbankToken, buildTBankReceipt } from "../lib/tbank.js";
 import { sendBroadcastEmail } from "../lib/email.js";
 import { z } from "zod/v4";
+import { getCacheStats } from "./optimize.js";
 
 const router = Router();
 
 router.use(requireAdmin);
+
+// ── Cache stats ───────────────────────────────────────────────────────────
+
+router.get("/admin/cache-stats", (_req, res) => {
+  res.json(getCacheStats());
+});
 
 // ── Stats ─────────────────────────────────────────────────────────────────
 
