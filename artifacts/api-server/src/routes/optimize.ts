@@ -352,6 +352,63 @@ async function callQwen3(text: string, model: QwenModel): Promise<string> {
   return (data.choices[0]?.message?.content ?? "").trim();
 }
 
+// ── AI failover ───────────────────────────────────────────────────────────
+// Tries the configured primary provider first. On any recoverable failure
+// (timeout, rate-limit, quota exhausted, 5xx, not-configured) automatically
+// retries with the other provider before giving up. Non-recoverable errors
+// (e.g. 400 Bad Request, 401 Unauthorised) are re-thrown immediately so the
+// caller can decide whether to fall back to fastOptimize.
+
+type ProviderName = "qwen3" | "deepseek";
+
+function isRecoverableError(err: unknown): boolean {
+  const msg   = err instanceof Error ? err.message : String(err);
+  const dsStatus = (err as Error & { deepseekStatus?: number }).deepseekStatus;
+  const qwStatus = (err as Error & { qwen3Status?: number  }).qwen3Status;
+  const httpStatus = dsStatus ?? qwStatus;
+
+  if (msg === "deepseek_timeout"       || msg === "qwen3_timeout")       return true;
+  if (msg === "deepseek_not_configured"|| msg === "qwen3_not_configured") return true;
+  if (httpStatus === 402 || httpStatus === 429) return true;
+  if (httpStatus !== undefined && httpStatus >= 500)                      return true;
+  return false;
+}
+
+async function callProvider(provider: ProviderName, text: string): Promise<string> {
+  if (provider === "qwen3") {
+    const { model: qwenModel } = selectQwenModel(text);
+    return callQwen3(text, qwenModel);
+  }
+  return callDeepSeek(text);
+}
+
+async function callAIWithFallback(
+  text: string,
+  primaryProvider: string,
+  logWarn: (msg: string, data: object) => void,
+): Promise<{ result: string; usedProvider: ProviderName; didFallover: boolean }> {
+  // Determine order: primary first, then the other one.
+  const primary: ProviderName   = primaryProvider === "qwen3" ? "qwen3" : "deepseek";
+  const secondary: ProviderName = primary === "qwen3" ? "deepseek" : "qwen3";
+
+  // ── Try primary ───────────────────────────────────────────────────────────
+  try {
+    const result = await callProvider(primary, text);
+    return { result, usedProvider: primary, didFallover: false };
+  } catch (primaryErr) {
+    if (!isRecoverableError(primaryErr)) throw primaryErr;
+    logWarn(`${primary} failed — trying ${secondary}`, {
+      primary,
+      secondary,
+      error: primaryErr instanceof Error ? primaryErr.message : String(primaryErr),
+    });
+  }
+
+  // ── Try secondary ─────────────────────────────────────────────────────────
+  const result = await callProvider(secondary, text);   // let non-recoverable bubble up
+  return { result, usedProvider: secondary, didFallover: true };
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────
 
 function getTodayMidnightUTC(): Date {
@@ -520,43 +577,44 @@ router.post("/optimize", requireAuth, async (req, res) => {
   let alreadyTranslated = false;
   let usedAi = false;
   let aiUnavailable = false;
+  let usedProvider: ProviderName | undefined;
 
   try {
-    if (aiProvider === "qwen3") {
-      const { model: qwenModel, score: qwenScore } = selectQwenModel(text);
-      req.log.debug({ qwenModel, qwenScore }, "Qwen model selected");
-      result = await callQwen3(text, qwenModel);
-    } else {
-      result = await callDeepSeek(text);
+    const ai = await callAIWithFallback(
+      text,
+      aiProvider,
+      (msg, data) => req.log.warn(data, msg),
+    );
+    result        = ai.result;
+    usedProvider  = ai.usedProvider;
+    if (ai.didFallover) {
+      req.log.warn(
+        { configured: aiProvider, used: ai.usedProvider },
+        "AI provider failover — serving result from secondary provider",
+      );
     }
     alreadyTranslated = true;
     usedAi = true;
-    // Store in cache only on successful AI translation
+    // Store in cache; key is bound to the configured provider, not the one
+    // that actually answered — so cache entries survive transient failovers.
     cacheSet(ck, result);
   } catch (err: unknown) {
+    // Both providers failed (or a non-recoverable error occurred).
+    // Use fastOptimize as the final fallback so the user still gets a result.
     const msg = err instanceof Error ? err.message : String(err);
     const dsStatus = (err as Error & { deepseekStatus?: number }).deepseekStatus;
-    const qwStatus = (err as Error & { qwen3Status?: number }).qwen3Status;
+    const qwStatus = (err as Error & { qwen3Status?: number  }).qwen3Status;
     const httpStatus = dsStatus ?? qwStatus;
-    const isRecoverable =
-      httpStatus === 402 ||
-      httpStatus === 429 ||
-      (httpStatus !== undefined && httpStatus >= 500);
-    const providerLabel = aiProvider === "qwen3" ? "Qwen3" : "DeepSeek";
 
-    if (msg === "deepseek_not_configured" || msg === "qwen3_not_configured") {
-      result = fastOptimize(text);
-      aiUnavailable = true;
-    } else if (msg === "deepseek_timeout" || msg === "qwen3_timeout") {
-      req.log.warn({ provider: aiProvider }, `${providerLabel} timeout — falling back to fastOptimize`);
-      result = fastOptimize(text);
-      aiUnavailable = true;
-    } else if (isRecoverable) {
-      req.log.warn({ provider: aiProvider, httpStatus, err }, `${providerLabel} transient error — falling back to fastOptimize`);
+    if (isRecoverableError(err)) {
+      req.log.warn(
+        { aiProvider, err: msg, httpStatus },
+        "All AI providers exhausted — falling back to fastOptimize",
+      );
       result = fastOptimize(text);
       aiUnavailable = true;
     } else {
-      req.log.error({ provider: aiProvider, err }, `${providerLabel} error in /api/optimize`);
+      req.log.error({ aiProvider, err }, "Non-recoverable AI error in /api/optimize");
       res.status(502).json({ error: "Ошибка сервиса оптимизации. Попробуйте позже." });
       return;
     }
