@@ -316,16 +316,16 @@ export default function Landing() {
                 {/* Two columns */}
                 <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/5">
                   {/* Russian */}
-                  <div className="p-5 space-y-3">
+                  <div className="p-5 flex flex-col gap-3">
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-red-400/60" />
                       <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Русский</span>
                     </div>
-                    <p className="text-sm text-foreground/70 leading-relaxed font-mono">
+                    <p className="text-sm text-foreground/70 leading-relaxed font-mono flex-1">
                       {row.ru.text}
                     </p>
                     {/* Token bar */}
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 mt-auto">
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] text-muted-foreground">Токены</span>
                         <span className="text-sm font-bold text-foreground/80">{row.ru.tokens}</span>
@@ -337,16 +337,16 @@ export default function Landing() {
                   </div>
 
                   {/* English */}
-                  <div className="p-5 space-y-3 bg-primary/[0.03]">
+                  <div className="p-5 flex flex-col gap-3 bg-primary/[0.03]">
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-primary/80" />
                       <span className="text-[11px] font-medium text-primary/70 uppercase tracking-wide">English (после ZiPromt)</span>
                     </div>
-                    <p className="text-sm text-foreground/90 leading-relaxed font-mono">
+                    <p className="text-sm text-foreground/90 leading-relaxed font-mono flex-1">
                       {row.en.text}
                     </p>
                     {/* Token bar */}
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 mt-auto">
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] text-muted-foreground">Токены</span>
                         <span className="text-sm font-bold text-primary">{row.en.tokens}</span>
