@@ -5,7 +5,7 @@ import { db } from "@workspace/db";
 import { paymentsTable, usersTable, userTokenStatsTable } from "@workspace/db/schema";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/jwtMiddleware.js";
-import { getSetting } from "../lib/settings.js";
+import { getSetting, setSetting } from "../lib/settings.js";
 import { selectQwenModel, type QwenModel } from "../lib/qwenRouter.js";
 
 const router = Router();
@@ -119,6 +119,41 @@ function cacheKey(provider: string, text: string): string {
 
 let cacheHits = 0;
 let cacheTotalRequests = 0;
+
+// ── Cache-stats persistence ───────────────────────────────────────────────
+// Counters are saved to app_settings periodically and on SIGTERM so cumulative
+// hit history survives server restarts and deploys.
+
+const STATS_SAVE_INTERVAL_MS = 60_000; // flush every 60 s
+
+export async function loadCacheStats(): Promise<void> {
+  try {
+    const [hitsStr, reqsStr] = await Promise.all([
+      getSetting("cache_hits"),
+      getSetting("cache_total_requests"),
+    ]);
+    const savedHits = parseInt(hitsStr, 10);
+    const savedReqs = parseInt(reqsStr, 10);
+    if (Number.isFinite(savedHits) && savedHits > 0) cacheHits = savedHits;
+    if (Number.isFinite(savedReqs) && savedReqs > 0) cacheTotalRequests = savedReqs;
+  } catch {
+    // Non-fatal — start from zero if DB is unavailable
+  }
+}
+
+export async function saveCacheStats(): Promise<void> {
+  try {
+    await Promise.all([
+      setSetting("cache_hits", String(cacheHits)),
+      setSetting("cache_total_requests", String(cacheTotalRequests)),
+    ]);
+  } catch {
+    // Non-fatal — loss of a single periodic flush is acceptable
+  }
+}
+
+// Periodic background flush so stats survive unclean shutdowns too
+setInterval(() => { saveCacheStats().catch(() => {}); }, STATS_SAVE_INTERVAL_MS).unref();
 
 // ── Hit-rate trend buckets ─────────────────────────────────────────────────
 // Track hits and requests in 5-minute buckets over a 2-hour rolling window
