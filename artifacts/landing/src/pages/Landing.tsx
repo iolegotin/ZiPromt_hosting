@@ -136,7 +136,12 @@ export default function Landing() {
               href={isAuthenticated ? "/dashboard" : "/login"}
               className="h-9 px-3 lg:px-4 rounded text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors flex items-center whitespace-nowrap"
             >
-              {isAuthenticated ? "Личный кабинет" : "Войти"}
+              {isAuthenticated ? (
+                <>
+                  <span className="hidden md:inline">Личный кабинет</span>
+                  <span className="md:hidden">ЛК</span>
+                </>
+              ) : "Войти"}
             </a>
             <a
               href="/register"
@@ -369,16 +374,16 @@ export default function Landing() {
           <motion.div
             initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
             transition={{ delay: 0.25 }}
-            className="mt-8 grid grid-cols-3 gap-4 text-center"
+            className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-3 text-center"
           >
             {[
               { value: "≈ 2.8×", label: "меньше токенов в промте" },
               { value: "↑ точность", label: "ответов модели" },
               { value: "↓ цена", label: "при оплате по токенам" },
             ].map((s, i) => (
-              <div key={i} className="bg-card rounded-xl border border-white/5 py-4 px-3">
-                <div className="text-xl font-bold text-primary mb-1">{s.value}</div>
-                <div className="text-xs text-muted-foreground">{s.label}</div>
+              <div key={i} className="bg-card rounded-xl border border-white/5 py-3 px-4 flex items-center gap-3 sm:flex-col sm:items-center sm:py-4 sm:px-3 sm:gap-0">
+                <div className="text-xl font-bold text-primary sm:mb-1 shrink-0">{s.value}</div>
+                <div className="text-xs text-muted-foreground text-left sm:text-center">{s.label}</div>
               </div>
             ))}
           </motion.div>
