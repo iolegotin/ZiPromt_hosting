@@ -4,8 +4,8 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
-import { requireAuth, signToken } from "../middlewares/jwtMiddleware.js";
+import { eq, sql } from "drizzle-orm";
+import { requireAuth, revokeUserTokens, signToken } from "../middlewares/jwtMiddleware.js";
 import { sendVerificationEmail, sendPasswordResetEmail } from "../lib/email.js";
 import { z } from "zod/v4";
 
@@ -91,6 +91,7 @@ router.post("/auth/register", registerLimiter, async (req, res) => {
     dailyTranslationsUsed: usersTable.dailyTranslationsUsed,
     dailyTranslationsResetAt: usersTable.dailyTranslationsResetAt,
     emailVerified: usersTable.emailVerified,
+    tokenVersion: usersTable.tokenVersion,
   });
 
   // Send verification email (non-blocking — don't fail registration if email fails)
@@ -100,7 +101,7 @@ router.post("/auth/register", registerLimiter, async (req, res) => {
     });
   }
 
-  const token = signToken({ userId: user.id, email: user.email });
+  const token = signToken({ userId: user.id, email: user.email, tokenVersion: user.tokenVersion });
   res.status(201).json({ token, user: { ...user, dailyTranslationsResetAt: undefined } });
 });
 
@@ -134,7 +135,7 @@ router.post("/auth/login", loginLimiter, async (req, res) => {
       ? 0
       : user.dailyTranslationsUsed;
 
-  const token = signToken({ userId: user.id, email: user.email });
+  const token = signToken({ userId: user.id, email: user.email, tokenVersion: user.tokenVersion });
   res.json({
     token,
     user: {
@@ -402,11 +403,13 @@ router.post("/auth/reset-password", resetPasswordLimiter, async (req, res) => {
 
   const passwordHash = await bcrypt.hash(password, 10);
 
+  // Increment tokenVersion to revoke all previously issued tokens.
   await db.update(usersTable)
     .set({
       passwordHash,
       passwordResetToken: null,
       passwordResetTokenExpiresAt: null,
+      tokenVersion: sql`token_version + 1`,
     })
     .where(eq(usersTable.id, user.id));
 
@@ -444,14 +447,21 @@ router.post("/auth/change-password", requireAuth, async (req, res) => {
   }
 
   const passwordHash = await bcrypt.hash(newPassword, 10);
+
+  // Increment tokenVersion to revoke all previously issued tokens for this user.
+  // This prevents an attacker who obtained a JWT from retaining access after the
+  // user has changed their password.
   await db.update(usersTable)
-    .set({ passwordHash })
+    .set({ passwordHash, tokenVersion: sql`token_version + 1` })
     .where(eq(usersTable.id, user.id));
 
   res.json({ success: true });
 });
 
-router.post("/auth/logout", (_req, res) => {
+router.post("/auth/logout", requireAuth, async (req, res) => {
+  // Increment tokenVersion so the current token (and any other active tokens)
+  // are immediately invalidated server-side, even if the client retains the JWT.
+  await revokeUserTokens(req.jwtUser!.userId);
   res.json({ success: true });
 });
 
