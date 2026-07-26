@@ -460,8 +460,8 @@ export default function Landing() {
                 {[
                   {
                     value: saves,
-                    label: "переводов выполнено",
-                    sub: "каждый — токены, оставшиеся для ответа",
+                    label: "промтов улучшено",
+                    sub: "во благо всего человечества",
                     color: "text-foreground",
                   },
                   {
@@ -473,7 +473,7 @@ export default function Landing() {
                   {
                     value: tokensEn,
                     label: "токенов на выходе",
-                    sub: "столько уходит в AI после перевода",
+                    sub: "столько уходит в AI после улучшения",
                     color: "text-primary",
                   },
                 ].map((s, i) => (
