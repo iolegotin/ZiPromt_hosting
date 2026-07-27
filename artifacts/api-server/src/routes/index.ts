@@ -8,6 +8,7 @@ import adminRouter from "./admin.js";
 import paymentsRouter from "./payments.js";
 import promoRouter from "./promo.js";
 import statsRouter from "./stats.js";
+import blogRouter from "./blog.js";
 import { getSettings } from "../lib/settings.js";
 
 const router: IRouter = Router();
@@ -20,6 +21,7 @@ router.use(subscriptionRouter);
 router.use(paymentsRouter);
 router.use(promoRouter);
 router.use(statsRouter);
+router.use(blogRouter);
 
 // Public settings — no auth required
 router.get("/settings/public", async (_req, res) => {

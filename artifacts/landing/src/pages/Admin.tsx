@@ -6,6 +6,7 @@ import {
   Zap, Search, Users, CreditCard, Calendar, Database,
   ChevronLeft, ChevronRight, X, Check, LogOut, Settings,
   CheckCircle2, XCircle, Trash2, RefreshCw, Eye, Tag, Mail, Send,
+  FileText, Plus,
 } from "lucide-react";
 import {
   ResponsiveContainer, LineChart, Line, Tooltip, ReferenceLine,
@@ -143,7 +144,19 @@ interface PromoCode {
   createdAt: string;
 }
 
-type Tab = "users" | "payments" | "settings" | "promo" | "broadcast";
+type Tab = "users" | "payments" | "settings" | "promo" | "broadcast" | "blog";
+
+interface BlogAdminPost {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string | null;
+  content: string;
+  coverImage: string | null;
+  published: boolean;
+  publishedAt: string | null;
+  createdAt: string;
+}
 
 interface BroadcastRecipient {
   id: string;
@@ -266,6 +279,16 @@ export default function Admin() {
   const [bcError, setBcError] = useState("");
   const [bcConfirm, setBcConfirm] = useState(false);
 
+  // Blog tab state
+  const [blogPosts, setBlogPosts] = useState<BlogAdminPost[]>([]);
+  const [blogLoading, setBlogLoading] = useState(false);
+  const [blogView, setBlogView] = useState<"list" | "editor">("list");
+  const [editingPost, setEditingPost] = useState<BlogAdminPost | null>(null);
+  const [blogForm, setBlogForm] = useState({ title: "", slug: "", excerpt: "", content: "", coverImage: "", published: false });
+  const [blogSaving, setBlogSaving] = useState(false);
+  const [blogError, setBlogError] = useState("");
+  const [blogDeleteId, setBlogDeleteId] = useState<string | null>(null);
+
   // Settings tab state
   const [settingsForm, setSettingsForm] = useState<AppSettings>({
     subscription_price_rub: "299",
@@ -345,6 +368,14 @@ export default function Admin() {
     if (res.ok) setOptimizeStatus(await res.json());
   }, []);
 
+  const loadBlogPosts = useCallback(async () => {
+    setBlogLoading(true);
+    try {
+      const res = await apiFetch("/admin/blog/posts");
+      if (res.ok) { const d = await res.json(); setBlogPosts(d.posts); }
+    } finally { setBlogLoading(false); }
+  }, []);
+
   const loadPromoCodes = useCallback(async () => {
     setPromoLoading(true);
     try {
@@ -386,6 +417,36 @@ export default function Admin() {
   useEffect(() => {
     if (user?.isAdmin && activeTab === "promo") loadPromoCodes();
   }, [user, activeTab, loadPromoCodes]);
+
+  useEffect(() => {
+    if (user?.isAdmin && activeTab === "blog") loadBlogPosts();
+  }, [user, activeTab, loadBlogPosts]);
+
+  function slugify(s: string) {
+    return s.toLowerCase()
+      .replace(/[а-яёА-ЯЁ]/g, c => ({ а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ё:"yo",ж:"zh",з:"z",и:"i",й:"j",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"sh",щ:"shch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya" }[c.toLowerCase()] ?? ""))
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  }
+
+  async function handleBlogSave() {
+    setBlogSaving(true); setBlogError("");
+    try {
+      const method = editingPost ? "PUT" : "POST";
+      const url = editingPost ? `/admin/blog/posts/${editingPost.id}` : "/admin/blog/posts";
+      const res = await apiFetch(url, { method, body: JSON.stringify(blogForm) });
+      const d = await res.json();
+      if (!res.ok) { setBlogError(d.error ?? "Ошибка сохранения"); return; }
+      await loadBlogPosts();
+      setBlogView("list");
+    } catch { setBlogError("Ошибка соединения"); }
+    finally { setBlogSaving(false); }
+  }
+
+  async function handleBlogDelete(id: string) {
+    await apiFetch(`/admin/blog/posts/${id}`, { method: "DELETE" });
+    setBlogDeleteId(null);
+    setBlogPosts(p => p.filter(x => x.id !== id));
+  }
 
   async function createPromoCode(e: React.FormEvent) {
     e.preventDefault();
@@ -662,6 +723,7 @@ export default function Admin() {
     { id: "promo",     label: "Промо-коды",    icon: <Tag className="w-4 h-4" /> },
     { id: "broadcast", label: "Рассылка",      icon: <Mail className="w-4 h-4" /> },
     { id: "settings",  label: "Настройки",     icon: <Settings className="w-4 h-4" /> },
+    { id: "blog",      label: "Блог",           icon: <FileText className="w-4 h-4" /> },
   ];
 
   return (
@@ -1721,6 +1783,170 @@ export default function Admin() {
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {/* Blog tab */}
+        {activeTab === "blog" && (
+          <div className="space-y-4">
+            {blogView === "list" ? (
+              <>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold">Записи блога</h2>
+                  <button
+                    onClick={() => { setEditingPost(null); setBlogForm({ title: "", slug: "", excerpt: "", content: "", coverImage: "", published: false }); setBlogView("editor"); setBlogError(""); }}
+                    className="flex items-center gap-1.5 h-8 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:brightness-110 transition-all"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Новая запись
+                  </button>
+                </div>
+
+                {blogLoading ? (
+                  <div className="flex items-center justify-center py-12">
+                    <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                  </div>
+                ) : blogPosts.length === 0 ? (
+                  <div className="text-center py-12 text-muted-foreground text-sm">Пока нет записей</div>
+                ) : (
+                  <div className="space-y-2">
+                    {blogPosts.map(post => (
+                      <div key={post.id} className="flex items-center gap-3 bg-card border border-white/5 rounded-xl px-4 py-3">
+                        {post.coverImage && (
+                          <img src={post.coverImage} alt="" className="w-14 h-10 rounded-lg object-cover shrink-0" />
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-medium truncate">{post.title}</div>
+                          <div className="text-xs text-muted-foreground font-mono mt-0.5">/blog/{post.slug}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className={`text-xs px-2 py-0.5 rounded-full border ${post.published ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-white/5 text-muted-foreground border-white/10"}`}>
+                            {post.published ? "Опубликовано" : "Черновик"}
+                          </span>
+                          <button
+                            onClick={() => { setEditingPost(post); setBlogForm({ title: post.title, slug: post.slug, excerpt: post.excerpt ?? "", content: post.content, coverImage: post.coverImage ?? "", published: post.published }); setBlogView("editor"); setBlogError(""); }}
+                            className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-white/8 transition-colors"
+                            title="Редактировать"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => setBlogDeleteId(post.id)}
+                            className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-red-400 hover:bg-red-400/10 transition-colors"
+                            title="Удалить"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {blogDeleteId && (
+                  <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-[#0d0d1a] border border-white/10 rounded-2xl p-6 max-w-sm w-full space-y-4">
+                      <p className="text-sm">Удалить запись навсегда?</p>
+                      <div className="flex gap-2">
+                        <button onClick={() => setBlogDeleteId(null)} className="flex-1 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-muted-foreground hover:bg-white/10 transition-colors">Отмена</button>
+                        <button onClick={() => handleBlogDelete(blogDeleteId)} className="flex-1 py-2 rounded-lg bg-red-500/20 border border-red-500/30 text-red-400 text-sm hover:bg-red-500/30 transition-colors">Удалить</button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="max-w-2xl space-y-4">
+                <div className="flex items-center gap-3">
+                  <button onClick={() => { setBlogView("list"); setBlogError(""); }} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+                    <ChevronLeft className="w-4 h-4" /> Назад
+                  </button>
+                  <h2 className="text-sm font-semibold">{editingPost ? "Редактировать запись" : "Новая запись"}</h2>
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Заголовок</label>
+                    <input
+                      value={blogForm.title}
+                      onChange={e => { const t = e.target.value; setBlogForm(p => ({ ...p, title: t, slug: editingPost ? p.slug : slugify(t) })); }}
+                      placeholder="Как сэкономить 70% токенов в ChatGPT"
+                      maxLength={500}
+                      className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Slug (URL)</label>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground shrink-0">/blog/</span>
+                      <input
+                        value={blogForm.slug}
+                        onChange={e => setBlogForm(p => ({ ...p, slug: e.target.value }))}
+                        placeholder="kak-sekonomit-tokeny"
+                        maxLength={255}
+                        className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm font-mono outline-none focus:border-primary/50 transition-colors"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Краткое описание</label>
+                    <textarea
+                      value={blogForm.excerpt}
+                      onChange={e => setBlogForm(p => ({ ...p, excerpt: e.target.value }))}
+                      placeholder="Одно-два предложения, которые видно в списке статей"
+                      maxLength={500}
+                      rows={2}
+                      className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors resize-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Обложка (URL изображения)</label>
+                    <input
+                      value={blogForm.coverImage}
+                      onChange={e => setBlogForm(p => ({ ...p, coverImage: e.target.value }))}
+                      placeholder="https://..."
+                      className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors"
+                    />
+                    {blogForm.coverImage && (
+                      <img src={blogForm.coverImage} alt="" onError={e => (e.currentTarget.style.display = "none")} className="mt-2 rounded-xl object-cover w-full max-h-40" />
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Содержание (Markdown)</label>
+                    <textarea
+                      value={blogForm.content}
+                      onChange={e => setBlogForm(p => ({ ...p, content: e.target.value }))}
+                      placeholder={"# Заголовок\n\nТекст статьи. Поддерживается **markdown**.\n\n![Иллюстрация](https://...)"}
+                      rows={18}
+                      className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm font-mono outline-none focus:border-primary/50 transition-colors resize-y"
+                    />
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => setBlogForm(p => ({ ...p, published: !p.published }))}
+                      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${blogForm.published ? "bg-primary" : "bg-white/15"}`}
+                    >
+                      <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${blogForm.published ? "translate-x-4" : "translate-x-0.5"}`} />
+                    </button>
+                    <span className="text-sm text-muted-foreground">{blogForm.published ? "Опубликовано" : "Черновик"}</span>
+                  </div>
+                  {blogError && <p className="text-xs text-red-400 bg-red-400/10 border border-red-400/20 rounded-lg px-3 py-2">{blogError}</p>}
+                  <div className="flex gap-2 pt-2">
+                    <button onClick={() => { setBlogView("list"); setBlogError(""); }} className="flex-1 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-muted-foreground hover:bg-white/10 transition-colors">
+                      Отмена
+                    </button>
+                    <button
+                      onClick={handleBlogSave}
+                      disabled={blogSaving || !blogForm.title.trim() || !blogForm.slug.trim()}
+                      className="flex-1 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+                    >
+                      {blogSaving
+                        ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        : <><Check className="w-4 h-4" /> Сохранить</>}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>
