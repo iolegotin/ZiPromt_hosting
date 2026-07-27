@@ -47,3 +47,9 @@ id = "5qfbw-DajVIOxnIHCIVfB"
 uri = "file://artifacts/landing/public/sitemap.xml"
 type = "unspecified"
 title = "sitemap.xml"
+
+[[outputs]]
+id = "wL1pZ3GcwYSsNoAgI3gi4"
+uri = "file://artifacts/extension/store-banner-440x280.jpg"
+type = "image"
+title = "ZiPromt — баннер Chrome Web Store 440×280"
