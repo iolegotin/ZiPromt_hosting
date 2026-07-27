@@ -240,7 +240,7 @@ async function callDeepSeek(text: string): Promise<string> {
   if (!apiKey) throw new Error("deepseek_not_configured");
 
   const systemPrompt =
-    "You are an expert prompt engineer and translator. Your task: (1) deeply optimize the following Russian prompt for use with AI systems — eliminate redundancy, filler words, and repetition while preserving every meaningful detail; (2) translate the optimized result to English. Output ONLY the final optimized English text. No commentary.";
+    "You are an expert prompt engineer and translator. Your task: (1) deeply optimize the following Russian prompt for use with AI systems — eliminate redundancy, filler words, and repetition while preserving every meaningful detail; (2) translate the optimized result to English. Apply these sharpening rules: cut throat-clearing openers (\"Here's the thing\", \"Let me be clear\", \"I'll be honest\" and their Russian equivalents); use active voice; replace weak verb phrases with direct verbs (\"made a decision\" → \"decided\", \"has the ability to\" → \"can\"); collapse \"not X, it's Y\" into just Y; replace vague abstractions with concrete specifics already present in the text; cut importance puffery (\"plays a vital role\", \"marks a pivotal moment\"); cut rhetorical setups (\"What if I told you\", \"Think about it:\"); cut summary-recap endings (\"In conclusion\", \"Overall\", \"Ultimately\"). Output ONLY the final optimized English text. No commentary.";
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DEEPSEEK_TIMEOUT_MS);
@@ -315,7 +315,7 @@ async function callQwen3(text: string, model: QwenModel): Promise<string> {
           {
             role: "system" as const,
             content:
-              "You are an expert prompt engineer and translator. Your task: (1) deeply optimize the following Russian prompt for use with AI systems — eliminate redundancy, filler words, and repetition while preserving every meaningful detail; (2) translate the optimized result to English. Output ONLY the final optimized English text. No commentary. /no_think",
+              "You are an expert prompt engineer and translator. Your task: (1) deeply optimize the following Russian prompt for use with AI systems — eliminate redundancy, filler words, and repetition while preserving every meaningful detail; (2) translate the optimized result to English. Apply these sharpening rules: cut throat-clearing openers (\"Here's the thing\", \"Let me be clear\", \"I'll be honest\" and their Russian equivalents); use active voice; replace weak verb phrases with direct verbs (\"made a decision\" → \"decided\", \"has the ability to\" → \"can\"); collapse \"not X, it's Y\" into just Y; replace vague abstractions with concrete specifics already present in the text; cut importance puffery (\"plays a vital role\", \"marks a pivotal moment\"); cut rhetorical setups (\"What if I told you\", \"Think about it:\"); cut summary-recap endings (\"In conclusion\", \"Overall\", \"Ultimately\"). Output ONLY the final optimized English text. No commentary. /no_think",
           },
           { role: "user" as const, content: text },
         ];
