@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
-import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, RefreshCw, MessageCircle, Tag, TrendingUp, KeyRound, ChevronDown } from "lucide-react";
+import { Zap, LogOut, CheckCircle, ShieldCheck, MailWarning, RefreshCw, MessageCircle, Tag, TrendingUp, KeyRound, ChevronDown, BookOpen, Plus, Trash2, Pencil, X } from "lucide-react";
 
 const DAILY_LIMIT = 10;
 
@@ -57,9 +57,82 @@ export default function Dashboard() {
   const [pwError, setPwError] = useState("");
   const [pwSuccess, setPwSuccess] = useState(false);
 
+  // Snippets (custom instructions)
+  interface Snippet { id: string; name: string; text: string; enabled: boolean; }
+  const [snipsOpen, setSnipsOpen] = useState(false);
+  const [snippets, setSnippets] = useState<Snippet[]>([]);
+  const [snipsLoading, setSnipsLoading] = useState(false);
+  const [snipsSaving, setSnipsSaving] = useState(false);
+  const [snipsError, setSnipsError] = useState("");
+  const [newSnipName, setNewSnipName] = useState("");
+  const [newSnipText, setNewSnipText] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editText, setEditText] = useState("");
+
   useEffect(() => {
     if (user) setAutoRenew(user.autoRenew ?? false);
   }, [user]);
+
+  useEffect(() => {
+    if (!snipsOpen || !user) return;
+    setSnipsLoading(true);
+    apiFetch("/user/snippets")
+      .then(r => r.json())
+      .then(d => { if (Array.isArray(d.snippets)) setSnippets(d.snippets); })
+      .catch(() => {})
+      .finally(() => setSnipsLoading(false));
+  }, [snipsOpen, user]);
+
+  async function saveSnippets(next: Snippet[]) {
+    setSnipsSaving(true);
+    setSnipsError("");
+    try {
+      const res = await apiFetch("/user/snippets", {
+        method: "PUT",
+        body: JSON.stringify({ snippets: next }),
+      });
+      if (!res.ok) { setSnipsError("Не удалось сохранить. Попробуйте ещё раз."); return false; }
+      setSnippets(next);
+      return true;
+    } catch {
+      setSnipsError("Ошибка соединения.");
+      return false;
+    } finally {
+      setSnipsSaving(false);
+    }
+  }
+
+  async function handleSnipToggle(id: string) {
+    const next = snippets.map(s => s.id === id ? { ...s, enabled: !s.enabled } : s);
+    await saveSnippets(next);
+  }
+
+  async function handleSnipDelete(id: string) {
+    const next = snippets.filter(s => s.id !== id);
+    await saveSnippets(next);
+  }
+
+  async function handleSnipAdd() {
+    const name = newSnipName.trim();
+    const text = newSnipText.trim();
+    if (!name || !text) return;
+    const next = [...snippets, { id: `${Date.now()}`, name, text, enabled: true }];
+    const ok = await saveSnippets(next);
+    if (ok) { setNewSnipName(""); setNewSnipText(""); }
+  }
+
+  function startEdit(s: Snippet) { setEditingId(s.id); setEditName(s.name); setEditText(s.text); }
+
+  async function handleSnipSaveEdit() {
+    if (!editingId) return;
+    const name = editName.trim();
+    const text = editText.trim();
+    if (!name || !text) return;
+    const next = snippets.map(s => s.id === editingId ? { ...s, name, text } : s);
+    const ok = await saveSnippets(next);
+    if (ok) setEditingId(null);
+  }
 
   // Refresh user state when trial/subscription expiry is detected mid-session.
   // A 5-minute grace period prevents an instant "Free" flicker at the exact
@@ -795,6 +868,170 @@ export default function Dashboard() {
             {promoError && <p className="text-xs text-red-400">{promoError}</p>}
           </div>
         )}
+
+        {/* Custom instructions (snippets) */}
+        <div className="bg-card border border-white/5 rounded-2xl overflow-hidden">
+          <button
+            onClick={() => { setSnipsOpen(o => !o); setSnipsError(""); setEditingId(null); }}
+            className="w-full flex items-center gap-3 p-5 hover:bg-white/[0.02] transition-colors"
+          >
+            <div className="w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
+              <BookOpen className="w-4 h-4 text-primary" />
+            </div>
+            <div className="flex-1 text-left">
+              <div className="font-semibold text-sm">Мои инструкции</div>
+              <div className="text-xs text-muted-foreground mt-0.5">
+                {snippets.length > 0
+                  ? `${snippets.length} ${snippets.length === 1 ? "инструкция" : snippets.length <= 4 ? "инструкции" : "инструкций"} — добавляются к каждому промту`
+                  : "Текст, который автоматически добавляется к каждому промту"}
+              </div>
+            </div>
+            <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform duration-200 ${snipsOpen ? "rotate-180" : ""}`} />
+          </button>
+
+          {snipsOpen && (
+            <div className="border-t border-white/5 p-5 space-y-4">
+              {snipsLoading ? (
+                <div className="flex items-center justify-center py-6">
+                  <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                </div>
+              ) : (
+                <>
+                  {/* Snippet list */}
+                  {snippets.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-3">
+                      Пока нет инструкций — добавьте первую ниже
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {snippets.map(s => (
+                        <div key={s.id} className="rounded-xl border border-white/8 bg-white/[0.02] overflow-hidden">
+                          {editingId === s.id ? (
+                            <div className="p-3 space-y-2">
+                              <input
+                                value={editName}
+                                onChange={e => setEditName(e.target.value)}
+                                placeholder="Название"
+                                maxLength={100}
+                                className="w-full h-8 px-2.5 rounded-lg bg-background border border-white/10 text-sm focus:outline-none focus:border-primary/60 transition-colors"
+                              />
+                              <textarea
+                                value={editText}
+                                onChange={e => setEditText(e.target.value)}
+                                placeholder="Текст инструкции"
+                                maxLength={2000}
+                                rows={3}
+                                className="w-full px-2.5 py-2 rounded-lg bg-background border border-white/10 text-sm focus:outline-none focus:border-primary/60 transition-colors resize-none"
+                              />
+                              <div className="flex gap-2">
+                                <button
+                                  onClick={handleSnipSaveEdit}
+                                  disabled={snipsSaving || !editName.trim() || !editText.trim()}
+                                  className="h-8 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:brightness-110 disabled:opacity-50 transition-all"
+                                >
+                                  {snipsSaving ? "Сохраняем…" : "Сохранить"}
+                                </button>
+                                <button
+                                  onClick={() => setEditingId(null)}
+                                  className="h-8 px-3 rounded-lg border border-white/10 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                                >
+                                  Отмена
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-start gap-3 p-3">
+                              {/* Enable toggle */}
+                              <button
+                                onClick={() => handleSnipToggle(s.id)}
+                                disabled={snipsSaving}
+                                className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none disabled:opacity-50 ${s.enabled ? "bg-primary" : "bg-white/15"}`}
+                                aria-label={s.enabled ? "Выключить" : "Включить"}
+                              >
+                                <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${s.enabled ? "translate-x-4" : "translate-x-0.5"}`} />
+                              </button>
+                              {/* Text */}
+                              <div className="flex-1 min-w-0">
+                                <div className={`text-sm font-medium truncate ${s.enabled ? "text-foreground" : "text-muted-foreground"}`}>
+                                  {s.name}
+                                </div>
+                                <div className="text-xs text-muted-foreground/70 mt-0.5 line-clamp-2 whitespace-pre-wrap break-words">
+                                  {s.text}
+                                </div>
+                              </div>
+                              {/* Actions */}
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  onClick={() => startEdit(s)}
+                                  className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-white/8 transition-colors"
+                                  aria-label="Редактировать"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => handleSnipDelete(s.id)}
+                                  disabled={snipsSaving}
+                                  className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-red-400 hover:bg-red-400/10 disabled:opacity-50 transition-colors"
+                                  aria-label="Удалить"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Add new snippet */}
+                  {snippets.length < 50 && (
+                    <div className="rounded-xl border border-dashed border-white/15 p-3 space-y-2">
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground mb-1">
+                        <Plus className="w-3.5 h-3.5" />
+                        Новая инструкция
+                      </div>
+                      <input
+                        value={newSnipName}
+                        onChange={e => { setNewSnipName(e.target.value); setSnipsError(""); }}
+                        placeholder="Название (например: Отвечай кратко)"
+                        maxLength={100}
+                        className="w-full h-9 px-3 rounded-lg bg-background border border-white/10 text-sm focus:outline-none focus:border-primary/60 transition-colors"
+                      />
+                      <textarea
+                        value={newSnipText}
+                        onChange={e => { setNewSnipText(e.target.value); setSnipsError(""); }}
+                        placeholder="Текст инструкции, который будет добавляться к каждому промту…"
+                        maxLength={2000}
+                        rows={3}
+                        className="w-full px-3 py-2 rounded-lg bg-background border border-white/10 text-sm focus:outline-none focus:border-primary/60 transition-colors resize-none"
+                      />
+                      <button
+                        onClick={handleSnipAdd}
+                        disabled={snipsSaving || !newSnipName.trim() || !newSnipText.trim()}
+                        className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-1.5"
+                      >
+                        {snipsSaving ? (
+                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        ) : (
+                          <><Plus className="w-4 h-4" /> Добавить</>
+                        )}
+                      </button>
+                    </div>
+                  )}
+
+                  {snipsError && (
+                    <p className="text-xs text-red-400 bg-red-400/10 border border-red-400/20 rounded-lg px-3 py-2">{snipsError}</p>
+                  )}
+
+                  <p className="text-xs text-muted-foreground/60">
+                    Инструкции синхронизируются между устройствами автоматически.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Change password */}
         <div className="bg-card border border-white/5 rounded-2xl overflow-hidden">
