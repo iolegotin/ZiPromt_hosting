@@ -459,6 +459,8 @@
   function showIndicator(state, inputEl) {
     const prev = document.getElementById('ai-translator-indicator');
     if (prev) { notifStack.unregister(prev); prev.remove(); }
+    // Hide dot while translation feedback occupies the same corner
+    if (state === 'loading') setDotVisible(false);
 
     const badge = document.createElement('div');
     badge.id = 'ai-translator-indicator';
@@ -547,6 +549,7 @@
   function removeIndicator() {
     const el = document.getElementById('ai-translator-indicator');
     if (el) { notifStack.unregister(el); el.remove(); }
+    setDotVisible(true);
   }
 
   function showPaywall(reason) {
@@ -805,6 +808,209 @@
     if (!snips.length && settings.customAppendText) parts.push(settings.customAppendText);
     return parts;
   }
+
+  // ── Persistent dot indicator + snippet launcher ───────────────────────────
+
+  function ensureDotStyles() {
+    if (document.getElementById('ai-pt-dot-styles')) return;
+    const s = document.createElement('style');
+    s.id = 'ai-pt-dot-styles';
+    s.textContent =
+      '#ai-pt-dot{' +
+        'position:fixed;z-index:2147483646;' +
+        'width:8px;height:8px;border-radius:50%;' +
+        'background:#6366f1;' +
+        'box-shadow:0 0 0 2px rgba(99,102,241,0.25);' +
+        'cursor:pointer;overflow:hidden;' +
+        'display:flex;align-items:center;justify-content:center;' +
+        'opacity:0.65;' +
+        'transition:width 0.2s ease,height 0.2s ease,border-radius 0.2s ease,' +
+          'box-shadow 0.2s ease,opacity 0.2s ease;' +
+      '}' +
+      '#ai-pt-dot:hover{' +
+        'width:28px;height:28px;opacity:1;' +
+        'box-shadow:0 0 0 3px rgba(99,102,241,0.3),0 2px 10px rgba(99,102,241,0.45);' +
+      '}' +
+      '#ai-pt-dot-label{' +
+        'font:700 9px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;' +
+        'color:#fff;letter-spacing:0.02em;' +
+        'opacity:0;white-space:nowrap;user-select:none;' +
+        'transition:opacity 0.12s ease 0.06s;pointer-events:none;' +
+      '}' +
+      '#ai-pt-dot:hover #ai-pt-dot-label{opacity:1;}' +
+      '#ai-pt-snippets{' +
+        'position:fixed;z-index:2147483647;' +
+        'background:#13132a;' +
+        'border:1px solid rgba(99,102,241,0.35);' +
+        'border-radius:10px;padding:4px;' +
+        'box-shadow:0 8px 30px rgba(0,0,0,0.5),0 0 0 1px rgba(99,102,241,0.08);' +
+        'animation:pt-fadein 0.16s ease;' +
+      '}' +
+      '.ai-pt-snip-item{' +
+        'display:block;width:100%;padding:7px 10px;' +
+        'background:none;border:none;border-radius:7px;cursor:pointer;' +
+        'text-align:left;box-sizing:border-box;' +
+        'font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;' +
+        'color:#c0c0e8;' +
+        'transition:background 0.12s;' +
+      '}' +
+      '.ai-pt-snip-item:hover{background:rgba(99,102,241,0.18);color:#fff;}' +
+      '.ai-pt-snip-name{' +
+        'display:block;font-weight:600;font-size:12px;color:#9898d8;margin-bottom:2px;' +
+        'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' +
+      '}' +
+      '.ai-pt-snip-item:hover .ai-pt-snip-name{color:#c0c0ff;}' +
+      '.ai-pt-snip-preview{' +
+        'display:block;font-size:11px;color:#5858a0;' +
+        'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' +
+      '}' +
+      '.ai-pt-snip-item:hover .ai-pt-snip-preview{color:#8888c0;}';
+    (document.head || document.documentElement).appendChild(s);
+  }
+
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  let _dotEl = null;       // the dot DOM node
+  let _dotInput = null;    // the input it's anchored to
+
+  function showDot(inputEl) {
+    if (!settings.enabled) return;
+    ensureDotStyles();
+    ensurePtKeyframes();
+
+    if (!_dotEl) {
+      _dotEl = document.createElement('div');
+      _dotEl.id = 'ai-pt-dot';
+      const lbl = document.createElement('span');
+      lbl.id = 'ai-pt-dot-label';
+      lbl.textContent = 'AI';
+      _dotEl.appendChild(lbl);
+
+      _dotEl.addEventListener('mousedown', e => e.preventDefault()); // don't steal focus
+      _dotEl.addEventListener('click', e => {
+        e.stopPropagation();
+        toggleSnippetMenu(_dotEl, _dotInput);
+      });
+      document.body.appendChild(_dotEl);
+    }
+
+    _dotEl.style.display = 'flex';
+    _dotEl.style.opacity = '0.65';
+    _dotInput = inputEl;
+    _repositionDot();
+  }
+
+  function _repositionDot() {
+    if (!_dotEl || !_dotInput) return;
+    const rect = _dotInput.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) { hideDot(); return; }
+    const DOT = 8, PAD = 5;
+    _dotEl.style.top  = Math.round(rect.top  + PAD) + 'px';
+    _dotEl.style.left = Math.round(rect.right - DOT - PAD) + 'px';
+  }
+
+  function hideDot() {
+    if (_dotEl) { _dotEl.style.display = 'none'; }
+    closeSnippetMenu();
+    _dotInput = null;
+  }
+
+  function setDotVisible(visible) {
+    if (!_dotEl) return;
+    _dotEl.style.opacity = visible ? '0.65' : '0';
+    _dotEl.style.pointerEvents = visible ? 'auto' : 'none';
+  }
+
+  function closeSnippetMenu() {
+    const m = document.getElementById('ai-pt-snippets');
+    if (m) m.remove();
+  }
+
+  function toggleSnippetMenu(dotNode, inputEl) {
+    if (document.getElementById('ai-pt-snippets')) { closeSnippetMenu(); return; }
+
+    const snips = (Array.isArray(settings.customSnippets) ? settings.customSnippets : [])
+      .filter(s => s.enabled && s.text)
+      .slice(0, 5);
+    if (!snips.length) return;
+
+    const menu = document.createElement('div');
+    menu.id = 'ai-pt-snippets';
+
+    snips.forEach(snip => {
+      const btn = document.createElement('button');
+      btn.className = 'ai-pt-snip-item';
+      btn.innerHTML =
+        '<span class="ai-pt-snip-name">' + escHtml(snip.name || 'Команда') + '</span>' +
+        '<span class="ai-pt-snip-preview">' + escHtml(snip.text) + '</span>';
+      btn.addEventListener('mousedown', e => e.preventDefault());
+      btn.addEventListener('click', () => {
+        const target = inputEl || _dotInput;
+        if (target) {
+          const cur = getTextFromElement(target).trim();
+          setTextInElement(target, cur ? cur + '\n\n' + snip.text : snip.text);
+          target.focus();
+        }
+        closeSnippetMenu();
+      });
+      menu.appendChild(btn);
+    });
+
+    document.body.appendChild(menu);
+
+    // Position: below-left of the dot, clamped to viewport
+    const dr = dotNode.getBoundingClientRect();
+    const W = 230;
+    let left = Math.round(dr.right - W);
+    let top  = Math.round(dr.bottom + 6);
+    if (left < 8) left = 8;
+    if (top + 250 > window.innerHeight) top = Math.round(dr.top - 6) - Math.min(snips.length * 54 + 8, 250);
+    menu.style.left  = left + 'px';
+    menu.style.top   = top  + 'px';
+    menu.style.width = W + 'px';
+  }
+
+  // ── Focus / blur tracking ─────────────────────────────────────────────────
+
+  function _isEditableTarget(el) {
+    if (!el) return false;
+    return el.tagName === 'TEXTAREA' ||
+      (el.tagName === 'INPUT' && el.type === 'text') ||
+      el.isContentEditable;
+  }
+
+  document.addEventListener('focusin', e => {
+    if (!settings.enabled) return;
+    if (_isEditableTarget(e.target)) showDot(e.target);
+  }, true);
+
+  document.addEventListener('focusout', () => {
+    // Small delay so clicks on the dot/menu register before we hide
+    setTimeout(() => {
+      const f = document.activeElement;
+      if (_dotEl && f === _dotEl) return;
+      const menu = document.getElementById('ai-pt-snippets');
+      if (menu && (f === menu || menu.contains(f))) return;
+      if (_isEditableTarget(f)) return; // focus moved to another input
+      hideDot();
+    }, 150);
+  }, true);
+
+  // Close menu when clicking outside dot+menu
+  document.addEventListener('click', e => {
+    const menu = document.getElementById('ai-pt-snippets');
+    if (!menu) return;
+    if (_dotEl && (_dotEl === e.target || _dotEl.contains(e.target))) return;
+    if (!menu.contains(e.target)) closeSnippetMenu();
+  }, true);
+
+  // Keep dot in sync with scroll/resize
+  window.addEventListener('scroll', _repositionDot, { passive: true, capture: true });
+  window.addEventListener('resize', _repositionDot, { passive: true });
 
   document.addEventListener('keydown', handleTranslation, true);
 })();
