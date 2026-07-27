@@ -229,6 +229,11 @@ document.getElementById('acctDashboardBtn').addEventListener('click', async () =
 
 let snippets = [];
 
+// ── 3-state mode helpers ──────────────────────────────────────────────────
+function getMode(s) { return s.mode || (s.enabled ? 'on' : 'off'); }
+function nextMode(m) { return m === 'off' ? 'on' : m === 'on' ? 'auto' : 'off'; }
+const MODE_LABEL = { off: 'Откл', on: 'Вкл', auto: 'Авто' };
+
 function escHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -258,24 +263,28 @@ function renderSnippets() {
     list.innerHTML = '<div class="snippet-empty">Нет сохранённых инструкций</div>';
     return;
   }
-  list.innerHTML = snippets.map((s) => `
-    <div class="snippet-card${s.enabled ? '' : ' disabled'}" data-id="${s.id}">
-      <label class="toggle snippet-toggle">
-        <input type="checkbox" class="snippet-cb" data-id="${s.id}" ${s.enabled ? 'checked' : ''}>
-        <span class="slider"></span>
-      </label>
+  list.innerHTML = snippets.map((s) => {
+    const m = getMode(s);
+    return `
+    <div class="snippet-card${m === 'off' ? ' disabled' : ''}" data-id="${s.id}">
+      <button class="snip-mode-btn" data-id="${s.id}" data-mode="${m}" title="Откл → Вкл → Авто">${MODE_LABEL[m]}</button>
       <div class="snippet-body">
         <div class="snippet-name">${escHtml(s.name)}</div>
         <div class="snippet-preview">${escHtml(s.text)}</div>
       </div>
       <button class="snippet-del" data-id="${s.id}" title="Удалить">✕</button>
     </div>
-  `).join('');
+  `;
+  }).join('');
 
-  list.querySelectorAll('.snippet-cb').forEach((cb) => {
-    cb.addEventListener('change', () => {
-      const sn = snippets.find((x) => x.id === cb.dataset.id);
-      if (sn) { sn.enabled = cb.checked; saveSnippets(); renderSnippets(); }
+  list.querySelectorAll('.snip-mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sn = snippets.find((x) => x.id === btn.dataset.id);
+      if (!sn) return;
+      sn.mode = nextMode(getMode(sn));
+      delete sn.enabled; // убираем устаревшее поле
+      saveSnippets();
+      renderSnippets();
     });
   });
   list.querySelectorAll('.snippet-del').forEach((btn) => {
@@ -304,7 +313,7 @@ document.getElementById('snippetSaveBtn').addEventListener('click', () => {
   const text = document.getElementById('snippetText').value.trim();
   if (!text) return;
   const name = document.getElementById('snippetName').value.trim() || 'Инструкция';
-  snippets.push({ id: Date.now().toString(), name, text, enabled: true });
+  snippets.push({ id: Date.now().toString(), name, text, mode: 'on' });
   saveSnippets();
   renderSnippets();
   closeAddForm();
@@ -327,7 +336,7 @@ chrome.storage.sync.get({ ...DEFAULT_SETTINGS, customSnippets: null }, (settings
   if (settings.customSnippets !== null) {
     snippets = settings.customSnippets;
   } else if (settings.customAppendText) {
-    snippets = [{ id: Date.now().toString(), name: 'Мои инструкции', text: settings.customAppendText, enabled: true }];
+    snippets = [{ id: Date.now().toString(), name: 'Мои инструкции', text: settings.customAppendText, mode: 'on' }];
     saveSnippets();
   }
   renderSnippets();

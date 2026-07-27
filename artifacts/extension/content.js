@@ -803,7 +803,11 @@
     if (settings.respondBriefly) parts.push('Be as concise as possible');
     // Custom snippet library (replaces legacy customAppendText)
     const snips = Array.isArray(settings.customSnippets) ? settings.customSnippets : [];
-    for (const s of snips) { if (s.enabled && s.text) parts.push(s.text); }
+    // Только mode='auto' добавляется в промт автоматически; mode='on' — только по клику
+    for (const s of snips) {
+      const m = s.mode || (s.enabled ? 'on' : 'off');
+      if (m === 'auto' && s.text) parts.push(s.text);
+    }
     // Backward-compat fallback for users who haven't opened options yet
     if (!snips.length && settings.customAppendText) parts.push(settings.customAppendText);
     return parts;
@@ -951,8 +955,9 @@
   function toggleSnippetMenu(dotNode, inputEl) {
     if (document.getElementById('ai-pt-snippets')) { closeSnippetMenu(); return; }
 
+    // В дропдауне — mode='on' и mode='auto' (оба доступны для ручной вставки)
     const snips = (Array.isArray(settings.customSnippets) ? settings.customSnippets : [])
-      .filter(s => s.enabled && s.text)
+      .filter(s => { const m = s.mode || (s.enabled ? 'on' : 'off'); return (m === 'on' || m === 'auto') && s.text; })
       .slice(0, 5);
     if (!snips.length) return;
 
