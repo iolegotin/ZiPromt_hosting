@@ -242,15 +242,23 @@ function escHtml(str) {
 
 function saveSnippets() {
   chrome.storage.sync.set({ customSnippets: snippets });
-  // Push to server in background for cross-device sync
-  chrome.runtime.sendMessage({ action: 'saveSnippets', snippets }).catch(() => {});
+  // Push to server: only content (id/name/text), mode stays local
+  const forServer = snippets.map(({ id, name, text }) => ({ id, name, text }));
+  chrome.runtime.sendMessage({ action: 'saveSnippets', snippets: forServer }).catch(() => {});
 }
 
 async function syncSnippetsFromServer() {
   try {
     const resp = await chrome.runtime.sendMessage({ action: 'getSnippets' });
     if (Array.isArray(resp?.snippets)) {
-      snippets = resp.snippets;
+      // Мёрж: обновляем контент (name/text) из сервера, mode берём из локальной копии
+      const localById = Object.fromEntries(snippets.map(s => [s.id, s]));
+      snippets = resp.snippets.map(srv => ({
+        id: srv.id,
+        name: srv.name,
+        text: srv.text,
+        mode: localById[srv.id] ? getMode(localById[srv.id]) : 'on',
+      }));
       chrome.storage.sync.set({ customSnippets: snippets });
       renderSnippets();
     }
