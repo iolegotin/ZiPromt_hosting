@@ -422,6 +422,55 @@ async function callAIWithFallback(
   return { result, usedProvider: secondary, didFallover: true };
 }
 
+// ── Google Translate fallback ─────────────────────────────────────────────
+// Used as a third-level fallback when both AI providers are exhausted.
+// Only translates (ru → en); does not apply prompt optimisation or sharpening.
+
+const GOOGLE_TRANSLATE_TIMEOUT_MS = 5_000;
+
+async function callGoogleTranslate(text: string): Promise<string> {
+  const apiKey = process.env.GOOGLE_TRANSLATE_API_KEY;
+  if (!apiKey) throw new Error("google_translate_not_configured");
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), GOOGLE_TRANSLATE_TIMEOUT_MS);
+
+  let res: Response;
+  try {
+    res = await fetch(
+      `https://translation.googleapis.com/language/translate/v2?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ q: text, source: "ru", target: "en", format: "text" }),
+        signal: controller.signal,
+      },
+    );
+  } catch (err: unknown) {
+    clearTimeout(timer);
+    if (
+      (err instanceof Error && err.name === "AbortError") ||
+      controller.signal.aborted
+    ) {
+      throw new Error("google_translate_timeout");
+    }
+    throw err;
+  }
+  clearTimeout(timer);
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    const e = new Error(`GoogleTranslate ${res.status}: ${body.slice(0, 200)}`);
+    (e as Error & { gtStatus: number }).gtStatus = res.status;
+    throw e;
+  }
+
+  const data = (await res.json()) as {
+    data: { translations: { translatedText: string }[] };
+  };
+  return (data.data.translations[0]?.translatedText ?? "").trim();
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────
 
 function getTodayMidnightUTC(): Date {
@@ -622,10 +671,22 @@ router.post("/optimize", requireAuth, async (req, res) => {
     if (isRecoverableError(err)) {
       req.log.warn(
         { aiProvider, err: msg, httpStatus },
-        "All AI providers exhausted — falling back to fastOptimize",
+        "All AI providers exhausted — trying Google Translate",
       );
-      result = fastOptimize(text);
-      aiUnavailable = true;
+      try {
+        result = await callGoogleTranslate(text);
+        alreadyTranslated = true;
+        aiUnavailable = true;
+        req.log.info({ aiProvider }, "Google Translate fallback succeeded");
+      } catch (gtErr: unknown) {
+        const gtMsg = gtErr instanceof Error ? gtErr.message : String(gtErr);
+        req.log.warn(
+          { err: gtMsg },
+          "Google Translate fallback failed — falling back to fastOptimize",
+        );
+        result = fastOptimize(text);
+        aiUnavailable = true;
+      }
     } else {
       req.log.error({ aiProvider, err }, "Non-recoverable AI error in /api/optimize");
       res.status(502).json({ error: "Ошибка сервиса оптимизации. Попробуйте позже." });
