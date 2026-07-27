@@ -58,7 +58,7 @@ export default function Dashboard() {
   const [pwSuccess, setPwSuccess] = useState(false);
 
   // Snippets (custom instructions)
-  interface Snippet { id: string; name: string; text: string; enabled: boolean; }
+  interface Snippet { id: string; name: string; text: string; mode?: string; }
   const [snipsOpen, setSnipsOpen] = useState(false);
   const [snippets, setSnippets] = useState<Snippet[]>([]);
   const [snipsLoading, setSnipsLoading] = useState(false);
@@ -103,11 +103,6 @@ export default function Dashboard() {
     }
   }
 
-  async function handleSnipToggle(id: string) {
-    const next = snippets.map(s => s.id === id ? { ...s, enabled: !s.enabled } : s);
-    await saveSnippets(next);
-  }
-
   async function handleSnipDelete(id: string) {
     const next = snippets.filter(s => s.id !== id);
     await saveSnippets(next);
@@ -117,7 +112,7 @@ export default function Dashboard() {
     const name = newSnipName.trim();
     const text = newSnipText.trim();
     if (!name || !text) return;
-    const next = [...snippets, { id: `${Date.now()}`, name, text, enabled: true }];
+    const next = [...snippets, { id: `${Date.now()}`, name, text }];
     const ok = await saveSnippets(next);
     if (ok) { setNewSnipName(""); setNewSnipText(""); }
   }
@@ -882,8 +877,8 @@ export default function Dashboard() {
               <div className="font-semibold text-sm">Мои инструкции</div>
               <div className="text-xs text-muted-foreground mt-0.5">
                 {snippets.length > 0
-                  ? `${snippets.length} ${snippets.length === 1 ? "инструкция" : snippets.length <= 4 ? "инструкции" : "инструкций"} — добавляются к каждому промту`
-                  : "Текст, который автоматически добавляется к каждому промту"}
+                  ? `${snippets.length} ${snippets.length === 1 ? "инструкция" : snippets.length <= 4 ? "инструкции" : "инструкций"} сохранено`
+                  : "Тексты, доступные в расширении для вставки в промт"}
               </div>
             </div>
             <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform duration-200 ${snipsOpen ? "rotate-180" : ""}`} />
@@ -941,18 +936,9 @@ export default function Dashboard() {
                             </div>
                           ) : (
                             <div className="flex items-start gap-3 p-3">
-                              {/* Enable toggle */}
-                              <button
-                                onClick={() => handleSnipToggle(s.id)}
-                                disabled={snipsSaving}
-                                className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none disabled:opacity-50 ${s.enabled ? "bg-primary" : "bg-white/15"}`}
-                                aria-label={s.enabled ? "Выключить" : "Включить"}
-                              >
-                                <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${s.enabled ? "translate-x-4" : "translate-x-0.5"}`} />
-                              </button>
                               {/* Text */}
                               <div className="flex-1 min-w-0">
-                                <div className={`text-sm font-medium truncate ${s.enabled ? "text-foreground" : "text-muted-foreground"}`}>
+                                <div className="text-sm font-medium truncate text-foreground">
                                   {s.name}
                                 </div>
                                 <div className="text-xs text-muted-foreground/70 mt-0.5 line-clamp-2 whitespace-pre-wrap break-words">
