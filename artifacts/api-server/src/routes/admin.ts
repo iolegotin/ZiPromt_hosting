@@ -7,7 +7,7 @@ import { getSettings, setSetting } from "../lib/settings.js";
 import { tbankToken, buildTBankReceipt } from "../lib/tbank.js";
 import { sendBroadcastEmail } from "../lib/email.js";
 import { z } from "zod/v4";
-import { getCacheStats } from "./optimize.js";
+import { getCacheStats, getLastOptimizeStatus } from "./optimize.js";
 
 const router = Router();
 
@@ -405,6 +405,20 @@ router.get("/admin/settings/tbank-status", (_req, res) => {
     TBANK_TERMINAL_KEY: !!process.env.TBANK_TERMINAL_KEY,
     TBANK_SECRET_KEY: !!process.env.TBANK_SECRET_KEY,
     TBANK_API_URL: !!process.env.TBANK_API_URL,
+  });
+});
+
+// ── Optimize status ───────────────────────────────────────────────────────
+
+router.get("/admin/optimize-status", async (_req, res) => {
+  const settings = await getSettings();
+  const last = getLastOptimizeStatus();
+  const configured = (settings.ai_provider as string | undefined) ?? "deepseek";
+  res.json({
+    configured,
+    lastUsed: last?.provider ?? null,
+    lastUsedAt: last?.at ?? null,
+    isFallback: last != null ? last.provider !== configured : null,
   });
 });
 

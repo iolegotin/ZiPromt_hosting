@@ -471,6 +471,23 @@ async function callGoogleTranslate(text: string): Promise<string> {
   return (data.data.translations[0]?.translatedText ?? "").trim();
 }
 
+// ── Optimize status tracking ──────────────────────────────────────────────
+// Records which provider handled the most recent /optimize request so the
+// admin panel can surface real-time fallback activity without polling the AI.
+
+export type ActiveProvider = "deepseek" | "qwen3" | "google_translate" | "fast_optimize";
+
+interface OptimizeStatus { provider: ActiveProvider; at: number }
+let lastOptimizeStatus: OptimizeStatus | null = null;
+
+export function getLastOptimizeStatus(): OptimizeStatus | null {
+  return lastOptimizeStatus;
+}
+
+function recordOptimizeStatus(provider: ActiveProvider): void {
+  lastOptimizeStatus = { provider, at: Date.now() };
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────
 
 function getTodayMidnightUTC(): Date {
@@ -660,6 +677,7 @@ router.post("/optimize", requireAuth, async (req, res) => {
     // Store in cache; key is bound to the configured provider, not the one
     // that actually answered — so cache entries survive transient failovers.
     cacheSet(ck, result);
+    recordOptimizeStatus(ai.usedProvider as ActiveProvider);
   } catch (err: unknown) {
     // Both providers failed (or a non-recoverable error occurred).
     // Use fastOptimize as the final fallback so the user still gets a result.
@@ -677,6 +695,7 @@ router.post("/optimize", requireAuth, async (req, res) => {
         result = await callGoogleTranslate(text);
         alreadyTranslated = true;
         aiUnavailable = true;
+        recordOptimizeStatus("google_translate");
         req.log.info({ aiProvider }, "Google Translate fallback succeeded");
       } catch (gtErr: unknown) {
         const gtMsg = gtErr instanceof Error ? gtErr.message : String(gtErr);
@@ -686,6 +705,7 @@ router.post("/optimize", requireAuth, async (req, res) => {
         );
         result = fastOptimize(text);
         aiUnavailable = true;
+        recordOptimizeStatus("fast_optimize");
       }
     } else {
       req.log.error({ aiProvider, err }, "Non-recoverable AI error in /api/optimize");

@@ -59,6 +59,20 @@ interface CacheStats {
   trend: CacheTrendPoint[];
 }
 
+interface OptimizeStatus {
+  configured: string;
+  lastUsed: string | null;
+  lastUsedAt: number | null;
+  isFallback: boolean | null;
+}
+
+function fmtAgo(ms: number): string {
+  const diff = Math.floor((Date.now() - ms) / 1000);
+  if (diff < 60) return `${diff} с назад`;
+  if (diff < 3600) return `${Math.floor(diff / 60)} мин назад`;
+  return `${Math.floor(diff / 3600)} ч назад`;
+}
+
 interface UserDetailPayment {
   id: string;
   orderId: string;
@@ -264,6 +278,7 @@ export default function Admin() {
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [settingsError, setSettingsError] = useState("");
+  const [optimizeStatus, setOptimizeStatus] = useState<OptimizeStatus | null>(null);
 
   const LIMIT = 25;
 
@@ -325,6 +340,11 @@ export default function Admin() {
     }
   }, []);
 
+  const loadOptimizeStatus = useCallback(async () => {
+    const res = await apiFetch("/admin/optimize-status");
+    if (res.ok) setOptimizeStatus(await res.json());
+  }, []);
+
   const loadPromoCodes = useCallback(async () => {
     setPromoLoading(true);
     try {
@@ -356,8 +376,12 @@ export default function Admin() {
   }, [user, activeTab, loadPayments]);
 
   useEffect(() => {
-    if (user?.isAdmin && activeTab === "settings") loadSettings();
-  }, [user, activeTab, loadSettings]);
+    if (!user?.isAdmin || activeTab !== "settings") return;
+    loadSettings();
+    loadOptimizeStatus();
+    const id = setInterval(loadOptimizeStatus, 30_000);
+    return () => clearInterval(id);
+  }, [user, activeTab, loadSettings, loadOptimizeStatus]);
 
   useEffect(() => {
     if (user?.isAdmin && activeTab === "promo") loadPromoCodes();
@@ -1591,6 +1615,44 @@ export default function Admin() {
                       <div className="text-[11px] opacity-60 mt-0.5">{sub}</div>
                     </button>
                   ))}
+                </div>
+
+                {/* Optimize status */}
+                <div className="mt-3 rounded-lg border border-white/5 bg-white/[0.03] px-3 py-2.5">
+                  <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest mb-2">
+                    Текущий статус
+                  </div>
+                  {optimizeStatus === null ? (
+                    <div className="text-xs text-muted-foreground">Загрузка…</div>
+                  ) : optimizeStatus.lastUsed === null ? (
+                    <div className="text-xs text-muted-foreground">Нет данных — переводов ещё не было</div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${
+                        !optimizeStatus.isFallback
+                          ? "bg-green-500"
+                          : optimizeStatus.lastUsed === "fast_optimize"
+                          ? "bg-red-500"
+                          : optimizeStatus.lastUsed === "google_translate"
+                          ? "bg-orange-400"
+                          : "bg-yellow-400"
+                      }`} />
+                      <span className="text-xs">
+                        <span className="text-foreground font-medium">{
+                          optimizeStatus.lastUsed === "deepseek"         ? "DeepSeek" :
+                          optimizeStatus.lastUsed === "qwen3"            ? "Qwen3" :
+                          optimizeStatus.lastUsed === "google_translate" ? "Google Translate" :
+                                                                           "Быстрая оптимизация"
+                        }</span>
+                        {optimizeStatus.isFallback && (
+                          <span className="text-muted-foreground ml-1">(резервный)</span>
+                        )}
+                        {optimizeStatus.lastUsedAt !== null && (
+                          <span className="text-muted-foreground ml-2">· {fmtAgo(optimizeStatus.lastUsedAt)}</span>
+                        )}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
