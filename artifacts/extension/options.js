@@ -237,6 +237,19 @@ function escHtml(str) {
 
 function saveSnippets() {
   chrome.storage.sync.set({ customSnippets: snippets });
+  // Push to server in background for cross-device sync
+  chrome.runtime.sendMessage({ action: 'saveSnippets', snippets }).catch(() => {});
+}
+
+async function syncSnippetsFromServer() {
+  try {
+    const resp = await chrome.runtime.sendMessage({ action: 'getSnippets' });
+    if (Array.isArray(resp?.snippets)) {
+      snippets = resp.snippets;
+      chrome.storage.sync.set({ customSnippets: snippets });
+      renderSnippets();
+    }
+  } catch { /* offline — keep local copy */ }
 }
 
 function renderSnippets() {
@@ -318,6 +331,8 @@ chrome.storage.sync.get({ ...DEFAULT_SETTINGS, customSnippets: null }, (settings
     saveSnippets();
   }
   renderSnippets();
+  // After local render, fetch server copy (may differ on another device)
+  syncSnippetsFromServer();
 });
 
 // ── Save ──────────────────────────────────────────────────────────────────

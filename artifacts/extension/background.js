@@ -200,6 +200,27 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           return { success: false, error: 'network_error' };
         }
       }
+      case 'getSnippets': {
+        try {
+          const res = await apiRequest('/user/snippets');
+          if (!res.ok) return { snippets: null };
+          const data = await res.json();
+          return { snippets: data.snippets ?? [] };
+        } catch {
+          return { snippets: null };
+        }
+      }
+      case 'saveSnippets': {
+        try {
+          const res = await apiRequest('/user/snippets', {
+            method: 'PUT',
+            body: JSON.stringify({ snippets: message.snippets }),
+          });
+          return res.ok ? { success: true } : { success: false };
+        } catch {
+          return { success: false };
+        }
+      }
       default:
         return { error: 'unknown_action' };
     }

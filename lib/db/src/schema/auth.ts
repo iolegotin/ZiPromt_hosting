@@ -45,6 +45,7 @@ export const usersTable = pgTable("users", {
   tokenVersion: integer("token_version").notNull().default(0),
   appliedPromoCode: varchar("applied_promo_code"),
   usedPromoCode: varchar("used_promo_code"),
+  customSnippets: jsonb("custom_snippets").$type<Array<{id:string;name:string;text:string;enabled:boolean}>>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

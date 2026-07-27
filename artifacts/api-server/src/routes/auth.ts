@@ -204,6 +204,36 @@ router.get("/auth/me", requireAuth, async (req, res) => {
   });
 });
 
+// ── User snippets (cross-device sync) ───────────────────────────────────
+
+router.get("/user/snippets", requireAuth, async (req, res) => {
+  const [user] = await db
+    .select({ customSnippets: usersTable.customSnippets })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.jwtUser!.userId))
+    .limit(1);
+  res.json({ snippets: user?.customSnippets ?? [] });
+});
+
+router.put("/user/snippets", requireAuth, async (req, res) => {
+  const raw = req.body?.snippets;
+  if (!Array.isArray(raw)) {
+    res.status(400).json({ error: "snippets must be an array" });
+    return;
+  }
+  const clean = (raw as unknown[]).slice(0, 50).map((s: any) => ({
+    id: String(s?.id ?? Date.now()),
+    name: String(s?.name ?? "").slice(0, 100),
+    text: String(s?.text ?? "").slice(0, 2000),
+    enabled: Boolean(s?.enabled),
+  }));
+  await db
+    .update(usersTable)
+    .set({ customSnippets: clean })
+    .where(eq(usersTable.id, req.jwtUser!.userId));
+  res.json({ ok: true });
+});
+
 // Verify email by token
 router.get("/auth/verify-email", async (req, res) => {
   const { token } = req.query;
