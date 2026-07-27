@@ -816,28 +816,38 @@
     const s = document.createElement('style');
     s.id = 'ai-pt-dot-styles';
     s.textContent =
+      /* Outer: transparent hit-area, 50% larger than the 8px visual dot = 12px */
       '#ai-pt-dot{' +
         'position:fixed;z-index:2147483646;' +
+        'width:12px;height:12px;' +
+        'display:flex;align-items:center;justify-content:center;' +
+        'cursor:pointer;' +
+        'transition:width 0.2s ease,height 0.2s ease;' +
+      '}' +
+      /* On hover the outer grows to match the inner, so hovering the expanded circle stays active */
+      '#ai-pt-dot:hover{width:28px;height:28px;}' +
+      /* Inner: the actual visible circle */
+      '#ai-pt-dot-inner{' +
         'width:8px;height:8px;border-radius:50%;' +
         'background:#6366f1;' +
         'box-shadow:0 0 0 2px rgba(99,102,241,0.25);' +
-        'cursor:pointer;overflow:hidden;' +
-        'display:flex;align-items:center;justify-content:center;' +
         'opacity:0.65;' +
-        'transition:width 0.2s ease,height 0.2s ease,border-radius 0.2s ease,' +
+        'display:flex;align-items:center;justify-content:center;' +
+        'overflow:hidden;pointer-events:none;' +
+        'transition:width 0.2s ease,height 0.2s ease,' +
           'box-shadow 0.2s ease,opacity 0.2s ease;' +
       '}' +
-      '#ai-pt-dot:hover{' +
+      '#ai-pt-dot:hover #ai-pt-dot-inner{' +
         'width:28px;height:28px;opacity:1;' +
         'box-shadow:0 0 0 3px rgba(99,102,241,0.3),0 2px 10px rgba(99,102,241,0.45);' +
       '}' +
-      '#ai-pt-dot-label{' +
-        'font:700 9px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;' +
-        'color:#fff;letter-spacing:0.02em;' +
-        'opacity:0;white-space:nowrap;user-select:none;' +
-        'transition:opacity 0.12s ease 0.06s;pointer-events:none;' +
+      /* Logo image inside the inner circle */
+      '#ai-pt-dot-logo{' +
+        'width:16px;height:16px;object-fit:contain;' +
+        'opacity:0;pointer-events:none;display:block;' +
+        'transition:opacity 0.12s ease 0.06s;' +
       '}' +
-      '#ai-pt-dot:hover #ai-pt-dot-label{opacity:1;}' +
+      '#ai-pt-dot:hover #ai-pt-dot-logo{opacity:1;}' +
       '#ai-pt-snippets{' +
         'position:fixed;z-index:2147483647;' +
         'background:#13132a;' +
@@ -885,10 +895,16 @@
     if (!_dotEl) {
       _dotEl = document.createElement('div');
       _dotEl.id = 'ai-pt-dot';
-      const lbl = document.createElement('span');
-      lbl.id = 'ai-pt-dot-label';
-      lbl.textContent = 'AI';
-      _dotEl.appendChild(lbl);
+
+      const inner = document.createElement('div');
+      inner.id = 'ai-pt-dot-inner';
+
+      const logo = document.createElement('img');
+      logo.id = 'ai-pt-dot-logo';
+      logo.src = chrome.runtime.getURL('icons/icon48.png');
+      logo.alt = '';
+      inner.appendChild(logo);
+      _dotEl.appendChild(inner);
 
       _dotEl.addEventListener('mousedown', e => e.preventDefault()); // don't steal focus
       _dotEl.addEventListener('click', e => {
@@ -899,7 +915,6 @@
     }
 
     _dotEl.style.display = 'flex';
-    _dotEl.style.opacity = '0.65';
     _dotInput = inputEl;
     _repositionDot();
   }
@@ -908,9 +923,11 @@
     if (!_dotEl || !_dotInput) return;
     const rect = _dotInput.getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0) { hideDot(); return; }
-    const DOT = 8, PAD = 5;
-    _dotEl.style.top  = Math.round(rect.top  + PAD) + 'px';
-    _dotEl.style.left = Math.round(rect.right - DOT - PAD) + 'px';
+    // Outer container is 12px; visual inner dot is 8px centered inside.
+    // Position the container so the visual center matches the old 8px dot position.
+    const INNER = 8, OUTER = 12, PAD = 5, OFF = (OUTER - INNER) / 2; // OFF = 2
+    _dotEl.style.top  = Math.round(rect.top  + PAD - OFF) + 'px';
+    _dotEl.style.left = Math.round(rect.right - INNER - PAD - OFF) + 'px';
   }
 
   function hideDot() {
