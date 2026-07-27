@@ -762,8 +762,7 @@ export default function Landing() {
                 {[
                   "AI-оптимизация каждого промта",
                   "Переводы без ограничений",
-                  "Работает в 11 AI-сервисах",
-                  "3 дня пробного периода",
+                  "Работает в 16 AI-сервисах",                  
                 ].map((item, i) => (
                   <li key={i} className="flex items-start gap-2.5 text-sm">
                     <Check className="w-4 h-4 text-primary mt-0.5 shrink-0" />
@@ -801,8 +800,7 @@ export default function Landing() {
                 {[
                   "AI-оптимизация каждого промта",
                   "Переводы без ограничений",
-                  "Работает в 11 AI-сервисах",
-                  "3 дня пробного периода",
+                  "Работает в 16 AI-сервисах",                  
                 ].map((item, i) => (
                   <li key={i} className="flex items-start gap-2.5 text-sm">
                     <Check className="w-4 h-4 text-primary mt-0.5 shrink-0" />
