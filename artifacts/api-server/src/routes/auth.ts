@@ -221,11 +221,12 @@ router.put("/user/snippets", requireAuth, async (req, res) => {
     res.status(400).json({ error: "snippets must be an array" });
     return;
   }
+  const VALID_MODES = ['off', 'on', 'auto'];
   const clean = (raw as unknown[]).slice(0, 50).map((s: any) => ({
     id: String(s?.id ?? Date.now()),
     name: String(s?.name ?? "").slice(0, 100),
     text: String(s?.text ?? "").slice(0, 2000),
-    enabled: Boolean(s?.enabled),
+    mode: VALID_MODES.includes(s?.mode) ? s.mode : (s?.enabled ? 'on' : 'off'),
   }));
   await db
     .update(usersTable)
