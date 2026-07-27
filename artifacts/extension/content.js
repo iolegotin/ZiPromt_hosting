@@ -467,8 +467,8 @@
     badge.style.cssText =
       'position:fixed;z-index:2147483647;pointer-events:none;transition:opacity 0.25s ease;';
 
-    const SIZE = 30;   // px — spinner diameter
-    const PAD  = 7;    // px — inset from element edges
+    const SIZE = 28;   // px — matches expanded dot size
+    const PAD  = 5;    // px — matches dot PAD so all three overlap exactly
 
     if (state === 'loading') {
       // Capture position of the input element right now
@@ -923,11 +923,12 @@
     if (!_dotEl || !_dotInput) return;
     const rect = _dotInput.getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0) { hideDot(); return; }
-    // Outer container is 12px; visual inner dot is 8px centered inside.
-    // Position the container so the visual center matches the old 8px dot position.
-    const INNER = 8, OUTER = 12, PAD = 5, OFF = (OUTER - INNER) / 2; // OFF = 2
-    _dotEl.style.top  = Math.round(rect.top  + PAD - OFF) + 'px';
-    _dotEl.style.left = Math.round(rect.right - INNER - PAD - OFF) + 'px';
+    // Anchor by right edge so the dot expands LEFT (and down) on hover.
+    // PAD = inset from the input's top-right corner — same value used by showIndicator.
+    const PAD = 5;
+    _dotEl.style.top   = Math.round(rect.top + PAD) + 'px';
+    _dotEl.style.right = Math.round(window.innerWidth - rect.right + PAD) + 'px';
+    _dotEl.style.left  = ''; // clear in case it was set previously
   }
 
   function hideDot() {
