@@ -3,12 +3,37 @@ Allow: /
 Disallow: /dashboard
 Disallow: /admin
 
+# Yandex
 User-agent: YandexBot
 Allow: /
 Disallow: /dashboard
 Disallow: /admin
 Crawl-delay: 1
 
-Host: zipromt.ru
+# AI crawlers — allowed to index public content
+User-agent: GPTBot
+Allow: /
 
+User-agent: Google-Extended
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+Host: zipromt.ru
 Sitemap: https://zipromt.ru/sitemap.xml

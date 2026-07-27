@@ -4,49 +4,37 @@
   <url>
     <loc>https://zipromt.ru/</loc>
     <xhtml:link rel="alternate" hreflang="ru" href="https://zipromt.ru/"/>
-    <lastmod>2026-07-13</lastmod>
+    <lastmod>2026-07-27</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://zipromt.ru/register</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://zipromt.ru/login</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-  </url>
-  <url>
     <loc>https://zipromt.ru/offer</loc>
-    <lastmod>2026-07-13</lastmod>
+    <lastmod>2026-07-27</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
     <loc>https://zipromt.ru/terms</loc>
-    <lastmod>2026-07-13</lastmod>
+    <lastmod>2026-07-27</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
     <loc>https://zipromt.ru/refund</loc>
-    <lastmod>2026-07-13</lastmod>
+    <lastmod>2026-07-27</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://zipromt.ru/privacy</loc>
-    <lastmod>2026-07-13</lastmod>
+    <lastmod>2026-07-27</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://zipromt.ru/requisites</loc>
-    <lastmod>2026-07-13</lastmod>
+    <lastmod>2026-07-27</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.2</priority>
   </url>
