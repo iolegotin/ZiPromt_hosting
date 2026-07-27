@@ -25,6 +25,7 @@
     customApiUrl: '',
     customApiKey: '',
     customModel: '',
+    customSnippets: [],
   };
 
   let settings = { ...DEFAULT_SETTINGS };
@@ -797,7 +798,11 @@
       parts.push(langName ? `Respond in ${langName}` : 'Respond in the same language as the original message');
     }
     if (settings.respondBriefly) parts.push('Be as concise as possible');
-    if (settings.customAppendText) parts.push(settings.customAppendText);
+    // Custom snippet library (replaces legacy customAppendText)
+    const snips = Array.isArray(settings.customSnippets) ? settings.customSnippets : [];
+    for (const s of snips) { if (s.enabled && s.text) parts.push(s.text); }
+    // Backward-compat fallback for users who haven't opened options yet
+    if (!snips.length && settings.customAppendText) parts.push(settings.customAppendText);
     return parts;
   }
 

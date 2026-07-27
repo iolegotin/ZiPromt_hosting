@@ -225,19 +225,99 @@ document.getElementById('acctDashboardBtn').addEventListener('click', async () =
 });
 
 
+// ── Snippet library ───────────────────────────────────────────────────────
+
+let snippets = [];
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function saveSnippets() {
+  chrome.storage.sync.set({ customSnippets: snippets });
+}
+
+function renderSnippets() {
+  const list = document.getElementById('snippetList');
+  if (!snippets.length) {
+    list.innerHTML = '<div class="snippet-empty">Нет сохранённых инструкций</div>';
+    return;
+  }
+  list.innerHTML = snippets.map((s) => `
+    <div class="snippet-card${s.enabled ? '' : ' disabled'}" data-id="${s.id}">
+      <label class="toggle snippet-toggle">
+        <input type="checkbox" class="snippet-cb" data-id="${s.id}" ${s.enabled ? 'checked' : ''}>
+        <span class="slider"></span>
+      </label>
+      <div class="snippet-body">
+        <div class="snippet-name">${escHtml(s.name)}</div>
+        <div class="snippet-preview">${escHtml(s.text)}</div>
+      </div>
+      <button class="snippet-del" data-id="${s.id}" title="Удалить">✕</button>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.snippet-cb').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      const sn = snippets.find((x) => x.id === cb.dataset.id);
+      if (sn) { sn.enabled = cb.checked; saveSnippets(); renderSnippets(); }
+    });
+  });
+  list.querySelectorAll('.snippet-del').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      snippets = snippets.filter((x) => x.id !== btn.dataset.id);
+      saveSnippets();
+      renderSnippets();
+    });
+  });
+}
+
+document.getElementById('addSnippetBtn').addEventListener('click', () => {
+  document.getElementById('snippetAddForm').classList.remove('hidden');
+  document.getElementById('snippetName').focus();
+});
+
+function closeAddForm() {
+  document.getElementById('snippetAddForm').classList.add('hidden');
+  document.getElementById('snippetName').value = '';
+  document.getElementById('snippetText').value = '';
+}
+
+document.getElementById('snippetCancelBtn').addEventListener('click', closeAddForm);
+
+document.getElementById('snippetSaveBtn').addEventListener('click', () => {
+  const text = document.getElementById('snippetText').value.trim();
+  if (!text) return;
+  const name = document.getElementById('snippetName').value.trim() || 'Инструкция';
+  snippets.push({ id: Date.now().toString(), name, text, enabled: true });
+  saveSnippets();
+  renderSnippets();
+  closeAddForm();
+});
+
 // ── Load settings ─────────────────────────────────────────────────────────
 
-chrome.storage.sync.get(DEFAULT_SETTINGS, (settings) => {
+chrome.storage.sync.get({ ...DEFAULT_SETTINGS, customSnippets: null }, (settings) => {
   document.getElementById('enabled').checked = settings.enabled;
   document.getElementById('autoSubmit').checked = settings.autoSubmit;
   document.getElementById('respondInSourceLang').checked = settings.respondInSourceLang;
   document.getElementById('respondBriefly').checked = settings.respondBriefly;
-  document.getElementById('customAppendText').value = settings.customAppendText;
   document.getElementById('modCtrl').checked = settings.shortcutCtrl;
   document.getElementById('modAlt').checked = settings.shortcutAlt;
   document.getElementById('modShift').checked = settings.shortcutShift;
   document.getElementById('mainKey').value = settings.shortcutKey;
   updatePreview();
+
+  // Snippet init with legacy migration
+  if (settings.customSnippets !== null) {
+    snippets = settings.customSnippets;
+  } else if (settings.customAppendText) {
+    snippets = [{ id: Date.now().toString(), name: 'Мои инструкции', text: settings.customAppendText, enabled: true }];
+    saveSnippets();
+  }
+  renderSnippets();
 });
 
 // ── Save ──────────────────────────────────────────────────────────────────
@@ -248,7 +328,6 @@ document.getElementById('saveBtn').addEventListener('click', () => {
     autoSubmit: document.getElementById('autoSubmit').checked,
     respondInSourceLang: document.getElementById('respondInSourceLang').checked,
     respondBriefly: document.getElementById('respondBriefly').checked,
-    customAppendText: document.getElementById('customAppendText').value.trim(),
     shortcutCtrl: document.getElementById('modCtrl').checked,
     shortcutAlt: document.getElementById('modAlt').checked,
     shortcutShift: document.getElementById('modShift').checked,

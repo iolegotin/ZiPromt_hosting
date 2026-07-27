@@ -139,6 +139,57 @@
 
     .divider { border: none; border-top: 1px solid #1a1a3a; margin: 16px 0; }
 
+    /* ── Snippet library ── */
+    .snippet-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .snippet-header label { margin: 0; }
+    .btn-add-snippet {
+      background: #1e1e40; border: 1px solid #3a3a6a;
+      border-radius: 6px; padding: 4px 10px;
+      font-size: 11px; font-weight: 600; color: #8080c0;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .btn-add-snippet:hover { border-color: #6366f1; color: #a0a0ff; }
+    .snippet-card {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px;
+      background: #0d0d22; border: 1px solid #2a2a4a;
+      border-radius: 8px; margin-bottom: 6px; transition: border-color 0.2s;
+    }
+    .snippet-card:hover { border-color: #3a3a6a; }
+    .snippet-card.disabled { opacity: 0.45; }
+    .snippet-body { flex: 1; min-width: 0; }
+    .snippet-name { font-size: 12px; font-weight: 600; color: #c0c0e0; margin-bottom: 2px; }
+    .snippet-preview { font-size: 11px; color: #505080; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .snippet-toggle { margin: 0; flex-shrink: 0; width: 36px; height: 22px; }
+    .snippet-toggle .slider:before { width: 14px; height: 14px; left: 4px; bottom: 4px; }
+    .snippet-toggle input:checked + .slider:before { transform: translateX(14px); }
+    .snippet-del {
+      background: none; border: none; color: #3a3a5a;
+      font-size: 14px; cursor: pointer; padding: 2px 4px; line-height: 1;
+      flex-shrink: 0; transition: color 0.15s;
+    }
+    .snippet-del:hover { color: #f87171; }
+    .snippet-empty { font-size: 12px; color: #3a3a5a; text-align: center; padding: 10px 0; }
+    .snippet-add-form {
+      background: #0d0d22; border: 1px solid #2a2a4a;
+      border-radius: 8px; padding: 12px; margin-top: 6px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .snippet-form-btns { display: flex; gap: 8px; }
+    .btn-snippet-save {
+      padding: 5px 14px; border-radius: 6px;
+      background: #6366f1; border: none;
+      color: white; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: opacity 0.2s;
+    }
+    .btn-snippet-save:hover { opacity: 0.85; }
+    .btn-snippet-cancel {
+      padding: 5px 12px; border-radius: 6px;
+      background: #1a1a2e; border: 1px solid #2a2a4a;
+      color: #8080b0; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn-snippet-cancel:hover { border-color: #3a3a6a; color: #a0a0c0; }
+
     /* Provider tabs */
     .provider-tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
     .provider-tab {
@@ -503,8 +554,19 @@
     <hr class="divider">
 
     <div class="field" style="margin-bottom:0">
-      <label>Дополнительные инструкции</label>
-      <textarea id="customAppendText" rows="2" placeholder="Любые другие инструкции, которые будут добавлены в конце промпта"></textarea>
+      <div class="snippet-header">
+        <label>Дополнительные инструкции</label>
+        <button id="addSnippetBtn" class="btn-add-snippet">+ Добавить</button>
+      </div>
+      <div id="snippetList"></div>
+      <div id="snippetAddForm" class="snippet-add-form hidden">
+        <input type="text" id="snippetName" placeholder="Название (например: Краткость)" maxlength="50">
+        <textarea id="snippetText" rows="2" placeholder="Текст инструкции (например: Be concise. No preamble.)"></textarea>
+        <div class="snippet-form-btns">
+          <button id="snippetSaveBtn" class="btn-snippet-save">Добавить</button>
+          <button id="snippetCancelBtn" class="btn-snippet-cancel">Отмена</button>
+        </div>
+      </div>
     </div>
   </div>
 
