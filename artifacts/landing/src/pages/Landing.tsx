@@ -12,6 +12,7 @@ import {
   Coins,
   Copy,
   Brain,
+  BookOpen,
 } from "lucide-react";
 
 const FADE_UP: Variants = {
@@ -128,6 +129,10 @@ export default function Landing() {
             <a href="#pricing" className="hover:text-foreground transition-colors whitespace-nowrap">Цены</a>
             <a href="https://chromewebstore.google.com/detail/zipromt/dbemnjgnkmgnmoelhofgmmlcnpejgjan?hl=ru" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors whitespace-nowrap">Расширение</a>
             <a href="https://t.me/zipromt?direct" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors whitespace-nowrap">Поддержка</a>
+            <Link href="/blog" className="flex items-center gap-1.5 text-primary hover:text-primary/80 transition-colors whitespace-nowrap font-semibold">
+              <BookOpen className="w-3.5 h-3.5" />
+              Блог
+            </Link>
           </div>
 
           {/* CTA buttons */}
