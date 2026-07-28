@@ -164,7 +164,10 @@ export default function Landing() {
       {/* Hero */}
       <section className="relative pt-32 pb-20 md:pt-48 md:pb-32 px-6">
         <div className="absolute inset-0 z-0 opacity-20 pointer-events-none">
-          <img src="/hero-bg.png" alt="" className="w-full h-full object-cover mix-blend-screen" />
+          <picture>
+            <source srcSet="/hero-bg.webp" type="image/webp" />
+            <img src="/hero-bg.png" alt="" className="w-full h-full object-cover mix-blend-screen" fetchPriority="high" />
+          </picture>
           <div className="absolute inset-0 bg-gradient-to-b from-background/0 via-background/70 to-background" />
         </div>
 
@@ -619,7 +622,10 @@ export default function Landing() {
 
       {/* Mid-page CTA */}
       <section className="relative h-[360px] border-b border-white/5 overflow-hidden flex items-center justify-center">
-        <img src="/models-bg.png" alt="" className="absolute inset-0 w-full h-full object-cover opacity-20" />
+        <picture>
+          <source srcSet="/models-bg.webp" type="image/webp" />
+          <img src="/models-bg.png" alt="" className="absolute inset-0 w-full h-full object-cover opacity-20" loading="lazy" />
+        </picture>
         <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background" />
         <div className="relative z-10 text-center max-w-2xl px-6">
           <h2 className="text-3xl md:text-4xl font-bold mb-4 tracking-tight">
